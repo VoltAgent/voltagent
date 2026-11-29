@@ -79,7 +79,7 @@ export class ElevenLabsVoiceProvider extends BaseVoiceProvider {
       const audioStream = await this.client.generate(
         {
           text,
-          voice: voice,
+          voice: await this.resolveVoiceId(voice),
           model_id: this.ttsModel,
           voice_settings: {
             stability: options?.stability ?? this.voiceSettings.stability,
@@ -104,6 +104,21 @@ export class ElevenLabsVoiceProvider extends BaseVoiceProvider {
       });
       throw error;
     }
+  }
+
+  // client.generate looks up voice names without the request options,
+  // so resolve the ID here and pass it on.
+  private async resolveVoiceId(voice: string): Promise<string> {
+    if (/^[a-zA-Z0-9]{20}$/.test(voice)) {
+      return voice;
+    }
+
+    const { voices } = await this.client.voices.getAll({ show_legacy: true }, this.requestOptions);
+    const match = voices.find((candidate) => candidate.name === voice);
+    if (!match) {
+      throw new Error(`${voice} is not a valid voice name`);
+    }
+    return match.voice_id;
   }
 
   async listen(
