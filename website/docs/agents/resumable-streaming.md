@@ -206,6 +206,8 @@ const streamStore = await createResumableStreamGenericStore({
 const adapter = await createResumableStreamAdapter({ streamStore });
 ```
 
+On serverless runtimes, also pass `waitUntil` to the store (for example `after` from `next/server`, as in the Next.js setup below) so the stream keeps writing after the response returns.
+
 ### Memory store (dev/test)
 
 `createResumableStreamMemoryStore` keeps everything in-process.  
