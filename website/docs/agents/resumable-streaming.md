@@ -183,6 +183,29 @@ const adapter = await createResumableStreamAdapter({ streamStore: customStreamSt
 
 If you pass custom clients, you must connect them yourself.
 
+### Upstash Redis store
+
+[Upstash Redis](https://upstash.com/docs/redis/overall/getstarted) works over HTTP, so it also runs on serverless and edge runtimes. Pass the publisher and subscriber from [`@upstash/agentkit-resumable-stream`](https://www.npmjs.com/package/@upstash/agentkit-resumable-stream) to the generic store.
+
+```ts
+import { Redis } from "@upstash/redis";
+import {
+  createUpstashPublisher,
+  createUpstashSubscriber,
+} from "@upstash/agentkit-resumable-stream";
+import {
+  createResumableStreamAdapter,
+  createResumableStreamGenericStore,
+} from "@voltagent/resumable-streams";
+
+const redis = Redis.fromEnv();
+const streamStore = await createResumableStreamGenericStore({
+  publisher: createUpstashPublisher(redis),
+  subscriber: createUpstashSubscriber(redis),
+});
+const adapter = await createResumableStreamAdapter({ streamStore });
+```
+
 ### Memory store (dev/test)
 
 `createResumableStreamMemoryStore` keeps everything in-process.  
