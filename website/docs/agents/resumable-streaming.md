@@ -610,7 +610,7 @@ const adapter = await createResumableStreamAdapter({ streamStore, activeStreamSt
 
 ### createResumableChatSession
 
-Builds a session helper for custom route handlers.
+Builds a session helper for custom route handlers. Create one session per response. Its `onFinish` hook clears the stream registered by that session, including when registration completes after the response finishes.
 
 Props:
 

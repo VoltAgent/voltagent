@@ -2,6 +2,7 @@ import type { Agent, ResumableStreamAdapter } from "@voltagent/core";
 import { getGlobalLogger, setWaitUntil } from "@voltagent/core";
 import { type Logger, safeStringify } from "@voltagent/internal";
 import { UI_MESSAGE_STREAM_HEADERS } from "ai";
+import { createResumableChatSession } from "./chat-session";
 
 type StreamTextInput = Parameters<Agent["streamText"]>[0];
 type StreamTextOptions = Parameters<Agent["streamText"]>[1];
@@ -97,35 +98,19 @@ export function createResumableChatHandlers<
     try {
       const streamOptions = resolveOptions({ ...context, conversationId, userId, input });
       const result = await options.agent.streamText(input, streamOptions);
-      let activeStreamId: string | null = null;
+      const session = createResumableChatSession({
+        adapter,
+        conversationId,
+        agentId,
+        userId,
+        logger,
+      });
 
       return result.toUIMessageStreamResponse({
         sendReasoning: options.sendReasoning ?? false,
         sendSources: options.sendSources ?? false,
-        consumeSseStream: async ({ stream }) => {
-          try {
-            activeStreamId = await adapter.createStream({
-              conversationId,
-              agentId,
-              userId,
-              stream,
-            });
-          } catch (error) {
-            logger.error("Failed to persist resumable chat stream", { error });
-          }
-        },
-        onFinish: async () => {
-          try {
-            await adapter.clearActiveStream({
-              conversationId,
-              agentId,
-              userId,
-              streamId: activeStreamId ?? undefined,
-            });
-          } catch (error) {
-            logger.error("Failed to clear resumable chat stream", { error });
-          }
-        },
+        consumeSseStream: session.consumeSseStream,
+        onFinish: session.onFinish,
       });
     } catch (error) {
       logger.error("Failed to handle resumable chat stream", { error });

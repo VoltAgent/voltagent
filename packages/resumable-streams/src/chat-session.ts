@@ -8,6 +8,11 @@ type ResumableChatSessionOptions = ResumableStreamContext & {
   resumeHeaders?: HeadersInit;
 };
 
+type StreamRegistration = {
+  streamId: string | null;
+  finished: boolean;
+};
+
 export type ResumableChatSession = {
   consumeSseStream: (args: { stream: ReadableStream<string> }) => Promise<void>;
   onFinish: () => Promise<void>;
@@ -35,26 +40,41 @@ export function createResumableChatSession({
   }
 
   const context: ResumableStreamContext = { conversationId, agentId, userId };
-  let activeStreamId: string | null = null;
+  let registration: StreamRegistration | undefined;
 
   const clearActiveStream = async (streamId?: string) => {
+    const currentRegistration = registration;
     await adapter.clearActiveStream({ ...context, streamId });
-    if (!streamId || activeStreamId === streamId) {
-      activeStreamId = null;
+    if (currentRegistration && (!streamId || currentRegistration.streamId === streamId)) {
+      currentRegistration.streamId = null;
     }
   };
 
-  const getActiveStreamId = async () => {
-    const streamId = await adapter.getActiveStreamId(context);
-    activeStreamId = streamId;
-    return streamId;
-  };
+  const getActiveStreamId = async () => adapter.getActiveStreamId(context);
 
   const resumeStream = (streamId: string) => adapter.resumeStream(streamId);
 
+  const clearRegisteredStream = async ({ streamId }: StreamRegistration) => {
+    if (!streamId) {
+      return;
+    }
+
+    try {
+      await clearActiveStream(streamId);
+    } catch (error) {
+      logger?.error("Failed to clear resumable chat stream", { error });
+    }
+  };
+
   const createStream = async (stream: ReadableStream<string>) => {
+    const currentRegistration: StreamRegistration = { streamId: null, finished: false };
+    registration = currentRegistration;
     const streamId = await adapter.createStream({ ...context, stream });
-    activeStreamId = streamId;
+    currentRegistration.streamId = streamId;
+
+    if (currentRegistration.finished) {
+      await clearRegisteredStream(currentRegistration);
+    }
     return streamId;
   };
 
@@ -67,16 +87,13 @@ export function createResumableChatSession({
   };
 
   const onFinish = async () => {
-    try {
-      const streamId = activeStreamId ?? (await getActiveStreamId());
-      if (!streamId) {
-        return;
-      }
-
-      await clearActiveStream(streamId);
-    } catch (error) {
-      logger?.error("Failed to clear resumable chat stream", { error });
+    if (!registration) {
+      return;
     }
+
+    // Registration may depend on the SSE stream closing, so do not await it here.
+    registration.finished = true;
+    await clearRegisteredStream(registration);
   };
 
   const resumeResponse = async () => {
