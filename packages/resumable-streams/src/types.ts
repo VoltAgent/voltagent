@@ -2,7 +2,10 @@ import type { ResumableStreamContext, VoltOpsClient } from "@voltagent/core";
 import type { Publisher, Subscriber } from "resumable-stream";
 
 export type ResumableStreamSubscriber = Subscriber;
-export type ResumableStreamPublisher = Publisher;
+export type ResumableStreamPublisher = Publisher & {
+  /** Atomically delete the key if it still holds the expected value. */
+  compareAndDelete?: (key: string, expectedValue: string) => Promise<void>;
+};
 
 export type ResumableStreamStore = {
   createNewResumableStream: (

@@ -183,6 +183,8 @@ const adapter = await createResumableStreamAdapter({ streamStore: customStreamSt
 
 If you pass custom clients, you must connect them yourself.
 
+VoltAgent's default Redis publisher uses a single Redis script to clear a matching stream ID. The Redis connection needs permission to run `EVAL`, `GET` and `DEL`. For a custom publisher, provide `compareAndDelete(key, expectedValue)` to do this atomically in its backend. [Redis scripting](https://redis.io/docs/latest/commands/eval/)
+
 ### Memory store (dev/test)
 
 `createResumableStreamMemoryStore` keeps everything in-process.  
@@ -201,6 +203,8 @@ const adapter = await createResumableStreamAdapter({ streamStore });
 ### Generic store (custom backend)
 
 `createResumableStreamGenericStore` accepts your own `publisher`/`subscriber`.  
+For shared storage, implement the optional `publisher.compareAndDelete(key, expectedValue)` as one atomic operation. The compatibility path for existing publishers performs a read and a separate write or delete, which can race with an active-stream update. You can also provide your own `activeStreamStore` to `createResumableStreamAdapter`.
+
 Use this for non-Redis backends that still provide pub/sub + KV semantics.
 
 ```ts
