@@ -73,6 +73,27 @@ describe("resumable chat session finish", () => {
     expect(await adapter.getActiveStreamId()).toBe("replacement-stream");
   });
 
+  it("preserves the replacement stream if pending registration fails after finish", async () => {
+    const adapter = makeAdapter();
+    let failRegistration = () => {};
+    adapter.createStream.mockImplementationOnce(
+      () =>
+        new Promise<string>((_resolve, reject) => {
+          failRegistration = () => reject(new Error("Stream store unavailable"));
+        }),
+    );
+    const session = createResumableChatSession({ adapter, ...context });
+    const persistence = session.consumeSseStream({ stream: new ReadableStream() });
+    adapter.setActive("replacement-stream");
+
+    await session.onFinish();
+    failRegistration();
+    await persistence;
+
+    expect(adapter.clearActiveStream).not.toHaveBeenCalled();
+    expect(await adapter.getActiveStreamId()).toBe("replacement-stream");
+  });
+
   it("scopes finish to its own registered stream after reading a replacement", async () => {
     const adapter = makeAdapter();
     const session = createResumableChatSession({ adapter, ...context });
