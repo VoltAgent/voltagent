@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createResumableStreamGenericStore,
   createResumableStreamMemoryStore,
+  createResumableStreamRedisStore,
 } from "./resumable-streams";
 import type { ResumableStreamActiveStore, ResumableStreamStore } from "./types";
 
@@ -36,7 +37,7 @@ function customBackend() {
 }
 
 describe("active resumable stream pointers", () => {
-  it("keeps a replacement written while memory-store cleanup is pending", async () => {
+  it("keeps a replacement written before awaiting memory-store cleanup", async () => {
     const store = (await createResumableStreamMemoryStore({ keyPrefix })) as ActiveStreamStore;
     await store.setActiveStreamId(context, "old");
 
@@ -51,7 +52,10 @@ describe("active resumable stream pointers", () => {
     expect(await store.getActiveStreamId(context)).toBeNull();
   });
 
-  it("uses the custom atomic operation to preserve a replacement across the scheduling gap", async () => {
+  it.each([
+    ["generic", createResumableStreamGenericStore],
+    ["Redis", createResumableStreamRedisStore],
+  ] as const)("uses the supplied %s publisher's atomic operation", async (_name, createStore) => {
     const { publisher, subscriber, values } = customBackend();
     const compareAndDelete = vi.fn(async (key: string, expectedValue: string) => {
       if (values.get(key) === expectedValue) {
@@ -68,7 +72,7 @@ describe("active resumable stream pointers", () => {
       }
     });
 
-    const store = (await createResumableStreamGenericStore({
+    const store = (await createStore({
       keyPrefix,
       publisher: { ...publisher, compareAndDelete },
       subscriber,

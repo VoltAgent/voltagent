@@ -177,13 +177,29 @@ const adapter = await createResumableStreamAdapter({ streamStore });
 // Option B: pass your own clients (custom connection string)
 const publisher = createClient({ url: "redis://localhost:6379" });
 const subscriber = createClient({ url: "redis://localhost:6379" });
-const customStreamStore = await createResumableStreamRedisStore({ publisher, subscriber });
-const adapter = await createResumableStreamAdapter({ streamStore: customStreamStore });
+await Promise.all([publisher.connect(), subscriber.connect()]);
+
+const atomicPublisher = Object.assign(publisher, {
+  async compareAndDelete(key: string, expectedValue: string) {
+    await publisher.eval(
+      `if redis.call("GET", KEYS[1]) == ARGV[1] then
+         return redis.call("DEL", KEYS[1])
+       end
+       return 0`,
+      { keys: [key], arguments: [expectedValue] }
+    );
+  },
+});
+const customStreamStore = await createResumableStreamRedisStore({
+  publisher: atomicPublisher,
+  subscriber,
+});
+const customAdapter = await createResumableStreamAdapter({ streamStore: customStreamStore });
 ```
 
 If you pass custom clients, you must connect them yourself.
 
-VoltAgent's default Redis publisher uses a single Redis script to clear a matching stream ID. The Redis connection needs permission to run `EVAL`, `GET` and `DEL`. For a custom publisher, provide `compareAndDelete(key, expectedValue)` to do this atomically in its backend. [Redis scripting](https://redis.io/docs/latest/commands/eval/)
+VoltAgent's default Redis publisher uses a single Redis script to clear a matching stream ID. The Redis connection needs permission to run `EVAL`, `GET` and `DEL`. A supplied Redis publisher needs `compareAndDelete(key, expectedValue)` for atomic cleanup, as in Option B. Without it, the compatibility path reads and clears the active pointer in separate commands. [Redis scripting](https://redis.io/docs/latest/commands/eval/)
 
 ### Memory store (dev/test)
 
@@ -494,23 +510,16 @@ Props:
 
 - `keyPrefix` (optional): prefix for Redis keys.
 - `waitUntil` (optional): keep-alive hook for serverless environments.
-- `publisher` (optional): Redis publisher client.
+- `publisher` (optional): Redis publisher client. Provide [`compareAndDelete`](#redis-store-recommended) for atomic active-stream cleanup.
 - `subscriber` (optional): Redis subscriber client.
 
 ```ts
-import { createClient } from "redis";
 import { createResumableStreamRedisStore } from "@voltagent/resumable-streams";
 
-// Option A: use REDIS_URL or KV_URL from env
 const streamStore = await createResumableStreamRedisStore();
-
-// Option B: custom clients (custom connection string)
-const publisher = createClient({ url: "redis://localhost:6379" });
-const subscriber = createClient({ url: "redis://localhost:6379" });
-const customStreamStore = await createResumableStreamRedisStore({ publisher, subscriber });
 ```
 
-If you pass custom clients, you must connect them yourself.
+For supplied clients, see the [custom publisher example](#redis-store-recommended). Connect these clients before passing them to the factory.
 
 ### createResumableStreamVoltOpsStore
 
