@@ -576,7 +576,8 @@ export function registerWorkflowRoutes(app: Hono, deps: ServerProviderDeps, logg
     if (response.success) {
       return c.json(response, 200);
     }
-    return c.json(response, response.httpStatus === 409 ? 409 : 500);
+    const { success, error, httpStatus } = response;
+    return c.json({ success, error }, httpStatus === 409 ? 409 : 500);
   });
 
   app.post(WORKFLOW_ROUTES.replayWorkflow.path, async (c) => {
