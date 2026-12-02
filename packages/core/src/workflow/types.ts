@@ -181,6 +181,8 @@ export interface WorkflowStreamResult<
   cancellation: Promise<WorkflowCancellationMetadata | undefined>;
   error: Promise<unknown | undefined>;
   usage: Promise<UsageInfo>;
+  /** Controller for a resumed execution, for hosts that track active workflow controls. */
+  readonly suspendController?: WorkflowSuspendController;
   toUIMessageStreamResponse: StreamTextResult<any, any>["toUIMessageStreamResponse"];
   /**
    * Resume a suspended workflow execution

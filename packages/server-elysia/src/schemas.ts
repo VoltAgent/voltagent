@@ -62,7 +62,10 @@ export const WorkflowSuspendRequestSchema = zodToTypeBox(ZodWorkflowSuspendReque
 export const WorkflowSuspendResponseSchema = zodToTypeBox(ZodWorkflowSuspendResponseSchema);
 export const WorkflowCancelRequestSchema = zodToTypeBox(ZodWorkflowCancelRequestSchema);
 export const WorkflowCancelResponseSchema = zodToTypeBox(ZodWorkflowCancelResponseSchema);
-export const WorkflowResumeRequestSchema = zodToTypeBox(ZodWorkflowResumeRequestSchema);
+// A root Zod optional emits a `not: {}` branch that Elysia's body validator cannot compile.
+export const WorkflowResumeRequestSchema = t.Optional(
+  zodToTypeBox(ZodWorkflowResumeRequestSchema.unwrap()),
+);
 export const WorkflowResumeResponseSchema = zodToTypeBox(ZodWorkflowResumeResponseSchema);
 export const WorkflowReplayRequestSchema = zodToTypeBox(ZodWorkflowReplayRequestSchema);
 export const WorkflowReplayResponseSchema = zodToTypeBox(ZodWorkflowReplayResponseSchema);

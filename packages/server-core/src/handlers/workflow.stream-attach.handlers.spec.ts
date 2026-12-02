@@ -6,6 +6,7 @@ import { isErrorResponse } from "../types/responses";
 import {
   handleAttachWorkflowStream,
   handleCancelWorkflow,
+  handleResumeWorkflow,
   handleStreamWorkflow,
   handleSuspendWorkflow,
 } from "./workflow.handlers";
@@ -235,6 +236,76 @@ describe("workflow stream attach handler", () => {
     expect(response.httpStatus).toBe(409);
     expect(response.error).toContain("no active stream context");
   });
+
+  it.each(["completed", "suspended"])(
+    "tracks the resumed execution's controller until it settles as %s",
+    async (status) => {
+      const logger = createLogger();
+      const executionId = `exec-resumed-${status}`;
+      const controller = createSuspendController();
+      let finishResume!: (status: string) => void;
+      let closeStream!: () => void;
+      const resumedStatus = new Promise<string>((resolve) => {
+        finishResume = resolve;
+      });
+      const streamGate = new Promise<void>((resolve) => {
+        closeStream = resolve;
+      });
+      const resume = vi.fn().mockResolvedValue({
+        executionId,
+        suspendController: controller,
+        status: resumedStatus,
+        result: Promise.resolve(null),
+        endAt: Promise.resolve(new Date("2026-01-01T00:00:00.000Z")),
+      });
+      const { deps } = createDeps({
+        streamFactory: () => ({
+          executionId,
+          async *[Symbol.asyncIterator]() {
+            yield { type: "workflow-start", executionId };
+            await streamGate;
+          },
+          resume,
+        }),
+      });
+      const response = await handleStreamWorkflow("wf-1", { input: {} }, deps, logger);
+      if (isErrorResponse(response)) {
+        throw new Error(response.error);
+      }
+      const reader = response.getReader();
+      await readSSEEvent(reader);
+      const active = deps.workflowRegistry.activeExecutions;
+      expect(active.get(executionId)).toBeDefined();
+      expect(active.get(executionId)).not.toBe(controller);
+
+      const pending = handleResumeWorkflow("wf-1", executionId, { resumeData: {} }, deps, logger);
+      const duplicate = handleResumeWorkflow("wf-1", executionId, { resumeData: {} }, deps, logger);
+      try {
+        expect(resume).toHaveBeenCalledTimes(1);
+        await expect(duplicate).resolves.toMatchObject({ success: false, httpStatus: 409 });
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        expect(active.get(executionId)).toBe(controller);
+        const whileRunning = await handleResumeWorkflow(
+          "wf-1",
+          executionId,
+          { resumeData: {} },
+          deps,
+          logger,
+        );
+        expect(whileRunning).toMatchObject({ success: false, httpStatus: 409 });
+
+        finishResume(status);
+        await expect(pending).resolves.toMatchObject({ success: true, data: { status } });
+        expect(active.has(executionId)).toBe(false);
+      } finally {
+        finishResume(status);
+        await Promise.all([pending, duplicate]);
+        closeStream();
+        await reader.cancel();
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+    },
+  );
 
   it("attaches to active stream and replays from sequence cursor", async () => {
     const logger = createLogger();

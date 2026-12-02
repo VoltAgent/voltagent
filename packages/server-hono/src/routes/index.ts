@@ -451,7 +451,8 @@ export function registerWorkflowRoutes(
     const body = await c.req.json();
     const response = await handleResumeWorkflow(workflowId, executionId, body, deps, logger);
     if (!response.success) {
-      return c.json(response, 500);
+      const { success, error, httpStatus } = response;
+      return c.json({ success, error }, httpStatus === 409 ? 409 : 500);
     }
     return c.json(response, 200);
   });
