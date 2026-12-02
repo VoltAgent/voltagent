@@ -3,6 +3,7 @@ import type {
   Workflow,
   WorkflowRunQuery,
   WorkflowStateEntry,
+  WorkflowSuspendController,
 } from "@voltagent/core";
 import { zodSchemaToJsonUI } from "@voltagent/core";
 import type { Logger } from "@voltagent/internal";
@@ -52,6 +53,7 @@ type StreamingWorkflowExecution = AsyncIterable<unknown> & {
 };
 
 type ResumableStreamingWorkflowExecution = StreamingWorkflowExecution & {
+  suspendController?: WorkflowSuspendController;
   resume?: (
     input: unknown,
     options?: {
@@ -824,34 +826,53 @@ export async function handleResumeWorkflow(
     const { resumeData, options } = body || {};
 
     const activeSession = activeWorkflowStreamSessions.get(executionId);
+    const previousExecution = activeSession?.streamExecution;
     if (
       activeSession &&
       activeSession.workflowId === workflowId &&
-      typeof activeSession.streamExecution.resume === "function"
+      typeof previousExecution?.resume === "function"
     ) {
-      const resumedStreamExecution = await activeSession.streamExecution.resume(
+      const resumedStreamExecution = await previousExecution.resume(
         resumeData,
         options?.stepId ? { stepId: options.stepId } : undefined,
       );
-      activeSession.streamExecution = resumedStreamExecution;
+      const activeExecutions = deps.workflowRegistry.activeExecutions;
+      let controller: WorkflowSuspendController | undefined;
+      if (
+        activeWorkflowStreamSessions.get(executionId) === activeSession &&
+        activeSession.streamExecution === previousExecution &&
+        resumedStreamExecution.executionId === executionId
+      ) {
+        activeSession.streamExecution = resumedStreamExecution;
+        controller = resumedStreamExecution.suspendController;
+        if (controller) {
+          activeExecutions?.set(executionId, controller);
+        }
+      }
 
-      const status = await resumedStreamExecution.status;
-      const result = await resumedStreamExecution.result;
-      const endAt = await resumedStreamExecution.endAt;
+      try {
+        const status = await resumedStreamExecution.status;
+        const result = await resumedStreamExecution.result;
+        const endAt = await resumedStreamExecution.endAt;
 
-      return {
-        success: true,
-        data: {
-          executionId: resumedStreamExecution.executionId,
-          startAt:
-            resumedStreamExecution.startAt instanceof Date
-              ? resumedStreamExecution.startAt.toISOString()
-              : resumedStreamExecution.startAt,
-          endAt: endAt instanceof Date ? endAt.toISOString() : endAt,
-          status,
-          result,
-        },
-      };
+        return {
+          success: true,
+          data: {
+            executionId: resumedStreamExecution.executionId,
+            startAt:
+              resumedStreamExecution.startAt instanceof Date
+                ? resumedStreamExecution.startAt.toISOString()
+                : resumedStreamExecution.startAt,
+            endAt: endAt instanceof Date ? endAt.toISOString() : endAt,
+            status,
+            result,
+          },
+        };
+      } finally {
+        if (controller && activeExecutions?.get(executionId) === controller) {
+          activeExecutions.delete(executionId);
+        }
+      }
     }
 
     // Use the registry to resume the workflow
