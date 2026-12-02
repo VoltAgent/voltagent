@@ -62,6 +62,7 @@ describe("active resumable stream pointers", () => {
         values.delete(key);
       }
     });
+    const evaluate = vi.fn();
     let release = () => {};
     compareAndDelete.mockImplementationOnce(async (key, expectedValue) => {
       await new Promise<void>((resolve) => {
@@ -72,9 +73,16 @@ describe("active resumable stream pointers", () => {
       }
     });
 
+    const customPublisher = {
+      ...publisher,
+      compareAndDelete,
+      eval: evaluate,
+      isOpen: true,
+      isReady: true,
+    };
     const store = (await createStore({
       keyPrefix,
-      publisher: { ...publisher, compareAndDelete },
+      publisher: customPublisher,
       subscriber,
     })) as ActiveStreamStore;
     await store.setActiveStreamId(context, "old");
@@ -85,27 +93,78 @@ describe("active resumable stream pointers", () => {
     await clearing;
 
     expect(compareAndDelete).toHaveBeenCalledExactlyOnceWith(activeKey, "old");
+    expect(evaluate).not.toHaveBeenCalled();
     expect(publisher.get).not.toHaveBeenCalled();
     expect(await store.getActiveStreamId(context)).toBe("new");
     await store.clearActiveStream({ ...context, streamId: "new" });
     expect(await store.getActiveStreamId(context)).toBeNull();
   });
 
-  it("retains a matching-ID check and expiry fallback for existing custom publishers", async () => {
-    const { publisher, subscriber } = customBackend();
-    const store = (await createResumableStreamGenericStore({
+  it("atomically clears a matching stream with a supplied Node Redis client", async () => {
+    const { publisher, subscriber, values } = customBackend();
+    let release = () => {};
+    const pendingReplacement = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const evaluate = vi.fn(
+      async (
+        _script: string,
+        { keys, arguments: args }: { keys: [string]; arguments: [string] },
+      ) => {
+        await pendingReplacement;
+        const [key] = keys;
+        if (values.get(key) === args[0]) {
+          values.delete(key);
+        }
+      },
+    );
+    const redisPublisher = { ...publisher, eval: evaluate, isOpen: true, isReady: true };
+    const store = (await createResumableStreamRedisStore({
       keyPrefix,
-      publisher,
+      publisher: redisPublisher,
       subscriber,
     })) as ActiveStreamStore;
+    await store.setActiveStreamId(context, "old");
+
+    const clearing = store.clearActiveStream({ ...context, streamId: "old" });
     await store.setActiveStreamId(context, "new");
+    release();
+    await clearing;
 
-    await store.clearActiveStream({ ...context, streamId: "old" });
-    expect(publisher.set).toHaveBeenCalledTimes(1);
-    expect(await store.getActiveStreamId(context)).toBe("new");
-
+    expect(values.get(activeKey)).toBe("new");
+    expect(evaluate).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+      keys: [activeKey],
+      arguments: ["old"],
+    });
+    expect(publisher.get).not.toHaveBeenCalled();
     await store.clearActiveStream({ ...context, streamId: "new" });
-    expect(publisher.set).toHaveBeenLastCalledWith(activeKey, "", { EX: 1 });
     expect(await store.getActiveStreamId(context)).toBeNull();
   });
+
+  it.each([
+    ["generic", createResumableStreamGenericStore],
+    ["Redis", createResumableStreamRedisStore],
+  ] as const)(
+    "keeps the compatibility path for %s publisher adapters",
+    async (_name, createStore) => {
+      const { publisher, subscriber } = customBackend();
+      const evaluate = vi.fn();
+      const customPublisher = { ...publisher, eval: evaluate };
+      const store = (await createStore({
+        keyPrefix,
+        publisher: customPublisher,
+        subscriber,
+      })) as ActiveStreamStore;
+      await store.setActiveStreamId(context, "new");
+
+      await store.clearActiveStream({ ...context, streamId: "old" });
+      expect(publisher.set).toHaveBeenCalledTimes(1);
+      expect(await store.getActiveStreamId(context)).toBe("new");
+
+      await store.clearActiveStream({ ...context, streamId: "new" });
+      expect(publisher.set).toHaveBeenLastCalledWith(activeKey, "", { EX: 1 });
+      expect(await store.getActiveStreamId(context)).toBeNull();
+      expect(evaluate).not.toHaveBeenCalled();
+    },
+  );
 });

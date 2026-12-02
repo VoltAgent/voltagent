@@ -5,6 +5,7 @@ import type {
   ServerProviderDeps,
 } from "@voltagent/core";
 import type { Logger } from "@voltagent/internal";
+import type { RedisClientType } from "redis";
 import type {
   ResumableStreamActiveStore,
   ResumableStreamAdapterConfig,
@@ -261,6 +262,30 @@ const createActiveStreamStoreFromPublisher = (
   },
 });
 
+const supportsNodeRedisScript = (
+  publisher: ResumableStreamPublisher,
+): publisher is ResumableStreamPublisher & Pick<RedisClientType, "eval" | "isOpen" | "isReady"> =>
+  "isOpen" in publisher &&
+  typeof publisher.isOpen === "boolean" &&
+  "isReady" in publisher &&
+  typeof publisher.isReady === "boolean" &&
+  "eval" in publisher &&
+  typeof publisher.eval === "function";
+
+const getRedisCompareAndDelete = (publisher: ResumableStreamPublisher) => {
+  // Adapters can override the script for clients with a different Redis API.
+  if (publisher.compareAndDelete || !supportsNodeRedisScript(publisher)) {
+    return undefined;
+  }
+
+  return async (key: string, expectedValue: string) => {
+    await publisher.eval(REDIS_COMPARE_AND_DELETE, {
+      keys: [key],
+      arguments: [expectedValue],
+    });
+  };
+};
+
 const mergeStreamAndActiveStore = <T extends ResumableStreamStore>(
   streamStore: T,
   activeStreamStore: ResumableStreamActiveStore,
@@ -431,7 +456,6 @@ export async function createResumableStreamRedisStore(
 
   let publisher = options.publisher;
   let subscriber = options.subscriber;
-  let compareAndDelete: ResumableStreamPublisher["compareAndDelete"];
   const shouldCreatePublisher = !publisher;
   const shouldCreateSubscriber = !subscriber;
 
@@ -440,14 +464,7 @@ export async function createResumableStreamRedisStore(
     const redisUrl = resolveRedisUrl();
 
     if (shouldCreatePublisher) {
-      const redisPublisher = createClient({ url: redisUrl });
-      publisher = redisPublisher;
-      compareAndDelete = async (key, expectedValue) => {
-        await redisPublisher.eval(REDIS_COMPARE_AND_DELETE, {
-          keys: [key],
-          arguments: [expectedValue],
-        });
-      };
+      publisher = createClient({ url: redisUrl });
     }
     if (shouldCreateSubscriber) {
       subscriber = createClient({ url: redisUrl });
@@ -473,7 +490,7 @@ export async function createResumableStreamRedisStore(
   const activeStreamStore = createActiveStreamStoreFromPublisher(
     publisher,
     keyPrefix,
-    compareAndDelete,
+    getRedisCompareAndDelete(publisher),
   );
   const mergedStore = mergeStreamAndActiveStore(streamStore, activeStreamStore);
   return markResumableStreamStoreType(mergedStore, "redis", "Redis");

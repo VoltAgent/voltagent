@@ -179,27 +179,13 @@ const publisher = createClient({ url: "redis://localhost:6379" });
 const subscriber = createClient({ url: "redis://localhost:6379" });
 await Promise.all([publisher.connect(), subscriber.connect()]);
 
-const atomicPublisher = Object.assign(publisher, {
-  async compareAndDelete(key: string, expectedValue: string) {
-    await publisher.eval(
-      `if redis.call("GET", KEYS[1]) == ARGV[1] then
-         return redis.call("DEL", KEYS[1])
-       end
-       return 0`,
-      { keys: [key], arguments: [expectedValue] }
-    );
-  },
-});
-const customStreamStore = await createResumableStreamRedisStore({
-  publisher: atomicPublisher,
-  subscriber,
-});
+const customStreamStore = await createResumableStreamRedisStore({ publisher, subscriber });
 const customAdapter = await createResumableStreamAdapter({ streamStore: customStreamStore });
 ```
 
 If you pass custom clients, you must connect them yourself.
 
-VoltAgent's default Redis publisher uses a single Redis script to clear a matching stream ID. The Redis connection needs permission to run `EVAL`, `GET` and `DEL`. A supplied Redis publisher needs `compareAndDelete(key, expectedValue)` for atomic cleanup, as in Option B. Without it, the compatibility path reads and clears the active pointer in separate commands. [Redis scripting](https://redis.io/docs/latest/commands/eval/)
+Both default and supplied Node Redis publishers use a single Redis script to clear a matching stream ID. The Redis connection needs permission to run `EVAL`, `GET` and `DEL`. Other Redis adapters can supply `compareAndDelete(key, expectedValue)` for atomic cleanup. A custom operation takes precedence over the built-in script. Adapters without either capability read and clear the active pointer in separate commands. [Redis scripting](https://redis.io/docs/latest/commands/eval/)
 
 ### Memory store (dev/test)
 
@@ -510,7 +496,7 @@ Props:
 
 - `keyPrefix` (optional): prefix for Redis keys.
 - `waitUntil` (optional): keep-alive hook for serverless environments.
-- `publisher` (optional): Redis publisher client. Provide [`compareAndDelete`](#redis-store-recommended) for atomic active-stream cleanup.
+- `publisher` (optional): Redis publisher client. [Node Redis clients](#redis-store-recommended) support atomic active-stream cleanup automatically.
 - `subscriber` (optional): Redis subscriber client.
 
 ```ts
