@@ -199,8 +199,8 @@ function createWorkflowSessionStream(
 
 async function consumeWorkflowStream(
   session: WorkflowStreamSession,
-  deps: ServerProviderDeps,
   logger: Logger,
+  releaseActiveExecution: () => void,
 ): Promise<void> {
   try {
     // Iterate over the original stream source. Resume operations continue on the same underlying
@@ -223,24 +223,14 @@ async function consumeWorkflowStream(
     };
 
     broadcastWorkflowStreamEvent(session, finalEvent);
-
-    if (deps.workflowRegistry.activeExecutions) {
-      deps.workflowRegistry.activeExecutions.delete(terminalExecution.executionId);
-    }
-
-    closeWorkflowStreamSession(session);
   } catch (error) {
     logger.error("Failed during workflow stream:", { error });
-
-    if (deps.workflowRegistry.activeExecutions) {
-      deps.workflowRegistry.activeExecutions.delete(session.executionId);
-    }
-
     broadcastWorkflowStreamEvent(session, {
       type: "error",
       error: error instanceof Error ? error.message : "Stream failed",
     });
-
+  } finally {
+    releaseActiveExecution();
     closeWorkflowStreamSession(session);
   }
 }
@@ -530,9 +520,8 @@ export async function handleStreamWorkflow(
     }
 
     // Track as active execution for suspend/cancel operations.
-    if (deps.workflowRegistry.activeExecutions) {
-      deps.workflowRegistry.activeExecutions.set(executionId, suspendController);
-    }
+    const activeExecutions = deps.workflowRegistry.activeExecutions;
+    activeExecutions?.set(executionId, suspendController);
 
     const existingSession = activeWorkflowStreamSessions.get(executionId);
     if (existingSession) {
@@ -542,7 +531,13 @@ export async function handleStreamWorkflow(
     const session = createWorkflowStreamSession(workflowId, executionId, workflowStream);
     activeWorkflowStreamSessions.set(executionId, session);
 
-    consumeWorkflowStream(session, deps, logger).catch((error) => {
+    const releaseActiveExecution = () => {
+      // A replaced stream can settle after a new controller has been registered.
+      if (activeExecutions?.get(executionId) === suspendController) {
+        activeExecutions.delete(executionId);
+      }
+    };
+    consumeWorkflowStream(session, logger, releaseActiveExecution).catch((error) => {
       logger.error("Unhandled workflow stream consumer error", { error });
     });
 
