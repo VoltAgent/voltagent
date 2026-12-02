@@ -364,7 +364,7 @@ export function registerWorkflowRoutes(
   // POST /workflows/:id/executions/:executionId/resume - Resume workflow execution
   app.post(
     "/workflows/:id/executions/:executionId/resume",
-    async ({ params, body }) => {
+    async ({ params, body, set }) => {
       const response = await handleResumeWorkflow(
         params.id,
         params.executionId,
@@ -373,6 +373,10 @@ export function registerWorkflowRoutes(
         logger,
       );
       if (!response.success) {
+        if (response.httpStatus === 409) {
+          set.status = 409;
+          return response;
+        }
         throw new Error("Failed to resume workflow");
       }
       return response;
@@ -383,6 +387,7 @@ export function registerWorkflowRoutes(
       response: {
         200: WorkflowResumeResponseSchema,
         404: ErrorSchema,
+        409: ErrorSchema,
         500: ErrorSchema,
       },
       detail: {

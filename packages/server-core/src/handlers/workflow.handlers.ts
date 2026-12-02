@@ -38,6 +38,7 @@ type WorkflowStreamSession = {
   replayBuffer: WorkflowStreamReplayEntry[];
   nextSequence: number;
   isClosed: boolean;
+  resuming: boolean;
   streamExecution: ResumableStreamingWorkflowExecution;
 };
 
@@ -92,6 +93,7 @@ function createWorkflowStreamSession(
     replayBuffer: [],
     nextSequence: 1,
     isClosed: false,
+    resuming: false,
     streamExecution,
   };
 }
@@ -825,32 +827,38 @@ export async function handleResumeWorkflow(
   try {
     const { resumeData, options } = body || {};
 
-    const activeSession = activeWorkflowStreamSessions.get(executionId);
+    const session = activeWorkflowStreamSessions.get(executionId);
+    const activeSession = session?.workflowId === workflowId ? session : undefined;
+    if (activeSession?.resuming) {
+      return {
+        success: false,
+        error: "Workflow stream already has a resume in progress",
+        httpStatus: 409,
+      };
+    }
+
     const previousExecution = activeSession?.streamExecution;
-    if (
-      activeSession &&
-      activeSession.workflowId === workflowId &&
-      typeof previousExecution?.resume === "function"
-    ) {
-      const resumedStreamExecution = await previousExecution.resume(
-        resumeData,
-        options?.stepId ? { stepId: options.stepId } : undefined,
-      );
+    if (activeSession && typeof previousExecution?.resume === "function") {
+      activeSession.resuming = true;
       const activeExecutions = deps.workflowRegistry.activeExecutions;
       let controller: WorkflowSuspendController | undefined;
-      if (
-        activeWorkflowStreamSessions.get(executionId) === activeSession &&
-        activeSession.streamExecution === previousExecution &&
-        resumedStreamExecution.executionId === executionId
-      ) {
-        activeSession.streamExecution = resumedStreamExecution;
-        controller = resumedStreamExecution.suspendController;
-        if (controller) {
-          activeExecutions?.set(executionId, controller);
-        }
-      }
-
       try {
+        const resumedStreamExecution = await previousExecution.resume(
+          resumeData,
+          options?.stepId ? { stepId: options.stepId } : undefined,
+        );
+        if (
+          activeWorkflowStreamSessions.get(executionId) === activeSession &&
+          activeSession.streamExecution === previousExecution &&
+          resumedStreamExecution.executionId === executionId
+        ) {
+          activeSession.streamExecution = resumedStreamExecution;
+          controller = resumedStreamExecution.suspendController;
+          if (controller) {
+            activeExecutions?.set(executionId, controller);
+          }
+        }
+
         const status = await resumedStreamExecution.status;
         const result = await resumedStreamExecution.result;
         const endAt = await resumedStreamExecution.endAt;
@@ -869,6 +877,7 @@ export async function handleResumeWorkflow(
           },
         };
       } finally {
+        activeSession.resuming = false;
         if (controller && activeExecutions?.get(executionId) === controller) {
           activeExecutions.delete(executionId);
         }

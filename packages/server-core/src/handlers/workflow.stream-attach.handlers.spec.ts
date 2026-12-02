@@ -279,16 +279,27 @@ describe("workflow stream attach handler", () => {
       expect(active.get(executionId)).not.toBe(controller);
 
       const pending = handleResumeWorkflow("wf-1", executionId, { resumeData: {} }, deps, logger);
+      const duplicate = handleResumeWorkflow("wf-1", executionId, { resumeData: {} }, deps, logger);
       try {
+        expect(resume).toHaveBeenCalledTimes(1);
+        await expect(duplicate).resolves.toMatchObject({ success: false, httpStatus: 409 });
         await new Promise<void>((resolve) => setImmediate(resolve));
         expect(active.get(executionId)).toBe(controller);
+        const whileRunning = await handleResumeWorkflow(
+          "wf-1",
+          executionId,
+          { resumeData: {} },
+          deps,
+          logger,
+        );
+        expect(whileRunning).toMatchObject({ success: false, httpStatus: 409 });
 
         finishResume(status);
         await expect(pending).resolves.toMatchObject({ success: true, data: { status } });
         expect(active.has(executionId)).toBe(false);
       } finally {
         finishResume(status);
-        await pending;
+        await Promise.all([pending, duplicate]);
         closeStream();
         await reader.cancel();
         await new Promise<void>((resolve) => setImmediate(resolve));
