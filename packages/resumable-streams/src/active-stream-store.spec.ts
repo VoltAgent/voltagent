@@ -136,6 +136,9 @@ describe("active resumable stream pointers", () => {
       keys: [activeKey],
       arguments: ["old"],
     });
+    expect(evaluate.mock.calls[0]?.[0].replace(/\s+/g, " ")).toContain(
+      'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1])',
+    );
     expect(publisher.get).not.toHaveBeenCalled();
     await store.clearActiveStream({ ...context, streamId: "new" });
     expect(await store.getActiveStreamId(context)).toBeNull();
