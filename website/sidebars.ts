@@ -312,6 +312,7 @@ const sidebars: SidebarsConfig = {
         "observability/logging",
         "observability/langfuse",
         "observability/mlflow",
+        "observability/future-agi",
       ],
     },
     {
