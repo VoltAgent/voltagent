@@ -602,7 +602,10 @@ const buildOpenAICompatibleProvider: ProviderAdapter = (config, moduleExports) =
     throw new Error(`Missing createOpenAICompatible export in "${config.npm}" for "${config.id}".`);
   }
 
-  const apiKeyMatch = requireApiKey(config);
+  const apiKey =
+    config.id === "lmstudio"
+      ? resolveEnvValue(apiKeyEnvNames(config))?.value
+      : requireApiKey(config).value;
   const baseURL = resolveBaseUrl(config);
   if (!baseURL) {
     throw new Error(`Missing base URL for "${config.id}". Set ${formatEnvList(config.env ?? [])}.`);
@@ -611,7 +614,7 @@ const buildOpenAICompatibleProvider: ProviderAdapter = (config, moduleExports) =
   const provider = createFn({
     name: config.id,
     baseURL,
-    apiKey: apiKeyMatch.value,
+    apiKey,
     supportsStructuredOutputs: true,
   });
 
