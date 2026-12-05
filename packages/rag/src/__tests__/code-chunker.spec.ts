@@ -65,15 +65,18 @@ Some trailing notes.`;
     expect(method?.metadata?.blockPath).toEqual(["A", "methodB"]);
   });
 
-  it("keeps punctuated fence languages intact instead of truncating them", () => {
-    const text = "```c++\nint value = 1;\n```";
-    const chunker = new CodeChunker();
-    const chunks = chunker.chunk(text, { maxTokens: 100 });
-    const code = chunks.find((c) => c.metadata?.type === "code");
+  it.each(["c++", "c#", "shell-session"])(
+    "keeps the %s fence language intact instead of truncating it",
+    (language) => {
+      const text = `\`\`\`${language}\nint value = 1;\n\`\`\``;
+      const chunker = new CodeChunker();
+      const chunks = chunker.chunk(text, { maxTokens: 100 });
+      const code = chunks.find((c) => c.metadata?.type === "code");
 
-    expect(code?.metadata?.language).toBe("c++");
-    expect(code?.content ?? "").not.toContain("++");
-  });
+      expect(code?.metadata?.language).toBe(language);
+      expect(code?.content.trim()).toBe("int value = 1;");
+    },
+  );
 
   it("resolves parser aliases for punctuated fence languages", () => {
     let parserCalls = 0;

@@ -36,13 +36,16 @@ console.log("hi");
     ).toBe(true);
   });
 
-  it("recognizes fences whose language label contains punctuation", () => {
-    const md = "```c++\nint value = 1;\n```";
-    const chunker = new MarkdownChunker();
-    const chunks = chunker.chunk(md, { maxTokens: 10 });
+  it.each(["c++", "c#"])(
+    "recognizes a %s fence whose language label contains punctuation",
+    (language) => {
+      const md = `\`\`\`${language}\nint value = 1;\n\`\`\``;
+      const chunker = new MarkdownChunker();
+      const chunks = chunker.chunk(md, { maxTokens: 10 });
 
-    expect(
-      chunks.some((c) => c.metadata?.blockType === "code" && c.metadata?.language === "c++"),
-    ).toBe(true);
-  });
+      expect(
+        chunks.some((c) => c.metadata?.blockType === "code" && c.metadata?.language === language),
+      ).toBe(true);
+    },
+  );
 });
