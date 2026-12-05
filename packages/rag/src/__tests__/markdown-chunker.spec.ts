@@ -35,4 +35,14 @@ console.log("hi");
       chunks.some((c) => c.metadata?.blockType === "code" && c.metadata?.language === "js"),
     ).toBe(true);
   });
+
+  it("recognizes fences whose language label contains punctuation", () => {
+    const md = "```c++\nint value = 1;\n```";
+    const chunker = new MarkdownChunker();
+    const chunks = chunker.chunk(md, { maxTokens: 10 });
+
+    expect(
+      chunks.some((c) => c.metadata?.blockType === "code" && c.metadata?.language === "c++"),
+    ).toBe(true);
+  });
 });
