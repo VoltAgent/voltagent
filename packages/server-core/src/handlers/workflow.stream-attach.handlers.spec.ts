@@ -328,7 +328,7 @@ describe("workflow stream attach handler", () => {
       parameters: z.object({ entry: z.string() }),
       execute: async ({ entry }) => {
         writes.push(entry);
-        return { recorded: true };
+        return { result: "recorded" };
       },
     });
     const usage = (input: number, output: number) => ({
@@ -336,33 +336,16 @@ describe("workflow stream attach handler", () => {
       outputTokens: { total: output, text: output, reasoning: undefined },
     });
     const responseSchema = z.object({ result: z.string() });
-    const writeAgent = new Agent({
-      name: "Ledger writer",
-      instructions: "Record the entry and return the result.",
-      tools: [write],
-      maxSteps: 3,
+    const prepareAgent = new Agent({
+      name: "Ledger preparer",
+      instructions: "Prepare the entry to record.",
       model: new MockLanguageModelV3({
-        doGenerate: [
-          {
-            content: [
-              {
-                type: "tool-call",
-                toolCallId: "ledger-entry-1",
-                toolName: write.name,
-                input: '{"entry":"confirmed order"}',
-              },
-            ],
-            finishReason: { unified: "tool-calls", raw: "tool-calls" },
-            usage: usage(0, 0),
-            warnings: [],
-          },
-          {
-            content: [{ type: "text", text: '{"result":"recorded"}' }],
-            finishReason: { unified: "stop", raw: "stop" },
-            usage: usage(23, 7),
-            warnings: [],
-          },
-        ],
+        doGenerate: {
+          content: [{ type: "text", text: '{"result":"confirmed order"}' }],
+          finishReason: { unified: "stop", raw: "stop" },
+          usage: usage(23, 7),
+          warnings: [],
+        },
       }),
     });
     const finishAgent = new Agent({
@@ -384,7 +367,17 @@ describe("workflow stream attach handler", () => {
       result: responseSchema,
       memory,
     })
-      .andAgent(({ data }) => data.prompt, writeAgent, { schema: responseSchema })
+      .andAgent(({ data }) => data.prompt, prepareAgent, { schema: responseSchema })
+      .andThen({
+        id: "record-entry",
+        execute: async ({ data }) => {
+          if (!write.execute) {
+            throw new Error("Test ledger tool is missing its execute function");
+          }
+          await write.execute({ entry: data.result });
+          return data;
+        },
+      })
       .andThen({
         id: "approval",
         resumeSchema: z.object({ approved: z.boolean() }),
@@ -433,7 +426,7 @@ describe("workflow stream attach handler", () => {
         });
         const completedSteps = (events: ParsedSSEEvent[]) =>
           events.filter(({ data }) => data.type === "step-complete").map(({ data }) => data.stepIndex);
-        expect(completedSteps(before)).toEqual([0]);
+        expect(completedSteps(before)).toEqual([0, 1]);
 
         await expect(
           handleResumeWorkflow(
@@ -454,10 +447,10 @@ describe("workflow stream attach handler", () => {
           after.push(event);
         } while (event.data.type !== "workflow-result");
         expect(after.every(({ data }) => data.executionId === executionId)).toBe(true);
-        expect(after.some(({ data }) => data.type === "step-start" && data.stepIndex === 0)).toBe(
-          false,
-        );
-        expect(completedSteps(after)).toEqual([1, 2]);
+        expect(
+          after.filter(({ data }) => data.type === "step-start").map(({ data }) => data.stepIndex),
+        ).toEqual([2, 3]);
+        expect(completedSteps(after)).toEqual([2, 3]);
         expect(writes).toEqual(["confirmed order"]);
         expect(event.data).toMatchObject({
           type: "workflow-result",
