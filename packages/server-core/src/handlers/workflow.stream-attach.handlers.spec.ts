@@ -1,6 +1,16 @@
 import type { ServerProviderDeps, WorkflowStateEntry } from "@voltagent/core";
+import {
+  Agent,
+  InMemoryStorageAdapter,
+  MemoryV2,
+  WorkflowRegistry,
+  createTool,
+  createWorkflowChain,
+} from "@voltagent/core";
 import type { Logger } from "@voltagent/internal";
+import { MockLanguageModelV3 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import type { ErrorResponse } from "../types/responses";
 import { isErrorResponse } from "../types/responses";
 import {
@@ -306,6 +316,167 @@ describe("workflow stream attach handler", () => {
       }
     },
   );
+
+  it("resumes the same stream without rerunning completed tool work or counting usage twice", async () => {
+    const logger = createLogger();
+    const memory = new MemoryV2({ storage: new InMemoryStorageAdapter() });
+    const registry = WorkflowRegistry.getInstance();
+    const writes: string[] = [];
+    const write = createTool({
+      name: "record_entry",
+      description: "Append an entry to the test ledger",
+      parameters: z.object({ entry: z.string() }),
+      execute: async ({ entry }) => {
+        writes.push(entry);
+        return { recorded: true };
+      },
+    });
+    const usage = (input: number, output: number) => ({
+      inputTokens: { total: input, noCache: input, cacheRead: undefined, cacheWrite: undefined },
+      outputTokens: { total: output, text: output, reasoning: undefined },
+    });
+    const responseSchema = z.object({ result: z.string() });
+    const writeAgent = new Agent({
+      name: "Ledger writer",
+      instructions: "Record the entry and return the result.",
+      tools: [write],
+      maxSteps: 3,
+      model: new MockLanguageModelV3({
+        doGenerate: [
+          {
+            content: [
+              {
+                type: "tool-call",
+                toolCallId: "ledger-entry-1",
+                toolName: write.name,
+                input: '{"entry":"confirmed order"}',
+              },
+            ],
+            finishReason: { unified: "tool-calls", raw: "tool-calls" },
+            usage: usage(0, 0),
+            warnings: [],
+          },
+          {
+            content: [{ type: "text", text: '{"result":"recorded"}' }],
+            finishReason: { unified: "stop", raw: "stop" },
+            usage: usage(23, 7),
+            warnings: [],
+          },
+        ],
+      }),
+    });
+    const finishAgent = new Agent({
+      name: "Ledger reviewer",
+      instructions: "Confirm the recorded entry.",
+      model: new MockLanguageModelV3({
+        doGenerate: {
+          content: [{ type: "text", text: '{"result":"approved"}' }],
+          finishReason: { unified: "stop", raw: "stop" },
+          usage: usage(13, 2),
+          warnings: [],
+        },
+      }),
+    });
+    const workflow = createWorkflowChain({
+      id: "wf-resume-usage",
+      name: "Resume usage",
+      input: z.object({ prompt: z.string() }),
+      result: responseSchema,
+      memory,
+    })
+      .andAgent(({ data }) => data.prompt, writeAgent, { schema: responseSchema })
+      .andThen({
+        id: "approval",
+        resumeSchema: z.object({ approved: z.boolean() }),
+        execute: async ({ data, resumeData, suspend }) => {
+          if (!resumeData?.approved) {
+            await suspend("Approval required");
+          }
+          return data;
+        },
+      })
+      .andAgent(({ data }) => data.result, finishAgent, { schema: responseSchema })
+      .toWorkflow();
+    registry.registerWorkflow(workflow);
+    const deps: ServerProviderDeps = { ...createDeps().deps, workflowRegistry: registry };
+
+    try {
+      const response = await handleStreamWorkflow(
+        workflow.id,
+        { input: { prompt: "Record the confirmed order." } },
+        deps,
+        logger,
+      );
+      if (isErrorResponse(response)) {
+        throw new Error(response.error);
+      }
+      const reader = response.getReader();
+      try {
+        const before: ParsedSSEEvent[] = [];
+        let event: ParsedSSEEvent;
+        do {
+          event = await readSSEEvent(reader);
+          before.push(event);
+        } while (event.data.type !== "workflow-suspended");
+
+        const { executionId } = event.data;
+        if (typeof executionId !== "string") {
+          throw new Error("Suspended stream did not expose its execution ID");
+        }
+        expect(writes).toEqual(["confirmed order"]);
+        expect(event.data).toMatchObject({
+          metadata: {
+            suspension: {
+              checkpoint: { usage: { promptTokens: 23, completionTokens: 7, totalTokens: 30 } },
+            },
+          },
+        });
+        const completedSteps = (events: ParsedSSEEvent[]) =>
+          events.filter(({ data }) => data.type === "step-complete").map(({ data }) => data.stepIndex);
+        expect(completedSteps(before)).toEqual([0]);
+
+        await expect(
+          handleResumeWorkflow(
+            workflow.id,
+            executionId,
+            { resumeData: { approved: true } },
+            deps,
+            logger,
+          ),
+        ).resolves.toMatchObject({
+          success: true,
+          data: { executionId, status: "completed", result: { result: "approved" } },
+        });
+
+        const after: ParsedSSEEvent[] = [];
+        do {
+          event = await readSSEEvent(reader);
+          after.push(event);
+        } while (event.data.type !== "workflow-result");
+        expect(after.every(({ data }) => data.executionId === executionId)).toBe(true);
+        expect(after.some(({ data }) => data.type === "step-start" && data.stepIndex === 0)).toBe(
+          false,
+        );
+        expect(completedSteps(after)).toEqual([1, 2]);
+        expect(writes).toEqual(["confirmed order"]);
+        expect(event.data).toMatchObject({
+          type: "workflow-result",
+          status: "completed",
+          result: { result: "approved" },
+        });
+        expect((await memory.getWorkflowState(executionId))?.metadata?.usage).toMatchObject({
+          promptTokens: 36,
+          completionTokens: 9,
+          totalTokens: 45,
+        });
+        expect((await reader.read()).done).toBe(true);
+      } finally {
+        await reader.cancel();
+      }
+    } finally {
+      registry.unregisterWorkflow(workflow.id);
+    }
+  });
 
   it("attaches to active stream and replays from sequence cursor", async () => {
     const logger = createLogger();
