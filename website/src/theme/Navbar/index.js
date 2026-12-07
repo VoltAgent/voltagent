@@ -19,6 +19,11 @@ export default function Navbar() {
 
   const isMobile = windowSize === "mobile";
 
+  // The home page renders its own nav (src/components/nre-landing)
+  if (location.pathname === "/") {
+    return null;
+  }
+
   // Mobile docs pages: show DocNavbar
   if (isDocsPage && isMobile) {
     return <DocNavbar />;

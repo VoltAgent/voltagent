@@ -31,7 +31,7 @@ const slackAgent = new Agent({
   name: "slack-agent",
   instructions: "You are a Slack assistant.",
   tools: [weatherTool],
-  model: openai("gpt-4o-mini"),
+  model: openai("gpt-6.2-sol"),
 });
 
 new VoltAgent({
@@ -88,7 +88,7 @@ const observability = new VoltAgentObservability();
 const agent = new Agent({
   name: "support-agent",
   instructions: "Answer customer questions about products.",
-  model: openai("gpt-4o"),
+  model: openai("gpt-6.2-astra"),
   eval: {
     triggerSource: "production",
     environment: "prod-us-east",
@@ -96,7 +96,7 @@ const agent = new Agent({
     scorers: {
       moderation: {
         scorer: createModerationScorer({
-          model: openai("gpt-4o-mini"),
+          model: openai("gpt-6.2-sol"),
           threshold: 0.5,
         }),
       },
@@ -182,7 +182,7 @@ const agent = new Agent({
   name: "RAG Assistant",
   instructions:
     "A helpful assistant that searches your knowledge base and uses relevant context to answer.",
-  model: openai("gpt-4o-mini"),
+  model: openai("gpt-6.2-sol"),
   retriever,
 });
 
@@ -243,7 +243,7 @@ const voltOpsClient = new VoltOpsClient({
 
 const agent = new Agent({
   name: "MyAgent",
-  model: openai("gpt-4o-mini"),
+  model: openai("gpt-6.2-sol"),
   instructions: async ({ prompts }) => {
     return await prompts.getPrompt({
       promptName: "test",
