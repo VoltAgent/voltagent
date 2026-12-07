@@ -87,7 +87,6 @@ Conventional testing systems struggle with:
 5. **Error chains** - Failures can propagate through tool chains and subagents
 
 <ZoomableMermaid chart={`
-%%{init: {'theme':'base', 'themeVariables': {'primaryColor':'#ecfdf5', 'primaryTextColor':'#064e3b', 'lineColor':'#10b981', 'fontSize':'12px'}}}%%
 graph TD
 A[User Query] --> B[Agent Processes Input]
 B --> C{Agent Reasoning}
@@ -161,7 +160,6 @@ While there are various observability tools available, VoltOps provides a good e
 Modern observability tools show you explicitly how your agent handled a request:
 
 <ZoomableMermaid chart={`
-%%{init: {'theme':'base', 'themeVariables': {'primaryColor':'#ecfdf5', 'primaryTextColor':'#064e3b', 'lineColor':'#10b981', 'fontSize':'11px', 'actorFontSize':'10px', 'noteFontSize':'9px'}}}%%
 sequenceDiagram
 participant U as User
 participant A as AI Agent
@@ -248,7 +246,6 @@ Modern observability tools open up the "black box" by making available:
 4. **Error propagation** - How mistakes move around the system
 
 <ZoomableMermaid chart={`
-%%{init: {'theme':'base', 'themeVariables': {'primaryColor':'#ecfdf5', 'primaryTextColor':'#064e3b', 'lineColor':'#10b981', 'fontSize':'11px'}}}%%
 graph TB
 A[User Input] --> B[Agent Processing]
 
@@ -403,7 +400,6 @@ During analysis, observability often reveals issues like:
 ```
 
 <ZoomableMermaid chart={`
-%%{init: {'theme':'base', 'themeVariables': {'primaryColor':'#ecfdf5', 'primaryTextColor':'#064e3b', 'lineColor':'#10b981', 'fontSize':'11px'}}}%%
 graph TD
 A[Issue Detected] --> B[Observability Analysis]
 B --> C[Root Cause Found]

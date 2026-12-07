@@ -21,7 +21,6 @@ In this article, we will cover what LLM agents are, why they're popular in 2025,
 
 <ZoomableMermaid
 chart={`
-%%{init: {'theme':'base', 'themeVariables': {'primaryColor': '#10b981', 'primaryTextColor': '#10b981', 'primaryBorderColor': '#10b981', 'lineColor': '#10b981', 'secondaryColor': '#ecfdf5', 'tertiaryColor': '#d1fae5', 'background': '#ffffff', 'mainBkg': '#ecfdf5', 'secondBkg': '#d1fae5', 'tertiaryBkg': '#a7f3d0'}}}%%
 sequenceDiagram
 participant U as User
 participant A as Agent
@@ -200,7 +199,6 @@ Now the agent can respond with weather queries based on actual data!
 
 <ZoomableMermaid
 chart={`
-%%{init: {'theme':'base', 'themeVariables': {'primaryColor': '#10b981', 'primaryTextColor': '#10b981', 'primaryBorderColor': '#10b981', 'lineColor': '#10b981', 'secondaryColor': '#ecfdf5', 'tertiaryColor': '#d1fae5', 'background': '#ffffff', 'mainBkg': '#ecfdf5', 'secondBkg': '#d1fae5', 'tertiaryBkg': '#a7f3d0'}}}%%
 sequenceDiagram
 participant U as User
 participant A as VoltAgent
@@ -247,7 +245,6 @@ Memory is the most precious part of agents. It brings consistency to the user re
 
 <ZoomableMermaid
 chart={`
-%%{init: {'theme':'base', 'themeVariables': {'primaryColor': '#10b981', 'primaryTextColor': '#10b981', 'primaryBorderColor': '#10b981', 'lineColor': '#10b981', 'secondaryColor': '#ecfdf5', 'tertiaryColor': '#d1fae5', 'background': '#ffffff', 'mainBkg': '#ecfdf5', 'secondBkg': '#d1fae5', 'tertiaryBkg': '#a7f3d0'}}}%%
 sequenceDiagram
 participant U as User
 participant A as Agent

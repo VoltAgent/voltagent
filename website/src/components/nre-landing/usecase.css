@@ -1,0 +1,291 @@
+/*
+ * Use case pages (src/theme/UseCasePage and its two diagrams), following
+ * DESIGN.md. Everything here extends classes from nre.css and stays under .nre.
+ */
+
+/* ---------- Hero ---------- */
+
+.nre-uc-hero__right {
+  justify-content: center;
+}
+/* the diagram ends on the page's right content edge, like the home hero */
+.nre-uc-hero .nre-diagram__stage {
+  margin: 0 0 0 auto;
+}
+
+/* ---------- Diagrams ---------- */
+
+.nre-uc-flow {
+  width: 100%;
+  min-width: 0;
+}
+/* each diagram is drawn twice; one drawing shows at a time */
+.nre-uc-flow__compact {
+  display: none;
+}
+/* captions: a group node without its frame */
+.nre-uc-flow .nre-diagram__node--group[data-node^="cap-"] {
+  align-items: center;
+  padding: 0;
+  border: 0;
+}
+/* the core stays black while it works and shows its frame instead: green is
+   kept for the topic, agent, tool or system that is active */
+.nre-uc-flow .nre-diagram__node--core.is-on {
+  background: var(--d-core-bg);
+  border-color: var(--d-core-bg);
+  color: var(--d-core-ink);
+}
+.nre-uc-flow .nre-diagram__node--core.is-on .nre-diagram__sub {
+  color: var(--d-core-muted);
+}
+/* hero core: the bolt above the agent's name, inside a thin frame that
+   darkens while the agent works */
+.nre-uc-flow--hero .nre-diagram__node--core {
+  flex-direction: column;
+  gap: calc(var(--u) * 10);
+  padding: 0 calc(var(--u) * 6);
+  outline-color: rgba(13, 17, 15, 0.22);
+  outline-offset: calc(var(--u) * 7);
+  white-space: normal;
+  text-align: center;
+}
+.nre-uc-flow--hero .nre-diagram__node--core.is-on {
+  outline-color: var(--nre-ink);
+}
+.nre-uc-flow--hero .nre-diagram__node--core .nre-diagram__icon {
+  width: calc(var(--u) * 34);
+  height: calc(var(--u) * 34);
+  color: var(--nre-primary);
+}
+.nre-uc-flow--hero .nre-diagram__node--core .nre-diagram__label {
+  font-size: clamp(8px, calc(var(--u) * 12), 12px);
+  letter-spacing: 0.06em;
+}
+/* compact drawings: long labels may take a second line */
+.nre-uc-flow__compact .nre-diagram__node--node,
+.nre-uc-flow__compact .nre-diagram__node--core {
+  white-space: normal;
+}
+.nre-uc-flow--hero .nre-uc-flow__compact .nre-diagram__node--node {
+  text-align: center;
+}
+.nre-uc-flow--hero .nre-uc-flow__compact .nre-diagram__node--node .nre-diagram__label {
+  font-size: clamp(9px, calc(var(--u) * 11.5), 12px);
+}
+
+/* compact supervisor: a bus runs down each side of the group frames, so the
+   group label starts on the nodes' left edge */
+.nre-uc-flow--supervisor .nre-uc-flow__compact .nre-diagram__node--group {
+  padding-left: calc(var(--u) * 30);
+}
+
+/* stone panel that holds the supervisor diagram */
+.nre-uc-stone {
+  padding: 48px var(--nre-gutter);
+  background: var(--nre-pinstripe) var(--nre-stone);
+}
+
+/* ---------- Sections ---------- */
+
+/* the first head sits under the hero, so it takes the short rhythm */
+.nre-uc-first .nre-section-head {
+  padding-top: var(--nre-bar-top);
+}
+
+/* capabilities: numbered rows beside the feature cells */
+.nre-uc-caps {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+.nre-uc-caps--solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.nre-uc-list {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--nre-hairline);
+}
+.nre-uc-list__row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 24px;
+  padding: 16px var(--nre-gutter);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-uc-list__row:last-child {
+  border-bottom: 0;
+}
+.nre-uc-index {
+  flex: none;
+  width: 28px;
+  color: var(--nre-ink-muted);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* feature cells and agent ideas reuse the product-link grid at their own column counts */
+.nre-pgrid.nre-uc-features {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 0;
+}
+.nre-uc-caps--solo .nre-pgrid.nre-uc-features {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.nre-pgrid.nre-uc-ideas {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 0;
+}
+.nre-uc-ideas .nre-uc-index {
+  margin-bottom: 14px;
+}
+/* the one cell that links out: a stone tile */
+.nre a.nre-pgrid__cell.nre-uc-more {
+  background: var(--nre-stone);
+}
+.nre a.nre-pgrid__cell.nre-uc-more:hover {
+  background: #cfcecb;
+}
+
+/* how it works: four numbered cells */
+.nre-uc-steps .nre-frow__index {
+  margin-bottom: 18px;
+}
+
+/* closing split: security beside the call to start */
+.nre-uc-closing .nre-icon-circle {
+  margin-bottom: 28px;
+}
+.nre-uc-closing h2 {
+  max-width: 520px;
+}
+.nre-uc-badges {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 520px;
+  margin: 28px 0 32px;
+  border: 1px solid var(--nre-hairline);
+}
+.nre-uc-badges li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+}
+.nre-uc-badges li:nth-child(even) {
+  border-left: 1px solid var(--nre-hairline);
+}
+.nre-uc-badges li:nth-child(n + 3) {
+  border-top: 1px solid var(--nre-hairline);
+}
+.nre-uc-badges svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.nre-uc-closing__body {
+  max-width: 520px;
+  margin-top: auto;
+}
+.nre-uc-closing__lead {
+  max-width: 520px;
+  margin-top: 16px;
+}
+.nre-uc-closing__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  margin-top: auto;
+  padding-top: 32px;
+}
+.nre-uc-closing__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.nre-uc-closing__note svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* missing use case */
+.nre-uc-missing {
+  align-items: flex-start;
+  gap: 28px;
+  padding-top: var(--nre-section-top);
+  padding-bottom: var(--nre-section-bottom);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+
+/* ---------- Responsive ---------- */
+
+/* below this the diagram would lose its labels, so it drops under the card */
+@media (max-width: 1179px) {
+  .nre-hero__inner.nre-uc-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre-uc-hero .nre-hero-card {
+    width: auto;
+    min-height: 0;
+  }
+  .nre-uc-hero .nre-hero-card__rule {
+    margin-top: 48px;
+  }
+  .nre-uc-hero__right {
+    padding: 16px 0;
+  }
+  .nre-uc-hero .nre-diagram__stage {
+    margin: 0 auto;
+  }
+  .nre-pgrid.nre-uc-ideas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 991px) {
+  .nre-uc-caps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre-uc-list {
+    border-right: 0;
+    border-bottom: 1px solid var(--nre-hairline);
+  }
+  .nre-uc-caps--solo .nre-pgrid.nre-uc-features {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 899px) {
+  .nre-uc-flow--supervisor .nre-uc-flow__wide {
+    display: none;
+  }
+  .nre-uc-flow--supervisor .nre-uc-flow__compact {
+    display: block;
+  }
+}
+
+@media (max-width: 767px) {
+  .nre-uc-stone {
+    padding: 32px var(--nre-gutter);
+  }
+  .nre-pgrid.nre-uc-features,
+  .nre-uc-caps--solo .nre-pgrid.nre-uc-features,
+  .nre-pgrid.nre-uc-ideas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre-uc-badges {
+    max-width: none;
+  }
+}
+
+@media (max-width: 699px) {
+  .nre-uc-flow--hero .nre-uc-flow__wide {
+    display: none;
+  }
+  .nre-uc-flow--hero .nre-uc-flow__compact {
+    display: block;
+  }
+}

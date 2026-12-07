@@ -22,6 +22,8 @@ module.exports = (_context) => ({
                     script.src = "https://widget.gurubase.io/widget.latest.min.js";
                     script.setAttribute("data-widget-id", "nOtwLZ6c3y2LJH7SGQ3YzrXBr40WJzTU-GghkMBr84Q");
                     script.setAttribute("data-text", "Ask AI");
+                    // DESIGN.md: the button is black, the same as button-dark
+                    script.setAttribute("data-bg-color", "#000000");
                     script.setAttribute("data-margins", '{"bottom": "20px", "right": "20px"}');
                     script.setAttribute("data-light-mode", "auto");
                     script.setAttribute("data-overlap-content", "true");
@@ -29,6 +31,35 @@ module.exports = (_context) => ({
                     script.id = "guru-widget-id";
                     document.body.appendChild(script);
                     widgetInitialized = true;
+                    styleWidgetButton(0);
+                  }
+
+                  // The widget draws inside a shadow root, so the site stylesheet
+                  // cannot reach it. Once it exists, give the launcher the site's
+                  // button shape: black fill, white label, green icon, square
+                  // corners, no shadow.
+                  function styleWidgetButton(attempt) {
+                    var host = document.getElementById('gurubase-chat-widget-container');
+                    var root = host && host.shadowRoot;
+                    if (!root || !root.querySelector('.chat-button')) {
+                      if (attempt < 60) {
+                        setTimeout(function() { styleWidgetButton(attempt + 1); }, 250);
+                      }
+                      return;
+                    }
+                    if (root.getElementById('va-widget-style')) return;
+                    var style = document.createElement('style');
+                    style.id = 'va-widget-style';
+                    style.textContent =
+                      '.chat-widget .chat-button.chat-button{--chat-button-bg:#000000 !important;--chat-button-ink:#ffffff !important;' +
+                      '--gurubase-chat-button-hover-bg:#1a1a1a !important;--gurubase-chat-button-active-bg:#1a1a1a !important;' +
+                      'background:#000000 !important;color:#ffffff !important;border:0 !important;' +
+                      'border-radius:0 !important;box-shadow:none !important;filter:none !important;' +
+                      'font-family:"Host Grotesk","Inter",system-ui,sans-serif !important;font-weight:400 !important;' +
+                      'font-size:14px !important;letter-spacing:0.04em !important;text-transform:uppercase !important}' +
+                      '.chat-widget .chat-button.chat-button:hover{background:#1a1a1a !important;box-shadow:none !important}' +
+                      '.chat-button .sparkle{color:#0aeb9d !important}';
+                    root.appendChild(style);
                   }
 
                   function destroyWidget() {

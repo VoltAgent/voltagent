@@ -1,47 +1,57 @@
+/* Mobile docs nav bar, drawn in the DESIGN.md system: canvas bar, hairline
+   rules, square controls and black fill for the active section. */
+
 .docNavbar {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 0.85rem 1rem 0 1rem;
-  background: #0a0a0a;
+  gap: 0;
+  padding: 0;
+  border-bottom: 1px solid #cbcbc8;
+  background: #efeeea;
+  color: #0d110f;
+  font-family: "Host Grotesk", "Inter", system-ui, sans-serif;
+  font-weight: 400;
 }
 
 .topRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 12px 0 20px;
+  border-bottom: 1px solid #cbcbc8;
 }
 
 .brandLink {
   display: inline-flex;
   align-items: center;
-  text-decoration: none;
   margin-right: auto;
+  text-decoration: none;
 }
 
 .brandMark {
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  border: 2px solid #00d992;
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 217, 146, 0.08);
-  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: #000000;
 }
 
 .brandIcon {
   width: 16px;
   height: 16px;
-  color: #00d992;
+  color: #0aeb9d;
 }
 
 .actions {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 6px;
 }
 
 .searchWrapper {
@@ -49,15 +59,17 @@
 }
 
 .searchWrapper :global(.DocSearch-Button) {
-  width: 36px !important;
-  height: 36px !important;
-  padding: 0 !important;
-  border-radius: 10px !important;
-  border: 1px solid rgba(148, 163, 184, 0.24) !important;
-  background: rgba(148, 163, 184, 0.08) !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
+  width: 36px !important;
+  height: 36px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 1px solid #cbcbc8 !important;
+  border-radius: 0 !important;
+  background: #efeeea !important;
+  box-shadow: none !important;
 }
 
 .searchWrapper :global(.DocSearch-Button-Placeholder),
@@ -66,78 +78,77 @@
 }
 
 .searchWrapper :global(.DocSearch-Search-Icon) {
-  color: rgba(226, 232, 240, 0.85) !important;
   width: 18px !important;
   height: 18px !important;
+  color: #0d110f !important;
 }
 
 .iconButton {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: rgba(148, 163, 184, 0.08);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.2s ease, border-color 0.2s ease;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #cbcbc8;
+  border-radius: 0;
+  background: #efeeea;
   text-decoration: none;
+  transition: background-color 0.15s ease;
 }
 
 .iconButton:hover {
-  background: rgba(148, 163, 184, 0.14);
-  border-color: rgba(148, 163, 184, 0.35);
+  background: #d7d6d3;
 }
 
-.iconGlyphDiscord {
-  width: 18px;
-  height: 18px;
-  color: #5865f2;
-}
-
+.iconGlyphDiscord,
 .iconGlyphGithub {
   width: 18px;
   height: 18px;
-  color: rgba(226, 232, 240, 0.9);
+  color: #0d110f;
 }
 
 .menuButton {
   display: inline-flex;
   flex-direction: column;
-  gap: 4px;
-  width: 36px;
-  height: 34px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  background: transparent;
   align-items: center;
   justify-content: center;
-  transition: background 0.2s ease, border-color 0.2s ease;
+  gap: 4px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #cbcbc8;
+  border-radius: 0;
+  background: #efeeea;
+  transition: background-color 0.15s ease;
 }
 
 .menuButton:hover {
-  background: rgba(148, 163, 184, 0.12);
-  border-color: rgba(148, 163, 184, 0.35);
+  background: #d7d6d3;
 }
 
-.menuButtonOpen {
-  background: rgba(16, 185, 129, 0.15);
-  border-color: rgba(16, 185, 129, 0.4);
+.menuButtonOpen,
+.menuButtonOpen:hover {
+  border-color: #000000;
+  background: #000000;
 }
 
 .menuBar {
-  width: 18px;
-  height: 2px;
-  border-radius: 1px;
-  background: rgba(226, 232, 240, 0.85);
+  width: 16px;
+  height: 1.5px;
+  border-radius: 0;
+  background: #0d110f;
+}
+
+.menuButtonOpen .menuBar {
+  background: #ffffff;
 }
 
 .tabList {
   display: flex;
-  gap: 0.75rem;
-  overflow-x: auto;
-  padding: 0.25rem 0;
+  gap: 0;
   margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .tabList::-webkit-scrollbar {
@@ -147,127 +158,67 @@
 .tab {
   position: relative;
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  padding: 0.6rem 0.25rem;
-  border: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-right: 1px solid #cbcbc8;
   background: transparent;
-  color: rgba(226, 232, 240, 0.82);
-  font-size: 0.88rem;
-  font-weight: 600;
+  color: #515351;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
   text-decoration: none;
+  text-transform: uppercase;
   white-space: nowrap;
-  transition: color 0.2s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.tab:hover { color: #10b981; }
-
-.tab::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: transparent;
-  transition: background 0.2s ease;
+.tab:hover {
+  background: #d7d6d3;
+  color: #0d110f;
+  text-decoration: none;
 }
 
-.tab.tabActive { color: #f2f2f2; }
-.tab.tabActive::after { background: #10b981; }
+.tab.tabActive,
+.tab.tabActive:hover {
+  background: #000000;
+  color: #ffffff;
+}
 
 .mobileMenu {
-  margin-top: 0.75rem;
-  padding: 0.9rem 1rem;
-  border-radius: 0.9rem;
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(148, 163, 184, 0.18);
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 20px;
+  border-top: 1px solid #cbcbc8;
+  border-radius: 0;
+  background: #efeeea;
 }
 
 .mobileDivider {
-  height: 1px;
   width: 100%;
-  background: rgba(148, 163, 184, 0.2);
+  height: 1px;
+  background: #cbcbc8;
 }
 
 .mobileLinks {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 4px;
 }
 
 .mobileNavLink {
+  padding: 6px 0;
+  color: #515351;
+  font-size: 15px;
+  font-weight: 400;
   text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: rgba(226, 232, 240, 0.75);
-  padding: 0.35rem 0;
 }
 
 .mobileNavLinkActive {
-  color: #f2f2f2;
-}
-
-@media (max-width: 420px) {
-  .searchWrapper {
-
-  }
-
-  .actions {
-    gap: 0.35rem;
-  }
-}
-
-@media (prefers-color-scheme: light) {
-  .docNavbar {
-    border-bottom-color: rgba(15, 23, 42, 0.08);
-  }
-
-  .searchWrapper :global(.DocSearch-Button) {
-    border-color: rgba(15, 23, 42, 0.15) !important;
-    background: rgba(15, 23, 42, 0.05) !important;
-  }
-
-  .searchWrapper :global(.DocSearch-Search-Icon) {
-    color: rgba(15, 23, 42, 0.65) !important;
-  }
-
-  .iconButton {
-    border-color: rgba(15, 23, 42, 0.15);
-    background: rgba(15, 23, 42, 0.05);
-  }
-
-  .iconGlyphGithub {
-    color: rgba(15, 23, 42, 0.75);
-  }
-
-  .tab {
-    background: rgba(15, 23, 42, 0.06);
-    color: rgba(15, 23, 42, 0.72);
-  }
-
-  .tab:hover {
-    color: #0f766e;
-  }
-
-  .mobileMenu {
-    background: rgba(241, 245, 249, 0.92);
-    border-color: rgba(15, 23, 42, 0.1);
-  }
-
-  .mobileNavLink {
-    color: rgba(15, 23, 42, 0.78);
-  }
-
-  .menuButton {
-    border-color: rgba(15, 23, 42, 0.12);
-  }
-
-  .menuBar {
-    background: rgba(15, 23, 42, 0.85);
-  }
+  color: #0d110f;
 }

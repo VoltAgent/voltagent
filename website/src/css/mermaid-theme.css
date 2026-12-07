@@ -1,0 +1,287 @@
+/*
+ * Mermaid diagrams in docs and blog posts, drawn in the DESIGN.md
+ * flow-diagram language: a stone cell, canvas nodes with a fine border,
+ * ink wires, a black anchor node and lit nodes in volt green. Square corners,
+ * no shadows, one weight.
+ *
+ * Layout colours come from themeConfig.mermaid in docusaurus.config.ts. The
+ * rules here win over what a diagram's own source sets (style lines and
+ * classDef fills), so every diagram reads the same. Both ids in the selector
+ * are needed to beat mermaid's generated "#id .class { ... !important }".
+ */
+
+:root {
+  --md-stone: #d7d6d3;
+  --md-canvas: #efeeea;
+  --md-white: #ffffff;
+  --md-black: #000000;
+  --md-ink: #0d110f;
+  --md-muted: #515351;
+  --md-rule: #a9a8a5;
+  --md-primary: #0aeb9d;
+  --md-sans: "Host Grotesk", "Inter", system-ui, sans-serif;
+  --md-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+/* ── the cell ─────────────────────────────────────────────────────────── */
+html #__docusaurus .docusaurus-mermaid-container,
+html #__docusaurus .va-mermaid {
+  margin: 32px 0;
+  padding: 40px 24px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--md-stone) !important;
+  box-shadow: none !important;
+  overflow-x: auto;
+  text-align: center;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg {
+  max-width: 100%;
+  height: auto;
+  background: transparent !important;
+  font-family: var(--md-sans) !important;
+}
+
+/* ── flowchart nodes ──────────────────────────────────────────────────── */
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg .node
+  :is(rect, polygon, circle, ellipse, path) {
+  fill: var(--md-canvas) !important;
+  stroke: var(--md-rule) !important;
+  stroke-width: 1px !important;
+  rx: 0 !important;
+  ry: 0 !important;
+  filter: none !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg .node .label,
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg .node .label
+  :is(div, span, p, b, strong, i, em, small),
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg .node text,
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg .node tspan {
+  color: var(--md-ink) !important;
+  fill: var(--md-ink) !important;
+  font-family: var(--md-sans) !important;
+  font-weight: 400 !important;
+  line-height: 1.35;
+}
+
+/* the second line of a node, written as <small> */
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg .node .label small {
+  color: var(--md-muted) !important;
+  font-size: 12px;
+}
+
+/* anchor nodes: the agent, the supervisor, the system at the centre */
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  .node:is(.agent, .supervisor, .orchestrator, .system, .framework, .root, .model, .classifier)
+  :is(rect, polygon, circle, ellipse, path) {
+  fill: var(--md-black) !important;
+  stroke: var(--md-black) !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  .node:is(.agent, .supervisor, .orchestrator, .system, .framework, .root, .model, .classifier)
+  :is(.label, .label div, .label span, .label p, .label b, .label strong, .label small, text, tspan) {
+  color: var(--md-white) !important;
+  fill: var(--md-white) !important;
+}
+
+/* lit nodes: the result a flow arrives at */
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  .node:is(.success, .solution, .final, .result, .results, .output, .visible, .automatic)
+  :is(rect, polygon, circle, ellipse, path) {
+  fill: var(--md-primary) !important;
+  stroke: var(--md-primary) !important;
+}
+
+/* trouble nodes: no colour, a dashed ink frame */
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  .node:is(.problem, .alert, .failed)
+  :is(rect, polygon, circle, ellipse, path) {
+  fill: transparent !important;
+  stroke: var(--md-ink) !important;
+  stroke-dasharray: 4 3 !important;
+}
+
+/* ── wires ────────────────────────────────────────────────────────────── */
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  :is(.flowchart-link, .edgePath .path, .edgePaths path, .relation, .transition) {
+  fill: none !important;
+  stroke: var(--md-ink) !important;
+  stroke-width: 1px !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  :is(marker path, marker circle, .arrowheadPath, .marker) {
+  fill: var(--md-ink) !important;
+  stroke: var(--md-ink) !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg .edgeLabel,
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg .edgeLabel
+  :is(div, span, p) {
+  background: var(--md-stone) !important;
+  color: var(--md-muted) !important;
+  fill: var(--md-muted) !important;
+  font-family: var(--md-sans) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  :is(.edgeLabel rect, .labelBkg) {
+  fill: var(--md-stone) !important;
+  background: var(--md-stone) !important;
+  opacity: 1 !important;
+}
+
+/* ── group frames ─────────────────────────────────────────────────────── */
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg .cluster
+  :is(rect, polygon) {
+  fill: transparent !important;
+  stroke: var(--md-rule) !important;
+  stroke-width: 1px !important;
+  stroke-dasharray: 4 4 !important;
+  rx: 0 !important;
+  ry: 0 !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  :is(.cluster-label, .cluster-label div, .cluster-label span, .cluster-label p, .cluster text, .cluster tspan) {
+  color: var(--md-muted) !important;
+  fill: var(--md-muted) !important;
+  font-family: var(--md-sans) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+}
+
+/* ── sequence diagrams ────────────────────────────────────────────────── */
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg rect.actor {
+  fill: var(--md-canvas) !important;
+  stroke: var(--md-rule) !important;
+  stroke-width: 1px !important;
+  rx: 0 !important;
+  ry: 0 !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  :is(text.actor, text.actor tspan) {
+  fill: var(--md-ink) !important;
+  stroke: none !important;
+  font-family: var(--md-sans) !important;
+  font-weight: 400 !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  :is(.actor-line, line[class^="actor-line"]) {
+  stroke: var(--md-rule) !important;
+  stroke-width: 1px !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  :is(.messageLine0, .messageLine1) {
+  stroke: var(--md-ink) !important;
+  stroke-width: 1px !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  :is(.messageText, .messageText tspan) {
+  fill: var(--md-ink) !important;
+  stroke: none !important;
+  font-family: var(--md-sans) !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg .note {
+  fill: var(--md-canvas) !important;
+  stroke: var(--md-rule) !important;
+  stroke-width: 1px !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  :is(.noteText, .noteText tspan) {
+  fill: var(--md-ink) !important;
+  stroke: none !important;
+  font-family: var(--md-sans) !important;
+  font-weight: 400 !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  :is(.activation0, .activation1, .activation2) {
+  fill: var(--md-primary) !important;
+  stroke: var(--md-ink) !important;
+  stroke-width: 1px !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg .labelBox {
+  fill: var(--md-black) !important;
+  stroke: var(--md-black) !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  :is(.labelText, .labelText tspan) {
+  fill: var(--md-white) !important;
+  stroke: none !important;
+  font-family: var(--md-sans) !important;
+  font-weight: 400 !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg
+  :is(.loopText, .loopText tspan) {
+  fill: var(--md-muted) !important;
+  stroke: none !important;
+  font-family: var(--md-sans) !important;
+  font-weight: 400 !important;
+}
+
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg .loopLine {
+  fill: none !important;
+  stroke: var(--md-rule) !important;
+  stroke-width: 1px !important;
+  stroke-dasharray: 4 4 !important;
+}
+
+/* a "rect rgb(...)" highlight band keeps its place but drops its colour */
+html #__docusaurus :is(.docusaurus-mermaid-container, .va-mermaid) svg rect.rect {
+  fill: rgba(13, 17, 15, 0.05) !important;
+  stroke: none !important;
+}
+
+/* ── the zoomable diagram in blog posts ───────────────────────────────── */
+html #__docusaurus .va-mermaid {
+  cursor: zoom-in;
+}
+
+html #__docusaurus .va-mermaid.va-mermaid--zoomed {
+  cursor: zoom-out;
+}
+
+html #__docusaurus .va-mermaid__hint {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 4px 10px;
+  border-radius: 0;
+  background: var(--md-black);
+  color: var(--md-white);
+  font-family: var(--md-sans);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  text-transform: uppercase;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+html #__docusaurus .va-mermaid:hover .va-mermaid__hint {
+  opacity: 1;
+}
+
+@media (max-width: 767px) {
+  html #__docusaurus .docusaurus-mermaid-container,
+  html #__docusaurus .va-mermaid {
+    padding: 24px 16px;
+  }
+}

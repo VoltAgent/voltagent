@@ -1,3 +1,4 @@
+import Head from "@docusaurus/Head";
 import { useActiveDocContext } from "@docusaurus/plugin-content-docs/client";
 import { useLocation } from "@docusaurus/router";
 import { useDocsSidebar } from "@docusaurus/theme-common/internal";
@@ -70,6 +71,15 @@ export default function DocRootLayoutMain({
           hiddenSidebarContainer && styles.docItemWrapperEnhanced,
         )}
       >
+        {/* Host Grotesk for the DESIGN.md docs theme (src/css/docs-theme.css) */}
+        <Head>
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+          <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@300;400;500&display=swap"
+          />
+        </Head>
         {sectionLabel && <div className={styles.eyebrowSection}>{sectionLabel}</div>}
         {children}
       </div>

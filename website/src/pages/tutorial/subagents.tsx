@@ -1,140 +1,29 @@
-import { ColorModeProvider } from "@docusaurus/theme-common/internal";
-import { CheckIcon, XMarkIcon } from "@heroicons/react/24/outline";
-import CodeBlock from "@theme/CodeBlock";
-import type React from "react";
+import Link from "@docusaurus/Link";
+import { Fragment } from "react";
 import { DiscordLogo } from "../../../static/img/logos/discord";
 import { GitHubLogo } from "../../../static/img/logos/github";
+import {
+  A,
+  Block,
+  Callout,
+  Chat,
+  Code,
+  Compare,
+  CompareCol,
+  LessonCta,
+  Li,
+  List,
+  Media,
+  P,
+  Prompts,
+  Section,
+  Step,
+  Steps,
+  Sub,
+} from "../../components/nre-landing/TutorialKit";
 import { TutorialLayout } from "../../components/tutorial/TutorialLayout";
 
-export default function SubagentsTutorial() {
-  return (
-    <TutorialLayout
-      currentStep={5}
-      totalSteps={5}
-      stepTitle="Subagents: Building Agent Teams"
-      stepDescription="Create specialized agents that work together to solve complex problems"
-      prevStepUrl="/tutorial/mcp"
-    >
-      <div className="space-y-24">
-        {/* Video Introduction - Modern Design */}
-        <div className="relative">
-          {/* Subtle gradient background */}
-          <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 via-transparent to-purple-500/5 rounded-3xl blur-3xl -z-10" />
-
-          <div className="relative">
-            <div className="max-w-4xl mx-auto">
-              <div className="relative group">
-                <div className="absolute -inset-1 bg-gradient-to-r from-emerald-500/20 to-purple-500/20 rounded-xl blur opacity-75 group-hover:opacity-100 transition duration-300" />
-                <div className="relative w-full h-0 pb-[56.25%] rounded-xl overflow-hidden border border-solid border-white/10 bg-black/40 backdrop-blur-sm">
-                  <iframe
-                    src="https://www.youtube.com/embed/N_ftq4Rc3FI"
-                    title="Step 5: Building Multi-Agent Collaboration with Subagents"
-                    className="absolute top-0 left-0 w-full h-full"
-                    frameBorder="0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* The Problem */}
-        <div className="relative mb-20">
-          <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 via-transparent to-orange-500/5 rounded-3xl blur-3xl -z-10" />
-
-          <div className="relative border border-solid border-white/10 rounded-2xl p-8 landing-md:p-10 bg-white/[0.02] backdrop-blur-sm to-transparent backdrop-blur-sm">
-            <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-red-500 via-orange-500 to-transparent rounded-l-2xl" />
-
-            <h2 className="text-[21.6px] font-medium text-foreground mb-3">
-              The Problem: One Agent Can't Do Everything
-            </h2>
-            <p className="text-xs landing-md:text-base text-muted-foreground leading-relaxed mb-8">
-              You've built an agent with tools and memory, but as requirements grow, you realize one
-              agent trying to do everything becomes a nightmare to maintain.
-            </p>
-
-            <div className="grid grid-cols-1 landing-md:grid-cols-2 gap-3">
-              <div className="relative group">
-                <div className="absolute -inset-0.5 bg-gradient-to-r from-red-500/10 to-red-600/10 rounded-xl blur opacity-50 group-hover:opacity-75 transition duration-300" />
-                <div className="relative border border-solid border-red-500/20 bg-red-500/[0.03] backdrop-blur-sm rounded-xl p-4 landing-md:p-6 hover:border-red-500/30 transition-colors">
-                  <h3 className="text-[20px] font-medium text-red-300 mb-3 landing-md:mb-4">
-                    Single Agent Problems
-                  </h3>
-                  <div className="space-y-3">
-                    <div className="flex items-start space-x-3">
-                      <XMarkIcon className="w-4 h-4 landing-md:w-5 landing-md:h-5 text-red-400 mt-1" />
-                      <span className="text-xs landing-md:text-base text-muted-foreground">
-                        Conflicting instructions
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <XMarkIcon className="w-4 h-4 landing-md:w-5 landing-md:h-5 text-red-400 mt-1" />
-                      <span className="text-xs landing-md:text-base text-muted-foreground">
-                        Too many tools to manage
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <XMarkIcon className="w-4 h-4 landing-md:w-5 landing-md:h-5 text-red-400 mt-1" />
-                      <span className="text-xs landing-md:text-base text-muted-foreground">
-                        Mixed responsibilities
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="relative group">
-                <div className="absolute -inset-0.5 bg-gradient-to-r from-emerald-500/10 to-emerald-600/10 rounded-xl blur opacity-50 group-hover:opacity-75 transition duration-300" />
-                <div className="relative border border-solid border-emerald-500/20 bg-emerald-500/[0.03] backdrop-blur-sm rounded-xl p-4 landing-md:p-6 hover:border-emerald-500/30 transition-colors">
-                  <h3 className="text-[20px] font-medium text-emerald-300 mb-3 landing-md:mb-4">
-                    Subagent Benefits
-                  </h3>
-                  <div className="space-y-3">
-                    <div className="flex items-start space-x-3">
-                      <CheckIcon className="w-4 h-4 landing-md:w-5 landing-md:h-5 text-emerald-400 mt-1" />
-                      <span className="text-xs landing-md:text-base text-muted-foreground">
-                        Specialized expertise
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <CheckIcon className="w-4 h-4 landing-md:w-5 landing-md:h-5 text-emerald-400 mt-1" />
-                      <span className="text-xs landing-md:text-base text-muted-foreground">
-                        Clean separation of concerns
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <CheckIcon className="w-4 h-4 landing-md:w-5 landing-md:h-5 text-emerald-400 mt-1" />
-                      <span className="text-xs landing-md:text-base text-muted-foreground">
-                        Easier to maintain and debug
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Simple Example */}
-        <div className="relative mb-20">
-          <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 via-transparent to-blue-500/5 rounded-3xl blur-3xl -z-10" />
-
-          <div className="relative border border-solid border-white/10 rounded-2xl p-8 landing-md:p-10 bg-white/[0.02] backdrop-blur-sm to-transparent backdrop-blur-sm">
-            <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-emerald-500 via-blue-500 to-transparent rounded-l-2xl" />
-
-            <h2 className="text-[21.6px] font-medium text-foreground mb-3">
-              Simple Example: Story Writing & Translation Team
-            </h2>
-            <p className="text-xs landing-md:text-base text-muted-foreground leading-relaxed mb-8">
-              Let's build a creative team: one agent writes stories, another translates them. Much
-              simpler than customer support!
-            </p>
-
-            <ColorModeProvider>
-              <CodeBlock language="typescript">
-                {`import { VoltAgent, Agent, createTool } from "@voltagent/core";
+const TEAM_CODE = `import { VoltAgent, Agent, createTool } from "@voltagent/core";
 import { openai } from "@ai-sdk/openai";
 import { z } from "zod";
 
@@ -232,298 +121,9 @@ new VoltAgent({
     writer: writerAgent,
     translator: translatorAgent,
   },
-});`}
-              </CodeBlock>
-            </ColorModeProvider>
-          </div>
-        </div>
-      </div>
+});`;
 
-      {/* How It Works */}
-      <div className="relative my-20">
-        <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 via-transparent to-pink-500/5 rounded-3xl blur-3xl -z-10" />
-
-        <div className="relative border border-solid border-white/10 rounded-2xl p-8 landing-md:p-10 bg-white/[0.02] backdrop-blur-sm to-transparent backdrop-blur-sm">
-          <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-purple-500 via-pink-500 to-transparent rounded-l-2xl" />
-
-          <h2 className="text-[21.6px] font-medium text-foreground mb-3">How Subagents Work</h2>
-          <p className="text-xs landing-md:text-base text-muted-foreground leading-relaxed">
-            The supervisor agent automatically knows how to use subagents based on the conversation
-            context. Here's what happens:
-          </p>
-
-          <div className=" ">
-            <h3 className="text-[20px] font-medium text-foreground mb-3 landing-md:mb-4">
-              Creative Workflow
-            </h3>
-            <div className="space-y-4">
-              <div className="flex items-center space-x-4">
-                <div className="w-6 h-6 landing-md:w-8 landing-md:h-8 bg-emerald-400/10 text-emerald-400 border-solid border border-emerald-400/20 rounded-full flex items-center justify-center  text-xs landing-md:text-sm font-bold">
-                  1
-                </div>
-                <div>
-                  <strong className="text-foreground text-xs landing-md:text-base">User:</strong>
-                  <span className="text-muted-foreground ml-2 text-xs landing-md:text-base">
-                    "Write a story about a magical forest"
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center space-x-4">
-                <div className="w-6 h-6 landing-md:w-8 landing-md:h-8 bg-emerald-400/10 text-emerald-400 border-solid border border-emerald-400/20 rounded-full flex items-center justify-center  text-xs landing-md:text-sm font-bold">
-                  2
-                </div>
-                <div>
-                  <strong className="text-foreground text-xs landing-md:text-base">
-                    Creative Director:
-                  </strong>
-                  <span className="text-muted-foreground ml-2 text-xs landing-md:text-base">
-                    "I'll coordinate our team to create this story and translate it"
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center space-x-4">
-                <div className="w-6 h-6 landing-md:w-8 landing-md:h-8 bg-emerald-400/10 text-emerald-400 border-solid border border-emerald-400/20 rounded-full flex items-center justify-center  text-xs landing-md:text-sm font-bold">
-                  3
-                </div>
-                <div>
-                  <strong className="text-foreground text-xs landing-md:text-base">
-                    Writer Agent:
-                  </strong>
-                  <span className="text-muted-foreground ml-2 text-xs landing-md:text-base">
-                    Creates an engaging story about magical forest and saves it
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center space-x-4">
-                <div className="w-6 h-6 landing-md:w-8 landing-md:h-8 bg-emerald-400/10 text-emerald-400 border-solid border border-emerald-400/20 rounded-full flex items-center justify-center  text-xs landing-md:text-sm font-bold">
-                  4
-                </div>
-                <div>
-                  <strong className="text-foreground text-xs landing-md:text-base">
-                    Translator Agent:
-                  </strong>
-                  <span className="text-muted-foreground ml-2 text-xs landing-md:text-base">
-                    Translates the story into German, Japanese, and Italian
-                  </span>
-                </div>
-              </div>
-              <div className="flex items-center space-x-4">
-                <div className="w-6 h-6 landing-md:w-8 landing-md:h-8 bg-emerald-400/10 text-emerald-400 border-solid border border-emerald-400/20 rounded-full flex items-center justify-center  text-xs landing-md:text-sm font-bold">
-                  5
-                </div>
-                <div>
-                  <strong className="text-foreground text-xs landing-md:text-base">
-                    Creative Director:
-                  </strong>
-                  <span className="text-muted-foreground ml-2 text-xs landing-md:text-base">
-                    Presents the original story and all 3 translations to user
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Testing in VoltOps */}
-      <div className="relative mb-20">
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 via-transparent to-cyan-500/5 rounded-3xl blur-3xl -z-10" />
-
-        <div className="relative border border-solid border-white/10 rounded-2xl p-8 landing-md:p-10 bg-white/[0.02] backdrop-blur-sm to-transparent backdrop-blur-sm">
-          <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-blue-500 via-cyan-500 to-transparent rounded-l-2xl" />
-
-          <h2 className="text-[21.6px] font-medium text-foreground mb-3">
-            Testing Your Agent Team in VoltOps
-          </h2>
-          <p className="text-xs landing-md:text-base text-muted-foreground leading-relaxed">
-            Let's test your customer support team in VoltOps console to see how subagents coordinate
-            automatically.
-          </p>
-
-          <div className=" ">
-            <h3 className="text-[20px] font-medium text-main-emerald mb-4">Step-by-Step Testing</h3>
-            <div className="space-y-4">
-              <div className="flex items-start space-x-3 landing-md:space-x-4">
-                <div className="flex-shrink-0 w-7 h-7 landing-md:w-8 landing-md:h-8 bg-emerald-400/10 text-emerald-400 border-solid border border-emerald-400/20 rounded-full flex items-center justify-center">
-                  <span className=" font-bold text-xs landing-md:text-sm">1</span>
-                </div>
-                <div>
-                  <p className="text-muted-foreground mb-2 text-xs landing-md:text-base">
-                    Update your code with the story writing team (above) and save the file
-                  </p>
-                  <p className="text-muted-foreground text-xs landing-md:text-base">
-                    Your agents will automatically reload with the new creative team configuration
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start space-x-3 landing-md:space-x-4">
-                <div className="flex-shrink-0 w-7 h-7 landing-md:w-8 landing-md:h-8 bg-emerald-400/10 text-emerald-400 border-solid border border-emerald-400/20 rounded-full flex items-center justify-center">
-                  <span className=" font-bold text-xs landing-md:text-base">2</span>
-                </div>
-                <div>
-                  <p className="text-muted-foreground mb-2 text-xs landing-md:text-base">
-                    Go to VoltOps Console and set userId:
-                  </p>
-                  <div className="space-y-2">
-                    <a
-                      href="https://console.voltagent.dev"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-main-emerald hover:underline text-xs landing-md:text-base"
-                    >
-                      console.voltagent.dev
-                    </a>
-                    <div className="bg-gray-800 rounded p-2">
-                      <code className="text-main-emerald text-xs">userId: "writer-123"</code>
-                      <br />
-                      <code className="text-main-emerald text-xs">
-                        conversationId: "creative-session"
-                      </code>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-start space-x-3 landing-md:space-x-4">
-                <div className="flex-shrink-0 w-7 h-7 landing-md:w-8 landing-md:h-8 bg-emerald-400/10 text-emerald-400 border-solid border border-emerald-400/20 rounded-full flex items-center justify-center">
-                  <span className=" font-bold text-xs landing-md:text-base">3</span>
-                </div>
-                <div>
-                  <p className="text-muted-foreground mb-2 text-xs landing-md:text-base">
-                    Try these test scenarios to see immediate subagent routing:
-                  </p>
-                  <div className="my-2 flex border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm flex-col items-start rounded-lg p-2 landing-md:p-3">
-                    <div className="rounded p-1 landing-md:p-2 my-1 landing-md:my-2 w-full">
-                      <div className="text-emerald-400 text-xs mb-1 landing-md:base">
-                        Story Request (Should coordinate writer + translator):
-                      </div>
-                      <code className="text-muted-foreground text-xs landing-md:text-base break-all">
-                        "Write a story about a magical cat"
-                      </code>
-                      <div className="text-muted-foreground text-xs mt-1">
-                        Expected: Writer creates story, translator translates to 3 languages
-                      </div>
-                    </div>
-                    <div className="rounded p-1 landing-md:p-2 my-1 landing-md:my-2 w-full">
-                      <div className="text-emerald-400 text-xs mb-1 landing-md:base">
-                        Simple Story Request:
-                      </div>
-                      <code className="text-muted-foreground text-xs landing-md:text-base break-all">
-                        "Tell me a story about space adventure"
-                      </code>
-                      <div className="text-muted-foreground text-xs mt-1">
-                        Expected: Complete story + translations workflow
-                      </div>
-                    </div>
-                    <div className="rounded p-1 landing-md:p-2 my-1 landing-md:my-2 w-full">
-                      <div className="text-emerald-400 text-xs mb-1 landing-md:base">
-                        Themed Story Request:
-                      </div>
-                      <code className="text-muted-foreground text-xs landing-md:text-base break-all">
-                        "Create a mystery story set in Victorian London"
-                      </code>
-                      <div className="text-muted-foreground text-xs mt-1">
-                        Expected: Themed story creation + multilingual output
-                      </div>
-                    </div>
-                  </div>
-                  <div className="rounded p-3 mt-3">
-                    <div className="text-emerald-400 font-semibold text-xs landing-md:text-base mb-1">
-                      ✨ What You'll See:
-                    </div>
-                    <div className="text-muted-foreground text-xs">
-                      The creative director will coordinate: Original English story + German +
-                      Japanese + Italian translations!
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Demo GIF */}
-          <div className="rounded-lg p-4 landing-md:p-6 border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-            <h3 className="text-[20px] font-medium text-foreground mb-3 landing-md:mb-4">
-              See Subagents in Action
-            </h3>
-            <p className="text-muted-foreground mb-3 landing-md:mb-4 text-xs landing-md:text-sm">
-              Watch how the creative director coordinates the writer and translator agents:
-            </p>
-            <div className="rounded-lg overflow-hidden border border-white/10 bg-white/[0.02] backdrop-blur-sm mb-6">
-              <img
-                src="https://cdn.voltagent.dev/docs/tutorial/subagent-demo.gif"
-                alt="VoltOps Subagents Demo - Story writing and translation workflow"
-                className="w-full h-auto"
-              />
-            </div>
-            <p className="text-muted-foreground text-xs landing-md:text-sm mt-2 mb-0 landing-md:mt-3 text-center">
-              Creative coordination: Story creation followed by multilingual translation
-            </p>
-          </div>
-
-          <div className="mt-6 ">
-            <h4 className="text-foreground font-semibold mb-2 text-xs landing-md:text-base">
-              Debug & Monitor Creative Workflow
-            </h4>
-            <p className="text-muted-foreground mb-3 text-xs landing-md:text-base">
-              In the VoltOps console, you'll see the complete creative process:
-            </p>
-            <div className="grid grid-cols-1 landing-md:grid-cols-2 gap-3 landing-md:gap-4">
-              <div className="flex items-start space-x-2 landing-md:space-x-3">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full mt-1.5 landing-md:mt-2" />
-                <span className="text-muted-foreground text-xs landing-md:text-base">
-                  Creative director coordination
-                </span>
-              </div>
-              <div className="flex items-start space-x-2 landing-md:space-x-3">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full mt-1.5 landing-md:mt-2" />
-                <span className="text-muted-foreground text-xs landing-md:text-base">
-                  Story creation and saving
-                </span>
-              </div>
-              <div className="flex items-start space-x-2 landing-md:space-x-3">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full mt-1.5 landing-md:mt-2" />
-                <span className="text-muted-foreground text-xs landing-md:text-base">
-                  Translation workflow tracking
-                </span>
-              </div>
-              <div className="flex items-start space-x-2 landing-md:space-x-3">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full mt-1.5 landing-md:mt-2" />
-                <span className="text-muted-foreground text-xs landing-md:text-base">
-                  Multi-language output generation
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Pro Tips */}
-      <div className="relative mb-20">
-        <div className="absolute inset-0 bg-gradient-to-br from-yellow-500/5 via-transparent to-amber-500/5 rounded-3xl blur-3xl -z-10" />
-
-        <div className="relative border border-solid border-white/10 rounded-2xl p-8 landing-md:p-10 bg-white/[0.02] backdrop-blur-sm to-transparent backdrop-blur-sm">
-          <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-yellow-500 via-amber-500 to-transparent rounded-l-2xl" />
-
-          <h2 className="text-[21.6px] font-medium text-foreground mb-3">
-            Pro Tips: Supercharge Your Creative Director
-          </h2>
-          <p className="text-xs landing-md:text-base text-muted-foreground leading-relaxed">
-            Here are some powerful tricks from the VoltAgent docs to make your subagents even
-            better:
-          </p>
-
-          <div className="space-y-4 landing-md:space-y-6">
-            {/* Tip 1: Custom Guidelines */}
-            <div className="rounded-lg p-4 landing-md:p-6 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-              <h3 className="text-[20px] font-medium text-foreground mb-3 landing-md:mb-4">
-                Custom Guidelines
-              </h3>
-              <p className="text-muted-foreground mb-3 text-xs landing-md:text-sm">
-                Add custom rules to your creative director's behavior:
-              </p>
-              <ColorModeProvider>
-                <CodeBlock language="typescript">
-                  {`const creativeDirector = new Agent({
+const GUIDELINES_CODE = `const creativeDirector = new Agent({
   name: "creative-director",
   subAgents: [writerAgent, translatorAgent],
   
@@ -536,22 +136,9 @@ new VoltAgent({
       "Offer to create illustrations for stories"
     ]
   }
-});`}
-                </CodeBlock>
-              </ColorModeProvider>
-            </div>
+});`;
 
-            {/* Tip 2: Monitor Delegation */}
-            <div className="rounded-lg p-4 landing-md:p-6 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-              <h3 className="text-[20px] font-medium text-foreground mb-3 landing-md:mb-4">
-                Monitor Delegation
-              </h3>
-              <p className="text-muted-foreground mb-3 text-xs landing-md:text-sm">
-                See exactly when tasks are handed off between agents:
-              </p>
-              <ColorModeProvider>
-                <CodeBlock language="typescript">
-                  {`const creativeDirector = new Agent({
+const HANDOFF_CODE = `const creativeDirector = new Agent({
   name: "creative-director", 
   subAgents: [writerAgent, translatorAgent],
   
@@ -563,22 +150,9 @@ new VoltAgent({
       // Output: "creative-director → translator"
     }
   }
-});`}
-                </CodeBlock>
-              </ColorModeProvider>
-            </div>
+});`;
 
-            {/* Tip 3: Control Steps */}
-            <div className="rounded-lg p-4 landing-md:p-6 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-              <h3 className="text-[20px] font-medium text-foreground mb-3 landing-md:mb-4">
-                Control Workflow Steps
-              </h3>
-              <p className="text-muted-foreground mb-3 text-xs landing-md:text-sm">
-                Prevent infinite loops and control complexity:
-              </p>
-              <ColorModeProvider>
-                <CodeBlock language="typescript">
-                  {`// Global step limit for all subagents
+const MAX_STEPS_CODE = `// Global step limit for all subagents
 const creativeDirector = new Agent({
   name: "creative-director",
   subAgents: [writerAgent, translatorAgent],
@@ -592,22 +166,9 @@ const response = await creativeDirector.generateText(
     maxSteps: 8,  // Override for this request
     userId: "user123" 
   }
-);`}
-                </CodeBlock>
-              </ColorModeProvider>
-            </div>
+);`;
 
-            {/* Tip 4: Dynamic Teams */}
-            <div className="rounded-lg p-4 landing-md:p-6 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-              <h3 className="text-[20px] font-medium text-foreground mb-3 landing-md:mb-4">
-                Dynamic Team Management
-              </h3>
-              <p className="text-muted-foreground mb-3 text-xs landing-md:text-sm">
-                Add or remove team members on the fly:
-              </p>
-              <ColorModeProvider>
-                <CodeBlock language="typescript">
-                  {`import { createSubAgent } from "@voltagent/core";
+const DYNAMIC_TEAM_CODE = `import { createSubAgent } from "@voltagent/core";
 
 // Method 1: Traditional subAgent array
 const creativeDirector = new Agent({
@@ -651,256 +212,9 @@ const illustratorAgent = new Agent({
 managerAgent.addTool(createSubAgent(illustratorAgent));
 
 // Remove team member
-managerAgent.removeTool("illustrator");`}
-                </CodeBlock>
-              </ColorModeProvider>
-            </div>
-          </div>
+managerAgent.removeTool("illustrator");`;
 
-          <div className="rounded-lg p-4 landing-md:p-6 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-            <h4 className="text-[18px] font-medium text-foreground mb-3">
-              Pro Tip: Combine All Tricks
-            </h4>
-            <p className="text-muted-foreground mb-3 text-xs landing-md:text-base">
-              Use custom guidelines + monitoring + step control for production-ready agent teams:
-            </p>
-            <div className="grid grid-cols-1 landing-md:grid-cols-2 gap-3 landing-md:gap-4">
-              <div className="flex items-start space-x-2 landing-md:space-x-3">
-                <div className="w-2 h-2 bg-yellow-400 rounded-full mt-1.5 landing-md:mt-2" />
-                <span className="text-muted-foreground text-xs landing-md:text-base">
-                  Guidelines ensure consistent behavior
-                </span>
-              </div>
-              <div className="flex items-start space-x-2 landing-md:space-x-3">
-                <div className="w-2 h-2 bg-yellow-400 rounded-full mt-1.5 landing-md:mt-2" />
-                <span className="text-muted-foreground text-xs landing-md:text-base">
-                  Hooks provide debugging visibility
-                </span>
-              </div>
-              <div className="flex items-start space-x-2 landing-md:space-x-3">
-                <div className="w-2 h-2 bg-yellow-400 rounded-full mt-1.5 landing-md:mt-2" />
-                <span className="text-muted-foreground text-xs landing-md:text-base">
-                  Step limits prevent runaway costs
-                </span>
-              </div>
-              <div className="flex items-start space-x-2 landing-md:space-x-3">
-                <div className="w-2 h-2 bg-yellow-400 rounded-full mt-1.5 landing-md:mt-2" />
-                <span className="text-muted-foreground text-xs landing-md:text-base">
-                  Dynamic teams adapt to requirements
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Context-Aware Tools */}
-      <div className="relative mb-20">
-        <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/5 via-transparent to-violet-500/5 rounded-3xl blur-3xl -z-10" />
-
-        <div className="relative border border-solid border-white/10 rounded-2xl p-8 landing-md:p-10 bg-white/[0.02] backdrop-blur-sm to-transparent backdrop-blur-sm">
-          <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-indigo-500 via-violet-500 to-transparent rounded-l-2xl" />
-
-          <h2 className="text-[21.6px] font-medium text-foreground mb-3">
-            Context-Aware Tools: Solving the Parameter Problem
-          </h2>
-          <p className="text-xs landing-md:text-base text-muted-foreground leading-relaxed">
-            Notice how our billing tools don't ask for email addresses? This is a crucial UX
-            principle: tools should use context (userId) instead of asking users for information we
-            already have.
-          </p>
-
-          <div className="grid grid-cols-1 landing-md:grid-cols-2 gap-3">
-            <div className="relative group">
-              <div className="absolute -inset-0.5 bg-gradient-to-r from-red-500/10 to-red-600/10 rounded-xl blur opacity-50 group-hover:opacity-75 transition duration-300" />
-              <div className="relative border border-solid border-red-500/20 bg-red-500/[0.03] backdrop-blur-sm rounded-xl p-4 landing-md:p-6 hover:border-red-500/30 transition-colors">
-                <h3 className="text-[20px] font-medium text-red-300 mb-3 landing-md:mb-4">
-                  Bad UX: Asking for Known Info
-                </h3>
-                <div className="space-y-3 text-xs landing-md:text-sm">
-                  <div className="border border-solid border-white/10 bg-white/[0.02] backdrop-blur-sm/30 rounded p-2">
-                    <div className="text-muted-foreground">User:</div>
-                    <div className="text-muted-foreground">"I need to cancel my subscription"</div>
-                  </div>
-                  <div className="border border-solid border-white/10 bg-white/[0.02] backdrop-blur-sm/30 rounded p-2">
-                    <div className="text-muted-foreground">Bad Agent:</div>
-                    <div className="text-red-500">"What's your email address?"</div>
-                  </div>
-                  <div className="text-muted-foreground">
-                    User thinks: "You should know this already!"
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="relative group">
-              <div className="absolute -inset-0.5 bg-gradient-to-r from-emerald-500/10 to-emerald-600/10 rounded-xl blur opacity-50 group-hover:opacity-75 transition duration-300" />
-              <div className="relative border border-solid border-emerald-500/20 bg-emerald-500/[0.03] backdrop-blur-sm rounded-xl p-4 landing-md:p-6 hover:border-emerald-500/30 transition-colors">
-                <h3 className="text-[20px] font-medium text-emerald-300 mb-3 landing-md:mb-4">
-                  Good UX: Using Context
-                </h3>
-                <div className="space-y-3 text-xs landing-md:text-sm">
-                  <div className="border border-solid border-white/10 bg-white/[0.02] backdrop-blur-sm/30 rounded p-2">
-                    <div className="text-muted-foreground">User:</div>
-                    <div className="text-muted-foreground">"I need to cancel my subscription"</div>
-                  </div>
-                  <div className="border border-solid border-white/10 bg-white/[0.02] backdrop-blur-sm/30 rounded p-2">
-                    <div className="text-muted-foreground">Smart Agent:</div>
-                    <div className="text-emerald-500">
-                      "I found your Pro plan subscription. Would you like me to process the
-                      cancellation?"
-                    </div>
-                  </div>
-                  <div className="text-muted-foreground">
-                    User thinks: "This is smart and convenient!"
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-lg p-4 landing-md:p-6 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-            <h4 className="text-[18px] font-medium text-foreground mb-3">
-              How Context-Aware Tools Work
-            </h4>
-            <div className="space-y-3">
-              <div className="flex items-start space-x-3">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full mt-1.5" />
-                <span className="text-muted-foreground text-xs landing-md:text-base">
-                  <strong>userId</strong> is automatically passed to all tool executions
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full mt-1.5" />
-                <span className="text-muted-foreground text-xs landing-md:text-base">
-                  Tools use <code className="bg-gray-800 px-1 rounded">context.userId</code> to
-                  lookup user data
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full mt-1.5" />
-                <span className="text-muted-foreground text-xs landing-md:text-base">
-                  No need to ask users for information we already have
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full mt-1.5" />
-                <span className="text-muted-foreground text-xs landing-md:text-base">
-                  Much better user experience and faster resolution
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Best Practices */}
-      <div className="relative mb-20">
-        <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 via-transparent to-red-500/5 rounded-3xl blur-3xl -z-10" />
-
-        <div className="relative border border-solid border-white/10 rounded-2xl p-8 landing-md:p-10 bg-white/[0.02] backdrop-blur-sm to-transparent backdrop-blur-sm">
-          <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-emerald-500 via-red-500 to-transparent rounded-l-2xl" />
-
-          <h2 className="text-[21.6px] font-medium text-foreground mb-3">
-            Best Practices for Subagents
-          </h2>
-          <p className="text-xs landing-md:text-base text-muted-foreground leading-relaxed">
-            Here are the key principles for designing effective agent teams:
-          </p>
-
-          <div className="grid grid-cols-1 landing-md:grid-cols-2 gap-3">
-            <div className="relative group">
-              <div className="absolute -inset-0.5 bg-gradient-to-r from-emerald-500/10 to-emerald-600/10 rounded-xl blur opacity-50 group-hover:opacity-75 transition duration-300" />
-              <div className="relative border border-solid border-emerald-500/20 bg-emerald-500/[0.03] backdrop-blur-sm rounded-xl p-4 landing-md:p-6 hover:border-emerald-500/30 transition-colors">
-                <h3 className="text-[20px] font-medium text-emerald-300 mb-3 landing-md:mb-4">
-                  Do This
-                </h3>
-                <div className="space-y-3 text-xs landing-md:text-sm">
-                  <div className="flex items-start space-x-3">
-                    <div className="w-2 h-2 bg-emerald-500 rounded-full mt-1.5" />
-                    <span className="text-muted-foreground">
-                      <strong>Single Responsibility:</strong> Each agent should have one clear job
-                    </span>
-                  </div>
-                  <div className="flex items-start space-x-3">
-                    <div className="w-2 h-2 bg-emerald-500 rounded-full mt-1.5" />
-                    <span className="text-muted-foreground">
-                      <strong>Clear Instructions:</strong> Define exactly what each agent does
-                    </span>
-                  </div>
-                  <div className="flex items-start space-x-3">
-                    <div className="w-2 h-2 bg-emerald-500 rounded-full mt-1.5" />
-                    <span className="text-muted-foreground">
-                      <strong>Proper Tools:</strong> Give agents only the tools they need
-                    </span>
-                  </div>
-                  <div className="flex items-start space-x-3">
-                    <div className="w-2 h-2 bg-emerald-500 rounded-full mt-1.5" />
-                    <span className="text-muted-foreground">
-                      <strong>Logical Hierarchy:</strong> Supervisor coordinates, specialists
-                      execute
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="relative group">
-              <div className="absolute -inset-0.5 bg-gradient-to-r from-red-500/10 to-red-600/10 rounded-xl blur opacity-50 group-hover:opacity-75 transition duration-300" />
-              <div className="relative border border-solid border-red-500/20 bg-red-500/[0.03] backdrop-blur-sm rounded-xl p-4 landing-md:p-6 hover:border-red-500/30 transition-colors">
-                <h3 className="text-[20px] font-medium text-red-300 mb-3 landing-md:mb-4">
-                  Avoid This
-                </h3>
-                <div className="space-y-3 text-xs landing-md:text-sm">
-                  <div className="flex items-start space-x-3">
-                    <div className="w-2 h-2 bg-red-500 rounded-full mt-1.5" />
-                    <span className="text-muted-foreground">
-                      <strong>Overlapping Roles:</strong> Agents with similar or conflicting jobs
-                    </span>
-                  </div>
-                  <div className="flex items-start space-x-3">
-                    <div className="w-2 h-2 bg-red-500 rounded-full mt-1.5" />
-                    <span className="text-muted-foreground">
-                      <strong>Too Many Layers:</strong> Agents managing other agents managing agents
-                    </span>
-                  </div>
-                  <div className="flex items-start space-x-3">
-                    <div className="w-2 h-2 bg-red-500 rounded-full mt-1.5" />
-                    <span className="text-muted-foreground">
-                      <strong>Circular Dependencies:</strong> Agents that depend on each other
-                    </span>
-                  </div>
-                  <div className="flex items-start space-x-3">
-                    <div className="w-2 h-2 bg-red-500 rounded-full mt-1.5" />
-                    <span className="text-muted-foreground">
-                      <strong>Generic Agents:</strong> Agents that try to do everything
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Testing Your Team */}
-      <div className="relative mb-20">
-        <div className="absolute inset-0 bg-gradient-to-br from-teal-500/5 via-transparent to-green-500/5 rounded-3xl blur-3xl -z-10" />
-
-        <div className="relative border border-solid border-white/10 rounded-2xl p-8 landing-md:p-10 bg-white/[0.02] backdrop-blur-sm to-transparent backdrop-blur-sm">
-          <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-teal-500 via-green-500 to-transparent rounded-l-2xl" />
-
-          <h2 className="text-[21.6px] font-medium text-foreground mb-3">
-            Testing Your Agent Team
-          </h2>
-          <p className="text-xs landing-md:text-base text-muted-foreground leading-relaxed">
-            Once you've built your agent team, test it with realistic scenarios to make sure the
-            coordination works smoothly.
-          </p>
-
-          <ColorModeProvider>
-            <CodeBlock language="typescript">
-              {`// Test the creative team
+const TEAM_TEST_CODE = `// Test the creative team
 const testCreativeTeam = async () => {
   console.log("Testing creative writing team...");
   
@@ -943,30 +257,9 @@ const testIndividualAgents = async () => {
 
 // Run tests
 testCreativeTeam();
-testIndividualAgents();`}
-            </CodeBlock>
-          </ColorModeProvider>
-        </div>
-      </div>
+testIndividualAgents();`;
 
-      {/* REST API Usage */}
-      <div className="relative mb-20">
-        <div className="absolute inset-0 bg-gradient-to-br from-orange-500/5 via-transparent to-red-500/5 rounded-3xl blur-3xl -z-10" />
-
-        <div className="relative border border-solid border-white/10 rounded-2xl p-8 landing-md:p-10 bg-white/[0.02] backdrop-blur-sm to-transparent backdrop-blur-sm">
-          <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-orange-500 via-red-500 to-transparent rounded-l-2xl" />
-
-          <h2 className="text-[21.6px] font-medium text-foreground mb-3">
-            Using Creative Team via REST API
-          </h2>
-          <p className="text-xs landing-md:text-base text-muted-foreground leading-relaxed">
-            In production, you can integrate your creative team into apps or websites. Here's how to
-            call your creative director via REST API to get stories with translations.
-          </p>
-
-          <ColorModeProvider>
-            <CodeBlock language="bash">
-              {`# Story request - creative director coordinates writer + translator
+const REST_API_CODE = `# Story request - creative director coordinates writer + translator
 curl -X POST http://localhost:3141/agents/creative-director/text \\
      -H "Content-Type: application/json" \\
      -d '{
@@ -997,138 +290,345 @@ curl -X POST http://localhost:3141/agents/creative-director/text \\
          "userId": "writer-123",
          "conversationId": "creative-session-001"
        }
-     }'`}
-            </CodeBlock>
-          </ColorModeProvider>
+     }'`;
 
-          <div className=" ">
-            <h4 className="text-foreground font-semibold mb-3 text-xs landing-md:text-base">
-              The Power of Creative Team Coordination
-            </h4>
-            <p className="text-muted-foreground mb-3 text-xs landing-md:text-sm">
-              With this creative team setup:
-            </p>
-            <div className="grid grid-cols-1 landing-md:grid-cols-2 gap-3 landing-md:gap-4">
-              <div className="flex items-start space-x-2 landing-md:space-x-3">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full mt-1.5 landing-md:mt-2" />
-                <span className="text-muted-foreground text-xs landing-md:text-sm">
-                  One request → Story + 3 translations
-                </span>
-              </div>
-              <div className="flex items-start space-x-2 landing-md:space-x-3">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full mt-1.5 landing-md:mt-2" />
-                <span className="text-muted-foreground text-xs landing-md:text-sm">
-                  Automatic workflow coordination
-                </span>
-              </div>
-              <div className="flex items-start space-x-2 landing-md:space-x-3">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full mt-1.5 landing-md:mt-2" />
-                <span className="text-muted-foreground text-xs landing-md:text-sm">
-                  Specialized agents for quality output
-                </span>
-              </div>
-              <div className="flex items-start space-x-2 landing-md:space-x-3">
-                <div className="w-2 h-2 bg-emerald-400 rounded-full mt-1.5 landing-md:mt-2" />
-                <span className="text-muted-foreground text-xs landing-md:text-sm">
-                  Perfect for content generation apps
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+export default function SubagentsTutorial() {
+  return (
+    <TutorialLayout
+      currentStep={5}
+      totalSteps={5}
+      stepTitle="Subagents: Building Agent Teams"
+      stepDescription="Create specialized agents that work together to solve complex problems"
+      prevStepUrl="/tutorial/mcp"
+      video={{
+        src: "https://www.youtube.com/embed/N_ftq4Rc3FI",
+        title: "Step 5: Building Multi-Agent Collaboration with Subagents",
+      }}
+    >
+      <Section
+        title="The Problem: One Agent Can't Do Everything"
+        lead="You've built an agent with tools and memory, but as requirements grow, you realize one agent trying to do everything becomes a nightmare to maintain."
+      >
+        <Compare>
+          <CompareCol
+            tone="bad"
+            title="Single Agent Problems"
+            items={[
+              "Conflicting instructions",
+              "Too many tools to manage",
+              "Mixed responsibilities",
+            ]}
+          />
+          <CompareCol
+            tone="good"
+            title="Subagent Benefits"
+            items={[
+              "Specialized expertise",
+              "Clean separation of concerns",
+              "Easier to maintain and debug",
+            ]}
+          />
+        </Compare>
+      </Section>
 
-      {/* What's Next */}
-      <div className="relative mb-20">
-        <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 via-transparent to-purple-500/5 rounded-3xl blur-3xl -z-10" />
+      <Section
+        title="Simple Example: Story Writing & Translation Team"
+        lead="Let's build a creative team: one agent writes stories, another translates them. Much simpler than customer support!"
+      >
+        <Code language="typescript">{TEAM_CODE}</Code>
+      </Section>
 
-        <div className="relative border border-solid border-white/10 rounded-2xl p-8 landing-md:p-10 bg-white/[0.02] backdrop-blur-sm to-transparent backdrop-blur-sm">
-          <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-emerald-500 via-purple-500 to-transparent rounded-l-2xl" />
+      <Section
+        title="How Subagents Work"
+        lead="The supervisor agent automatically knows how to use subagents based on the conversation context. Here's what happens:"
+      >
+        <Block title="Creative Workflow">
+          <Steps>
+            <Step title="User:">"Write a story about a magical forest"</Step>
+            <Step title="Creative Director:">
+              "I'll coordinate our team to create this story and translate it"
+            </Step>
+            <Step title="Writer Agent:">
+              Creates an engaging story about magical forest and saves it
+            </Step>
+            <Step title="Translator Agent:">
+              Translates the story into German, Japanese, and Italian
+            </Step>
+            <Step title="Creative Director:">
+              Presents the original story and all 3 translations to user
+            </Step>
+          </Steps>
+        </Block>
+      </Section>
 
-          <h2 className="text-[21.6px] font-medium text-foreground mb-3">What's Next?</h2>
-          <p className="text-xs landing-md:text-base text-muted-foreground leading-relaxed">
-            Congratulations! You've built a complete AI agent system with:
-          </p>
-
-          <div className=" rounded-lg p-4 landing-md:p-6 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-            <h3 className="text-[20px] font-medium text-foreground mb-3 landing-md:mb-4">
-              Your Agent Journey
-            </h3>
-            <div className="space-y-3">
-              <div className="flex items-center space-x-3">
-                <div className="w-2 h-2 bg-main-emerald rounded-full" />
-                <span className="text-muted-foreground text-xs landing-md:text-sm">
-                  <strong>Step 1:</strong> Built your first agent
-                </span>
-              </div>
-              <div className="flex items-center space-x-3">
-                <div className="w-2 h-2 bg-main-emerald rounded-full" />
-                <span className="text-muted-foreground text-xs landing-md:text-sm">
-                  <strong>Step 2:</strong> Added tools to make it useful
-                </span>
-              </div>
-              <div className="flex items-center space-x-3">
-                <div className="w-2 h-2 bg-main-emerald rounded-full" />
-                <span className="text-muted-foreground text-xs landing-md:text-sm">
-                  <strong>Step 3:</strong> Implemented memory for conversations
-                </span>
-              </div>
-              <div className="flex items-center space-x-3">
-                <div className="w-2 h-2 bg-main-emerald rounded-full" />
-                <span className="text-muted-foreground text-xs landing-md:text-sm">
-                  <strong>Step 4:</strong> Connected to external systems with MCP
-                </span>
-              </div>
-              <div className="flex items-center space-x-3">
-                <div className="w-2 h-2 bg-main-emerald rounded-full" />
-                <span className="text-muted-foreground text-xs landing-md:text-sm">
-                  <strong>Step 5:</strong> Created specialized agent teams
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="relative group mt-6">
-            <div className="absolute -inset-1 bg-gradient-to-r from-emerald-500/30 to-emerald-600/30 rounded-xl blur-xl opacity-50 group-hover:opacity-75 transition duration-500" />
-            <div className="relative border-solid border border-emerald-500/40 rounded-xl p-6 landing-md:p-8 bg-gradient-to-br from-emerald-500/[0.08] to-emerald-600/[0.08] backdrop-blur-sm">
-              <h4 className="text-emerald-400 font-bold mb-3 text-base landing-md:text-lg">
-                Ready to Build Something Amazing?
-              </h4>
-              <p className="text-muted-foreground mb-6 text-xs landing-md:text-sm leading-relaxed">
-                You now have all the tools to build production-ready AI agents. Whether you're
-                creating a customer support system, content creation team, or something completely
-                new, you're ready to go.
+      <Section
+        title="Testing Your Agent Team in VoltOps"
+        lead="Let's test your customer support team in VoltOps console to see how subagents coordinate automatically."
+      >
+        <Block title="Step-by-Step Testing">
+          <Steps>
+            <Step title="Update your code with the story writing team (above) and save the file">
+              <Sub>
+                Your agents will automatically reload with the new creative team configuration
+              </Sub>
+            </Step>
+            <Step title="Go to VoltOps Console and set userId:">
+              <p>
+                <A href="https://console.voltagent.dev">console.voltagent.dev</A>
               </p>
-              <div className="flex flex-col landing-md:flex-row gap-3 landing-md:gap-4">
-                <a
-                  href="/docs"
-                  className="inline-flex items-center px-5 py-2.5 bg-emerald-500/20 text-emerald-400 border-solid border border-emerald-400/30 no-underline rounded-lg hover:bg-emerald-500/30 hover:border-emerald-400/50 transition-all duration-300 text-xs landing-md:text-sm justify-center font-medium"
-                >
-                  Read Full Documentation
-                </a>
-                <a
-                  href="https://github.com/voltagent/voltagent"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center px-5 py-2.5 border no-underline border-solid border-emerald-400/30 text-emerald-400 rounded-lg hover:bg-emerald-500/10 hover:border-emerald-400/50 transition-all duration-300 text-xs landing-md:text-sm justify-center font-medium"
-                >
-                  <GitHubLogo className="w-4 h-4 mr-2" />
-                  Star on GitHub
-                </a>
-                <a
-                  href="https://s.voltagent.dev/discord"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center px-5 py-2.5 border no-underline border-solid border-emerald-400/30 text-emerald-400 rounded-lg hover:bg-emerald-500/10 hover:border-emerald-400/50 transition-all duration-300 text-xs landing-md:text-sm justify-center font-medium"
-                >
-                  <DiscordLogo className="w-4 h-4 mr-2" />
-                  Join Discord Community
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+              <Code bare plain language="text">
+                {`userId: "writer-123"
+conversationId: "creative-session"`}
+              </Code>
+            </Step>
+            <Step title="Try these test scenarios to see immediate subagent routing:">
+              <Prompts
+                items={[
+                  {
+                    label: "Story Request (Should coordinate writer + translator):",
+                    prompt: '"Write a story about a magical cat"',
+                    note: "Expected: Writer creates story, translator translates to 3 languages",
+                  },
+                  {
+                    label: "Simple Story Request:",
+                    prompt: '"Tell me a story about space adventure"',
+                    note: "Expected: Complete story + translations workflow",
+                  },
+                  {
+                    label: "Themed Story Request:",
+                    prompt: '"Create a mystery story set in Victorian London"',
+                    note: "Expected: Themed story creation + multilingual output",
+                  },
+                ]}
+              />
+              <p className="nre-tut-step__title">What You'll See:</p>
+              <p>
+                The creative director will coordinate: Original English story + German + Japanese +
+                Italian translations!
+              </p>
+            </Step>
+          </Steps>
+        </Block>
+
+        <Block title="See Subagents in Action">
+          <P>Watch how the creative director coordinates the writer and translator agents:</P>
+          <Media
+            src="https://cdn.voltagent.dev/docs/tutorial/subagent-demo.gif"
+            width={1036}
+            height={720}
+            alt="VoltOps Subagents Demo - Story writing and translation workflow"
+            caption="Creative coordination: Story creation followed by multilingual translation"
+          />
+        </Block>
+
+        <Block title="Debug & Monitor Creative Workflow">
+          <P>In the VoltOps console, you'll see the complete creative process:</P>
+          <List cols>
+            <Li>Creative director coordination</Li>
+            <Li>Story creation and saving</Li>
+            <Li>Translation workflow tracking</Li>
+            <Li>Multi-language output generation</Li>
+          </List>
+        </Block>
+      </Section>
+
+      <Section
+        title="Pro Tips: Supercharge Your Creative Director"
+        lead="Here are some powerful tricks from the VoltAgent docs to make your subagents even better:"
+      >
+        <Block title="Custom Guidelines">
+          <P>Add custom rules to your creative director's behavior:</P>
+          <Code language="typescript">{GUIDELINES_CODE}</Code>
+        </Block>
+
+        <Block title="Monitor Delegation">
+          <P>See exactly when tasks are handed off between agents:</P>
+          <Code language="typescript">{HANDOFF_CODE}</Code>
+        </Block>
+
+        <Block title="Control Workflow Steps">
+          <P>Prevent infinite loops and control complexity:</P>
+          <Code language="typescript">{MAX_STEPS_CODE}</Code>
+        </Block>
+
+        <Block title="Dynamic Team Management">
+          <P>Add or remove team members on the fly:</P>
+          <Code language="typescript">{DYNAMIC_TEAM_CODE}</Code>
+        </Block>
+
+        <Callout title="Pro Tip: Combine All Tricks">
+          <P>Use custom guidelines + monitoring + step control for production-ready agent teams:</P>
+          <List cols>
+            <Li>Guidelines ensure consistent behavior</Li>
+            <Li>Hooks provide debugging visibility</Li>
+            <Li>Step limits prevent runaway costs</Li>
+            <Li>Dynamic teams adapt to requirements</Li>
+          </List>
+        </Callout>
+      </Section>
+
+      <Section
+        title="Context-Aware Tools: Solving the Parameter Problem"
+        lead="Notice how our billing tools don't ask for email addresses? This is a crucial UX principle: tools should use context (userId) instead of asking users for information we already have."
+      >
+        <Compare>
+          <CompareCol tone="bad" title="Bad UX: Asking for Known Info">
+            <Chat
+              turns={[
+                { who: "User:", text: '"I need to cancel my subscription"' },
+                { who: "Bad Agent:", agent: true, text: '"What\'s your email address?"' },
+              ]}
+            />
+            <P>User thinks: "You should know this already!"</P>
+          </CompareCol>
+          <CompareCol tone="good" title="Good UX: Using Context">
+            <Chat
+              turns={[
+                { who: "User:", text: '"I need to cancel my subscription"' },
+                {
+                  who: "Smart Agent:",
+                  agent: true,
+                  text: '"I found your Pro plan subscription. Would you like me to process the cancellation?"',
+                },
+              ]}
+            />
+            <P>User thinks: "This is smart and convenient!"</P>
+          </CompareCol>
+        </Compare>
+
+        <Callout title="How Context-Aware Tools Work">
+          <List>
+            <Li>
+              <strong>userId</strong> is automatically passed to all tool executions
+            </Li>
+            <Li>
+              Tools use <code>context.userId</code> to lookup user data
+            </Li>
+            <Li>No need to ask users for information we already have</Li>
+            <Li>Much better user experience and faster resolution</Li>
+          </List>
+        </Callout>
+      </Section>
+
+      <Section
+        title="Best Practices for Subagents"
+        lead="Here are the key principles for designing effective agent teams:"
+      >
+        <Compare>
+          <CompareCol
+            tone="good"
+            title="Do This"
+            items={[
+              <Fragment key="single-responsibility">
+                <strong>Single Responsibility:</strong> Each agent should have one clear job
+              </Fragment>,
+              <Fragment key="clear-instructions">
+                <strong>Clear Instructions:</strong> Define exactly what each agent does
+              </Fragment>,
+              <Fragment key="proper-tools">
+                <strong>Proper Tools:</strong> Give agents only the tools they need
+              </Fragment>,
+              <Fragment key="logical-hierarchy">
+                <strong>Logical Hierarchy:</strong> Supervisor coordinates, specialists execute
+              </Fragment>,
+            ]}
+          />
+          <CompareCol
+            tone="bad"
+            title="Avoid This"
+            items={[
+              <Fragment key="overlapping-roles">
+                <strong>Overlapping Roles:</strong> Agents with similar or conflicting jobs
+              </Fragment>,
+              <Fragment key="too-many-layers">
+                <strong>Too Many Layers:</strong> Agents managing other agents managing agents
+              </Fragment>,
+              <Fragment key="circular-dependencies">
+                <strong>Circular Dependencies:</strong> Agents that depend on each other
+              </Fragment>,
+              <Fragment key="generic-agents">
+                <strong>Generic Agents:</strong> Agents that try to do everything
+              </Fragment>,
+            ]}
+          />
+        </Compare>
+      </Section>
+
+      <Section
+        title="Testing Your Agent Team"
+        lead="Once you've built your agent team, test it with realistic scenarios to make sure the coordination works smoothly."
+      >
+        <Code language="typescript">{TEAM_TEST_CODE}</Code>
+      </Section>
+
+      <Section
+        title="Using Creative Team via REST API"
+        lead="In production, you can integrate your creative team into apps or websites. Here's how to call your creative director via REST API to get stories with translations."
+      >
+        <Code language="bash">{REST_API_CODE}</Code>
+
+        <Block title="The Power of Creative Team Coordination">
+          <P>With this creative team setup:</P>
+          <List cols>
+            <Li>One request → Story + 3 translations</Li>
+            <Li>Automatic workflow coordination</Li>
+            <Li>Specialized agents for quality output</Li>
+            <Li>Perfect for content generation apps</Li>
+          </List>
+        </Block>
+      </Section>
+
+      <Section
+        title="What's Next?"
+        lead="Congratulations! You've built a complete AI agent system with:"
+      >
+        <Callout title="Your Agent Journey">
+          <List>
+            <Li>
+              <strong>Step 1:</strong> Built your first agent
+            </Li>
+            <Li>
+              <strong>Step 2:</strong> Added tools to make it useful
+            </Li>
+            <Li>
+              <strong>Step 3:</strong> Implemented memory for conversations
+            </Li>
+            <Li>
+              <strong>Step 4:</strong> Connected to external systems with MCP
+            </Li>
+            <Li>
+              <strong>Step 5:</strong> Created specialized agent teams
+            </Li>
+          </List>
+        </Callout>
+      </Section>
+
+      <LessonCta
+        title="Ready to Build Something Amazing?"
+        body="You now have all the tools to build production-ready AI agents. Whether you're creating a customer support system, content creation team, or something completely new, you're ready to go."
+      >
+        <Link to="/docs" className="nre-btn nre-btn--dark">
+          Read Full Documentation
+        </Link>
+        <a
+          href="https://github.com/voltagent/voltagent"
+          target="_blank"
+          rel="noreferrer"
+          className="nre-btn nre-btn--outline-mint"
+        >
+          <GitHubLogo />
+          Star on GitHub
+        </a>
+        <a
+          href="https://s.voltagent.dev/discord"
+          target="_blank"
+          rel="noreferrer"
+          className="nre-btn nre-btn--outline-mint"
+        >
+          <DiscordLogo />
+          Join Discord Community
+        </a>
+      </LessonCta>
     </TutorialLayout>
   );
 }

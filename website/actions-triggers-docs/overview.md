@@ -15,7 +15,6 @@ Both share the same credential system in the VoltOps console, so you authenticat
 ## How It Works
 
 ```mermaid
-%%{init: {'theme':'dark', 'themeVariables': { 'primaryColor':'#10b981', 'primaryTextColor':'#fff', 'primaryBorderColor':'#10b981', 'lineColor':'#10b981', 'secondaryColor':'#1a1b1e', 'tertiaryColor':'#0f1011', 'background':'#0f1011', 'mainBkg':'#0f1011', 'nodeBorder':'#10b981', 'edgeLabelBackground':'#1a1b1e', 'labelColor':'#10b981'}}}%%
 flowchart LR
     A["External Event<br/><small>Slack, Gmail, GitHub, etc.</small>"]
     B["Trigger<br/><small>Starts your agent</small>"]

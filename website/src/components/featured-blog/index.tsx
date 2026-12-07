@@ -1,7 +1,15 @@
-import { ChevronRightIcon } from "@heroicons/react/24/solid";
+import Link from "@docusaurus/Link";
 import React from "react";
+import { formatBlogDate } from "../nre-landing/BlogChrome";
+import { SectionHead } from "../nre-landing/SectionHead";
 
-// Function to extract date from slug directory format (YYYY-MM-DD-...) - Assuming this logic exists elsewhere or is simple enough
+/*
+ * Three hand-picked posts as a section of a page drawn in the DESIGN.md
+ * system. Render it inside `NreShell` / `.nre-page`; it brings its own styles
+ * through the blog chrome import.
+ */
+
+// Function to extract date from slug directory format (YYYY-MM-DD-...)
 const getDateFromSlugDir = (slugDir: string): string => {
   const dateMatch = slugDir.match(/^(\d{4}-\d{2}-\d{2})/);
   return dateMatch ? dateMatch[1] : new Date().toISOString().split("T")[0]; // Fallback to today
@@ -27,11 +35,6 @@ type BlogPost = {
   };
   slug: string;
 };
-
-// Remove FeaturedBlogProps if className is the only prop and is removed
-// interface FeaturedBlogProps {
-//   className?: string;
-// }
 
 const REAL_POSTS: BlogPost[] = [
   {
@@ -72,76 +75,41 @@ const REAL_POSTS: BlogPost[] = [
   },
 ];
 
-// Remove className from props destructuring
 export const FeaturedBlog = () => {
   return (
-    <section className="relative w-full overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 landing-xs:mb-12 md:mb-24 landing-md:mb-36">
-        <div className="mb-8 ">
-          <h2 className="landing-xs:text-sm landing-md:text-lg landing-xs:mb-2 landing-md:mb-4 font-semibold text-main-emerald tracking-wide uppercase">
-            Blog
-          </h2>
-          <p className="mt-1 landing-xs:text-2xl md:text-3xl landing-md:text-4xl landing-xs:mb-2 landing-md:mb-4 landing-xs:font-normal landing-md:font-semibold text-white sm:text-5xl sm:tracking-tight">
-            All about AI Agents
-          </p>
-          <p className="max-w-3xl landing-md:text-xl landing-xs:text-md text-gray-400">
-            We are sharing our knowledge about AI Agents.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 md:gap-6 lg:gap-8">
-          {REAL_POSTS.map((post) => (
-            <a
-              key={post.id}
-              href={`/blog/${post.slug}/`}
-              target="_blank"
-              rel="noreferrer"
-              className="group p-4 sm:p-5 md:p-6 rounded-lg border border-solid border-white/10 no-underline hover:border-gray-600 transition-colors flex flex-col h-full"
-            >
-              <div className="flex items-center justify-between mb-3 sm:mb-4 md:mb-5">
-                <div className="flex items-center gap-1 sm:gap-2 flex-wrap">
-                  <img
-                    src={post.author.avatar}
-                    alt={post.author.name}
-                    className="w-6 h-6 sm:w-7 sm:h-7 rounded-full"
-                  />
-                  <span className="text-xs sm:text-sm text-gray-400 truncate max-w-[80px] sm:max-w-none">
-                    {post.author.name}
-                  </span>
-                  <span className="text-xs sm:text-sm text-gray-500 hidden sm:inline-block">•</span>
-                  <time className="text-xs sm:text-sm text-gray-400 whitespace-nowrap">
-                    {new Date(post.date).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
-                  </time>
-                </div>
-                <ChevronRightIcon className="h-4 w-4 sm:h-5 sm:w-5 text-white group-hover:translate-x-1 transition-transform flex-shrink-0 ml-2" />
-              </div>
-
-              <h3 className="landing-xs:text-sm md:text-base landing-lg:text-lg font-semibold leading-tight mb-3 sm:mb-4 text-main-emerald overflow-hidden">
-                {truncateByWords(post.title, 7)}
-              </h3>
-
-              <p className="text-gray-300 mb-0 text-xs sm:text-sm line-clamp-2 landing-sm:h-[2.7rem] landing-md:h-[3.2rem] h-[2.4rem] overflow-hidden">
-                {truncateByWords(post.excerpt, 10)}
+    <section className="nre-section nre-blog">
+      <SectionHead
+        kicker="Blog"
+        title="All about AI Agents"
+        sub="We are sharing our knowledge about AI Agents."
+      >
+        <Link to="/blog" className="nre-btn nre-btn--sm nre-btn--outline nre-blog-featured__all">
+          Read all posts
+        </Link>
+      </SectionHead>
+      <div className="nre-blog-grid nre-blog-grid--3">
+        {REAL_POSTS.map((post) => (
+          <article key={post.id} className="nre-blog-card nre-blog-item">
+            <div className="nre-blog-item__body">
+              <p className="nre-blog-item__meta">
+                <span>Article</span>
+                <time dateTime={post.date}>{formatBlogDate(post.date)}</time>
               </p>
-            </a>
-          ))}
-        </div>
-
-        <div className="mt-4 sm:mt-6 md:mt-8 flex justify-center">
-          <a
-            href="/blog"
-            className="group flex items-center py-2 sm:py-3 px-3 sm:px-4 border border-white/10 rounded-lg hover:border-gray-600 transition-colors no-underline"
-          >
-            <span className="text-sm sm:text-base text-main-emerald font-medium mr-2">
-              Read all posts
-            </span>
-            <ChevronRightIcon className="h-3 w-3 sm:h-4 sm:w-4 text-main-emerald group-hover:translate-x-1 transition-transform" />
-          </a>
-        </div>
+              <h3 className="nre-blog-item__title">
+                <a href={`/blog/${post.slug}/`} target="_blank" rel="noreferrer">
+                  {truncateByWords(post.title, 7)}
+                </a>
+              </h3>
+              <p className="nre-blog-item__desc">{truncateByWords(post.excerpt, 10)}</p>
+              <p className="nre-blog-item__foot">
+                <span className="nre-blog-item__author">
+                  <img src={post.author.avatar} alt="" loading="lazy" />
+                  {post.author.name}
+                </span>
+              </p>
+            </div>
+          </article>
+        ))}
       </div>
     </section>
   );

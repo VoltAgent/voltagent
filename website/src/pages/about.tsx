@@ -1,15 +1,6 @@
-import Layout from "@theme/Layout";
-import React from "react";
-import { Manifesto } from "../components/about";
+import { AboutPage } from "../components/nre-landing/AboutPage";
 
-export default function ManifestoPage() {
-  return (
-    <Layout title="Why we built VoltAgent?" description="VoltAgent About us">
-      <main className="relative w-full overflow-hidden margin-vert--lg px-0">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 landing-xs:mb-16 landing-md:mb-24">
-          <Manifesto />
-        </div>
-      </main>
-    </Layout>
-  );
+/* Drawn in the DESIGN.md system; see nre-landing/AboutPage.tsx. */
+export default function ManifestoPage(): JSX.Element {
+  return <AboutPage />;
 }

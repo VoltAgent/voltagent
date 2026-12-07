@@ -1,7 +1,21 @@
-import { ColorModeProvider } from "@docusaurus/theme-common/internal";
-import { CheckIcon, XMarkIcon } from "@heroicons/react/24/outline";
-import CodeBlock from "@theme/CodeBlock";
-import type React from "react";
+import {
+  A,
+  Block,
+  Callout,
+  Cell,
+  Cells,
+  Chat,
+  Code,
+  Compare,
+  CompareCol,
+  Li,
+  List,
+  Media,
+  P,
+  Section,
+  Step,
+  Steps,
+} from "../../components/nre-landing/TutorialKit";
 import { TutorialLayout } from "../../components/tutorial/TutorialLayout";
 
 export default function TutorialMemory() {
@@ -13,339 +27,165 @@ export default function TutorialMemory() {
       stepDescription="Learn how to give your agents memory to maintain context across conversations"
       nextStepUrl="/tutorial/mcp"
       prevStepUrl="/tutorial/chatbot-problem"
+      video={{
+        src: "https://www.youtube.com/embed/agy4YjzPEJ8",
+        title: "VoltAgent Memory Tutorial - Agents That Remember",
+      }}
     >
-      <div className="space-y-24">
-        {/* Video Introduction - Modern Design */}
-        <div className="relative">
-          {/* Subtle gradient background */}
-          <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 via-transparent to-purple-500/5 rounded-3xl blur-3xl -z-10" />
+      <Section
+        title="The Problem: Agents with Amnesia"
+        lead="Your agent can use tools, but every conversation starts from scratch. It can't remember previous interactions, learn from past conversations, or build context over time."
+      >
+        <Compare>
+          <CompareCol
+            tone="bad"
+            title="Without Memory"
+            items={[
+              "Asks for the same information repeatedly",
+              "Can't build on previous conversations",
+              "No user preferences or context",
+            ]}
+          />
+          <CompareCol
+            tone="good"
+            title="With Memory"
+            items={[
+              "Remembers user details and preferences",
+              "Builds context across conversations",
+              "Learns from interactions",
+            ]}
+          />
+        </Compare>
+      </Section>
 
-          <div className="relative">
-            <div className="max-w-4xl mx-auto">
-              <div className="relative group">
-                <div className="absolute -inset-1 bg-gradient-to-r from-emerald-500/20 to-purple-500/20 rounded-xl blur opacity-75 group-hover:opacity-100 transition duration-300" />
-                <div className="relative w-full h-0 pb-[56.25%] rounded-xl overflow-hidden border border-solid border-white/10 bg-black/40 backdrop-blur-sm">
-                  <iframe
-                    src="https://www.youtube.com/embed/agy4YjzPEJ8"
-                    title="VoltAgent Memory Tutorial - Agents That Remember"
-                    className="absolute top-0 left-0 w-full h-full"
-                    frameBorder="0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      <Section
+        title="Types of Agent Memory"
+        lead="Different types of memory serve different purposes. Let's understand what each one does:"
+      >
+        <Block title="Automatic Memory (Zero Configuration)">
+          <List>
+            <Li>Memory is enabled by default when you create an agent</Li>
+            <Li>
+              Creates <code>.voltagent/memory.db</code> file in your project
+            </Li>
+            <Li>Conversation history is automatically saved</Li>
+            <Li marker="warn">
+              <strong>Requires userId to function properly</strong>
+            </Li>
+          </List>
+        </Block>
 
-        {/* The Problem */}
-        <div className="relative mb-20">
-          <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 via-transparent to-orange-500/5 rounded-3xl blur-3xl -z-10" />
+        <Callout
+          title={
+            <>
+              Critical: <code>userId</code> Required for Memory
+            </>
+          }
+        >
+          <P>
+            Without a <code>userId</code>, your agent can't properly isolate and store
+            conversations. This is the most common reason why memory "doesn't work" in VoltAgent.
+          </P>
+        </Callout>
+      </Section>
 
-          <div className="relative border border-solid border-white/10 rounded-2xl p-8 landing-md:p-10 bg-white/[0.02] backdrop-blur-sm to-transparent backdrop-blur-sm">
-            <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-red-500 via-orange-500 to-transparent rounded-l-2xl" />
+      <Section
+        title="Memory in Action: Test Your Agent"
+        lead="Run your weather agent and test memory functionality. The key is setting a userId - without it, memory won't work properly."
+      >
+        <Block title="Testing with VoltOps Console">
+          <Steps>
+            <Step>
+              <p>
+                Go to <A href="https://console.voltagent.dev">console.voltagent.dev</A>
+              </p>
+            </Step>
+            <Step>
+              <p>
+                Click the <strong>Settings icon</strong> (gear) in the chat interface
+              </p>
+            </Step>
+            <Step>
+              <p>
+                Set <code>userId</code> to something like <code>"sarah-123"</code>
+              </p>
+            </Step>
+            <Step>
+              <p>
+                Set <code>conversationId</code> to <code>"test-memory"</code>
+              </p>
+            </Step>
+            <Step>
+              <p>Now test the conversation below!</p>
+            </Step>
+          </Steps>
+        </Block>
 
-            <h2 className="text-[21.6px] font-medium text-foreground mb-3">
-              The Problem: Agents with Amnesia
-            </h2>
-            <p className="text-landing-sm landing-md:text-base text-muted-foreground leading-relaxed mb-8">
-              Your agent can use tools, but every conversation starts from scratch. It can't
-              remember previous interactions, learn from past conversations, or build context over
-              time.
-            </p>
+        <Block title="See Memory in Action">
+          <P>
+            This demo shows how memory works with proper userId and conversationId settings in
+            VoltOps:
+          </P>
+          <Media
+            src="https://cdn.voltagent.dev/docs/tutorial/voltops-memory-demo.gif"
+            width={1036}
+            height={720}
+            alt="VoltOps Memory Demo - Agent remembering user information"
+            caption="Memory working: Agent remembers the user's name across messages"
+          />
+        </Block>
 
-            <div className="grid grid-cols-1 landing-md:grid-cols-2 gap-3">
-              <div className="relative group">
-                <div className="absolute -inset-0.5 bg-gradient-to-r from-red-500/10 to-red-600/10 rounded-xl blur opacity-50 group-hover:opacity-75 transition duration-300" />
-                <div className="relative border border-solid border-red-500/20 bg-red-500/[0.03] backdrop-blur-sm rounded-xl p-4 landing-md:p-6 hover:border-red-500/30 transition-colors">
-                  <h3 className="text-[20px] font-medium text-red-300 mb-3 landing-md:mb-4">
-                    Without Memory
-                  </h3>
-                  <div className="space-y-3">
-                    <div className="flex items-start space-x-3">
-                      <XMarkIcon className="w-4 h-4 landing-md:w-5 landing-md:h-5 text-red-400 mt-1" />
-                      <span className="text-landing-sm landing-md:text-base text-muted-foreground">
-                        Asks for the same information repeatedly
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <XMarkIcon className="w-4 h-4 landing-md:w-5 landing-md:h-5 text-red-400 mt-1" />
-                      <span className="text-landing-sm landing-md:text-base text-muted-foreground">
-                        Can't build on previous conversations
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <XMarkIcon className="w-4 h-4 landing-md:w-5 landing-md:h-5 text-red-400 mt-1" />
-                      <span className="text-landing-sm landing-md:text-base text-muted-foreground">
-                        No user preferences or context
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+        <Block title="Test Scenario (with userId set)">
+          <Chat
+            turns={[
+              { who: "1st Message:", text: '"Hi, my name is Sarah."' },
+              { who: "Agent:", agent: true, text: '"Hello Sarah! How can I help you?"' },
+              { who: "2nd Message:", text: '"What\'s the weather in London today?"' },
+              { who: "Agent:", agent: true, text: '"Checking London weather for you..."' },
+              { who: "3rd Message:", text: '"What\'s my name again?"' },
+              { who: "Agent (with memory):", agent: true, text: '"Your name is Sarah!"' },
+            ]}
+          />
+        </Block>
 
-              <div className="relative group">
-                <div className="absolute -inset-0.5 bg-gradient-to-r from-emerald-500/10 to-emerald-600/10 rounded-xl blur opacity-50 group-hover:opacity-75 transition duration-300" />
-                <div className="relative border border-solid border-emerald-500/20 bg-emerald-500/[0.03] backdrop-blur-sm rounded-xl p-4 landing-md:p-6 hover:border-emerald-500/30 transition-colors">
-                  <h3 className="text-[20px] font-medium text-emerald-300 mb-3 landing-md:mb-4">
-                    With Memory
-                  </h3>
-                  <div className="space-y-3">
-                    <div className="flex items-start space-x-3">
-                      <CheckIcon className="w-4 h-4 landing-md:w-5 landing-md:h-5 text-emerald-400 mt-1" />
-                      <span className="text-landing-sm landing-md:text-base text-muted-foreground">
-                        Remembers user details and preferences
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <CheckIcon className="w-4 h-4 landing-md:w-5 landing-md:h-5 text-emerald-400 mt-1" />
-                      <span className="text-landing-sm landing-md:text-base text-muted-foreground">
-                        Builds context across conversations
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <CheckIcon className="w-4 h-4 landing-md:w-5 landing-md:h-5 text-emerald-400 mt-1" />
-                      <span className="text-landing-sm landing-md:text-base text-muted-foreground">
-                        Learns from interactions
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <Callout title="The Power of Proper Memory Setup!">
+          <P>
+            With the correct userId and conversationId, your agent now remembers previous
+            conversations and provides a natural, contextual experience. This transforms user
+            experience from robotic to human-like.
+          </P>
+        </Callout>
+      </Section>
 
-        {/* Types of Memory */}
-        <div className="space-y-6">
-          <h2 className="text-[21.6px] font-medium text-foreground">Types of Agent Memory</h2>
-          <p className="text-landing-sm landing-md:text-base text-muted-foreground leading-relaxed">
-            Different types of memory serve different purposes. Let's understand what each one does:
-          </p>
-
-          <div className=" ">
-            <h3 className="text-xl font-semibold  mb-4">Automatic Memory (Zero Configuration)</h3>
-            <div className="space-y-3">
-              <div className="flex items-start space-x-3">
-                <span className="text-main-emerald ">•</span>
-                <span className="text-muted-foreground">
-                  Memory is enabled by default when you create an agent
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <span className="text-main-emerald ">•</span>
-                <span className="text-muted-foreground">
-                  Creates{" "}
-                  <code className="bg-gray-800 px-2 py-1 rounded">.voltagent/memory.db</code> file
-                  in your project
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <span className="text-main-emerald ">•</span>
-                <span className="text-muted-foreground">
-                  Conversation history is automatically saved
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <span className="text-yellow-400 ">!</span>
-                <span className="text-muted-foreground">
-                  <strong>Requires userId to function properly</strong>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm rounded-lg p-6">
-            <h4 className="text-[#a5d6ff] font-semibold mb-3">
-              Critical: <code className="bg-gray-800 px-2 py-1 rounded">userId</code> Required for
-              Memory
-            </h4>
-            <p className="text-xs landing-md:text-base mb-0 text-muted-foreground leading-relaxed">
-              Without a <code className="bg-gray-800 px-2 py-1 rounded">userId</code>, your agent
-              can't properly isolate and store conversations. This is the most common reason why
-              memory "doesn't work" in VoltAgent.
-            </p>
-          </div>
-        </div>
-
-        {/* Memory in Action */}
-        <div className="space-y-6">
-          <h2 className="text-[21.6px] font-medium text-foreground">
-            Memory in Action: Test Your Agent
-          </h2>
-          <p className="text-landing-sm landing-md:text-base text-muted-foreground leading-relaxed">
-            Run your weather agent and test memory functionality. The key is setting a userId -
-            without it, memory won't work properly.
-          </p>
-
-          {/* VoltOps Testing */}
-          <div className="  rounded-lg">
-            <h4 className="font-semibold mb-3">Testing with VoltOps Console</h4>
-            <div className="space-y-3">
-              <div className="flex items-start space-x-3">
-                <span className="text-emerald-400">1.</span>
-                <span className="text-muted-foreground">
-                  Go to{" "}
-                  <a
-                    href="https://console.voltagent.dev"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-emerald-400 hover:underline"
-                  >
-                    console.voltagent.dev
-                  </a>
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <span className="text-emerald-400">2.</span>
-                <span className="text-muted-foreground">
-                  Click the <strong>Settings icon</strong> (gear) in the chat interface
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <span className="text-emerald-400">3.</span>
-                <span className="text-muted-foreground">
-                  Set <code className="bg-gray-800 px-2 py-1 rounded">userId</code> to something
-                  like <code className="bg-gray-800 px-2 py-1 rounded">"sarah-123"</code>
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <span className="text-emerald-400">4.</span>
-                <span className="text-muted-foreground">
-                  Set <code className="bg-gray-800 px-2 py-1 rounded">conversationId</code> to{" "}
-                  <code className="bg-gray-800 px-2 py-1 rounded">"test-memory"</code>
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <span className="text-emerald-400">5.</span>
-                <span className="text-muted-foreground">Now test the conversation below!</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Memory Demo GIF */}
-          <div className="">
-            <h4 className="text-[20px] font-medium text-foreground mb-3">See Memory in Action</h4>
-            <p className="text-muted-foreground mb-4 text-sm landing-md:text-base">
-              This demo shows how memory works with proper userId and conversationId settings in
-              VoltOps:
-            </p>
-            <div className="rounded-lg overflow-hidden border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-              <img
-                src="https://cdn.voltagent.dev/docs/tutorial/voltops-memory-demo.gif"
-                alt="VoltOps Memory Demo - Agent remembering user information"
-                className="w-full h-auto"
-              />
-            </div>
-            <p className="text-muted-foreground text-sm mt-3 mb-0 text-center">
-              Memory working: Agent remembers the user's name across messages
-            </p>
-          </div>
-
-          <div className=" ">
-            <h4 className="text-foreground font-semibold mb-3">Test Scenario (with userId set)</h4>
-            <div className="space-y-3">
-              <div className="p-3 rounded border-l-2 border-solid border-0 border-gray-400">
-                <strong className="text-muted-foreground">1st Message:</strong> "Hi, my name is
-                Sarah."
-              </div>
-              <div className="p-3 rounded border-l-2 border-solid border-0 border-emerald-400">
-                <strong className="text-emerald-400">Agent:</strong> "Hello Sarah! How can I help
-                you?"
-              </div>
-              <div className="p-3 rounded border-l-2 border-solid border-0 border-gray-400">
-                <strong className="text-muted-foreground">2nd Message:</strong> "What's the weather
-                in London today?"
-              </div>
-              <div className=" p-3 rounded border-l-2 border-solid border-0 border-emerald-400">
-                <strong className="text-emerald-400">Agent:</strong> "Checking London weather for
-                you..."
-              </div>
-              <div className="p-3 rounded border-l-2 border-solid border-0 border-gray-400">
-                <strong className="text-muted-foreground">3rd Message:</strong> "What's my name
-                again?"
-              </div>
-              <div className=" p-3 rounded border-l-2 border-solid border-0 border-emerald-400">
-                <strong className="text-emerald-400">Agent (with memory):</strong> "Your name is
-                Sarah!"
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-lg ">
-            <h4 className="text-main-emerald font-semibold  text-sm md:text-base mb-2">
-              The Power of Proper Memory Setup!
-            </h4>
-            <p className="text-sm md:text-base mb-0 text-muted-foreground leading-relaxed">
-              With the correct userId and conversationId, your agent now remembers previous
-              conversations and provides a natural, contextual experience. This transforms user
-              experience from robotic to human-like.
-            </p>
-          </div>
-        </div>
-
-        {/* User and Conversation IDs */}
-        <div className="space-y-6">
-          <h2 className="text-[21.6px] font-medium text-foreground">User and Conversation IDs</h2>
-          <p className="text-landing-sm landing-md:text-base text-muted-foreground leading-relaxed">
+      <Section
+        title="User and Conversation IDs"
+        lead={
+          <>
             In real applications, you have multiple users and conversations. VoltAgent uses{" "}
-            <code className=" px-2 py-1 rounded">userId</code> and{" "}
-            <code className=" px-2 py-1 rounded">conversationId</code> to keep them separate.
-            <strong className=""> userId is mandatory for proper memory functionality.</strong>
-          </p>
+            <code>userId</code> and <code>conversationId</code> to keep them separate.{" "}
+            <strong>userId is mandatory for proper memory functionality.</strong>
+          </>
+        }
+      >
+        <Cells>
+          <Cell title="userId">
+            <List>
+              <Li>Unique identifier for each user</Li>
+              <Li>Users can't see each other's conversations</Li>
+              <Li>Example: "user-123", "john@email.com"</Li>
+            </List>
+          </Cell>
+          <Cell title="conversationId">
+            <List>
+              <Li>Unique identifier for each conversation thread</Li>
+              <Li>Users can have multiple conversations</Li>
+              <Li>Example: "support-case-456", "chat-xyz"</Li>
+            </List>
+          </Cell>
+        </Cells>
 
-          <div className="grid grid-cols-1 landing-md:grid-cols-2 gap-6">
-            <div className="border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm rounded-lg p-6">
-              <h3 className="text-xl font-semibold  mb-4">userId</h3>
-              <div className="space-y-3">
-                <div className="flex items-start space-x-3">
-                  <span className="text-emerald-400 ">•</span>
-                  <span className="text-muted-foreground">Unique identifier for each user</span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-emerald-400 ">•</span>
-                  <span className="text-muted-foreground">
-                    Users can't see each other's conversations
-                  </span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-emerald-400 ">•</span>
-                  <span className="text-muted-foreground">
-                    Example: "user-123", "john@email.com"
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm rounded-lg p-6">
-              <h3 className="text-xl font-semibold text-emerald-500 mb-4">conversationId</h3>
-              <div className="space-y-3">
-                <div className="flex items-start space-x-3">
-                  <span className="text-emerald-400 ">•</span>
-                  <span className="text-muted-foreground">
-                    Unique identifier for each conversation thread
-                  </span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-emerald-400 ">•</span>
-                  <span className="text-muted-foreground">
-                    Users can have multiple conversations
-                  </span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-emerald-400 ">•</span>
-                  <span className="text-muted-foreground">
-                    Example: "support-case-456", "chat-xyz"
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <ColorModeProvider>
-            <CodeBlock language="typescript">
-              {`// ❌ WITHOUT userId - Memory won't work properly
+        <Code language="typescript">
+          {`// ❌ WITHOUT userId - Memory won't work properly
 const badResponse = await agent.generateText("Hi, my name is Alice.");
 // Uses default userId, memory isolation fails
 
@@ -372,267 +212,139 @@ const response4 = await agent.generateText("Let's talk about something new.", {
   userId: "alice-123",              // SAME user
   conversationId: "new-topic"      // NEW conversation = fresh context
 });`}
-            </CodeBlock>
-          </ColorModeProvider>
-        </div>
+        </Code>
+      </Section>
 
-        {/* Memory Providers */}
-        <div className="space-y-6">
-          <h2 className="text-[21.6px] font-medium text-foreground">Memory Options</h2>
-          <p className="text-landing-sm landing-md:text-base text-muted-foreground leading-relaxed">
-            VoltAgent offers different memory types. Choose the one that fits your needs.
-          </p>
+      <Section
+        title="Memory Options"
+        lead="VoltAgent offers different memory types. Choose the one that fits your needs."
+      >
+        <Cells>
+          <Cell title="LibSQLMemoryAdapter (SQLite/Turso)">
+            <List>
+              <Li>Optional persistent storage via adapter</Li>
+              <Li>Local SQLite file</Li>
+              <Li>Turso support</Li>
+              <Li>Perfect for development</Li>
+            </List>
+          </Cell>
+          <Cell title="Default InMemory (no persistence)">
+            <List>
+              <Li>Very fast</Li>
+              <Li>Ideal for testing and development</Li>
+              <Li marker="warn">Data lost when app restarts</Li>
+            </List>
+          </Cell>
+          <Cell title="PostgreSQL">
+            <List>
+              <Li>Enterprise-grade</Li>
+              <Li>Complex queries</Li>
+              <Li>Perfect for production</Li>
+            </List>
+          </Cell>
+          <Cell title="Supabase">
+            <List>
+              <Li>Cloud-based</Li>
+              <Li>Easy setup</Li>
+              <Li>Auto-scaling</Li>
+            </List>
+          </Cell>
+        </Cells>
+      </Section>
 
-          <div className="grid grid-cols-1 landing-md:grid-cols-2 gap-6">
-            <div className=" rounded-lg p-6 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-              <h3 className="text-xl font-semibold text-foreground mb-4">
-                LibSQLMemoryAdapter (SQLite/Turso)
-              </h3>
-              <div className="space-y-3">
-                <div className="flex items-start space-x-3">
-                  <span className="text-main-emerald ">•</span>
-                  <span className="text-muted-foreground">
-                    Optional persistent storage via adapter
-                  </span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-main-emerald ">•</span>
-                  <span className="text-muted-foreground">Local SQLite file</span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-main-emerald ">•</span>
-                  <span className="text-muted-foreground">Turso support</span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-main-emerald ">•</span>
-                  <span className="text-muted-foreground">Perfect for development</span>
-                </div>
-              </div>
-            </div>
-
-            <div className=" rounded-lg p-6 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-              <h3 className="text-xl font-semibold text-foreground mb-4">
-                Default InMemory (no persistence)
-              </h3>
-              <div className="space-y-3">
-                <div className="flex items-start space-x-3">
-                  <span className="text-yellow-400 ">•</span>
-                  <span className="text-muted-foreground">Very fast</span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-yellow-400 ">•</span>
-                  <span className="text-muted-foreground">Ideal for testing and development</span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-red-500">!</span>
-                  <span className="text-muted-foreground">Data lost when app restarts</span>
-                </div>
-              </div>
-            </div>
-
-            <div className=" rounded-lg p-6 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-              <h3 className="text-xl font-semibold text-foreground mb-4">PostgreSQL</h3>
-              <div className="space-y-3">
-                <div className="flex items-start space-x-3">
-                  <span className="text-purple-400 ">•</span>
-                  <span className="text-muted-foreground">Enterprise-grade</span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-purple-400 ">•</span>
-                  <span className="text-muted-foreground">Complex queries</span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-purple-400 ">•</span>
-                  <span className="text-muted-foreground">Perfect for production</span>
-                </div>
-              </div>
-            </div>
-
-            <div className=" rounded-lg p-6 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-              <h3 className="text-xl font-semibold text-foreground mb-4">Supabase</h3>
-              <div className="space-y-3">
-                <div className="flex items-start space-x-3">
-                  <span className="text-[#d2a8ff] ">•</span>
-                  <span className="text-muted-foreground">Cloud-based</span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-[#d2a8ff] ">•</span>
-                  <span className="text-muted-foreground">Easy setup</span>
-                </div>
-                <div className="flex items-start space-x-3">
-                  <span className="text-[#d2a8ff] ">•</span>
-                  <span className="text-muted-foreground">Auto-scaling</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Custom Memory Options */}
-        <div className="space-y-6">
-          <h2 className="text-[21.6px] font-medium text-foreground">Custom Memory Options</h2>
-          <p className="text-landing-sm landing-md:text-base text-muted-foreground leading-relaxed">
-            If the default memory isn't enough, you can create your own memory provider.
-          </p>
-
-          <ColorModeProvider>
-            <CodeBlock language="typescript">
-              {`// Completely disable memory
+      <Section
+        title="Custom Memory Options"
+        lead="If the default memory isn't enough, you can create your own memory provider."
+      >
+        <Code language="typescript">
+          {`// Completely disable memory
 const statelessAgent = new Agent({
   name: "Stateless Agent",
   instructions: "This agent remembers nothing.",
-  
+
   model: openai("gpt-4o-mini"),
   memory: false // Memory disabled
 });`}
-            </CodeBlock>
-          </ColorModeProvider>
+        </Code>
 
-          <ColorModeProvider>
-            <CodeBlock language="typescript">
-              {`import { InMemoryStorage } from "@voltagent/core";
+        <Code language="typescript">
+          {`import { InMemoryStorage } from "@voltagent/core";
 
 const fastAgent = new Agent({
   name: "Fast Agent",
   instructions: "This agent stores memory in RAM.",
-  
+
   model: openai("gpt-4o-mini"),
   memory: new InMemoryStorage()
 });`}
-            </CodeBlock>
-          </ColorModeProvider>
+        </Code>
 
-          <ColorModeProvider>
-            <CodeBlock language="typescript">
-              {`import { PostgreSQLStorage } from "@voltagent/postgres";
+        <Code language="typescript">
+          {`import { PostgreSQLStorage } from "@voltagent/postgres";
 
 const productionAgent = new Agent({
   name: "Production Agent",
   instructions: "This agent stores memory in PostgreSQL.",
-  
+
   model: openai("gpt-4o-mini"),
   memory: new PostgreSQLStorage({
     connectionString: process.env.DATABASE_URL
   })
 });`}
-            </CodeBlock>
-          </ColorModeProvider>
-        </div>
+        </Code>
+      </Section>
 
-        {/* Best Practices */}
-        <div className="relative mb-20">
-          <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 via-transparent to-red-500/5 rounded-3xl blur-3xl -z-10" />
+      <Section title="Best Practices" lead="Follow these tips to use memory effectively.">
+        <Compare>
+          <CompareCol
+            tone="good"
+            title="Do This"
+            items={[
+              "Always use userId and conversationId",
+              "Consider user privacy",
+              "Use PostgreSQL/Supabase in production",
+              "Use InMemory for testing",
+            ]}
+          />
+          <CompareCol
+            tone="bad"
+            title="Don't Do This"
+            items={[
+              "Don't ignore memory limits",
+              "Don't log sensitive information",
+              "Don't forget to handle memory errors",
+              "Don't use InMemory in production",
+            ]}
+          />
+        </Compare>
+      </Section>
 
-          <div className="relative border border-solid border-white/10 rounded-2xl p-8 landing-md:p-10 bg-white/[0.02] backdrop-blur-sm to-transparent backdrop-blur-sm">
-            <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-emerald-500 via-yellow-500 to-red-500 rounded-l-2xl" />
+      <Section
+        title="Using Memory via REST API"
+        lead="If you're building a web app or mobile app, you'll likely call your VoltAgent via REST API. Here's how to properly set userId and conversationId in API calls."
+      >
+        <Block title="API Server URL">
+          <P>
+            Your VoltAgent automatically starts an API server on port 3141 (or another available
+            port):
+          </P>
+          <Code bare plain language="bash">
+            {`✓ HTTP Server: http://localhost:3141
+✓ Swagger UI: http://localhost:3141/ui`}
+          </Code>
+        </Block>
 
-            <h2 className="text-[21.6px] font-medium text-foreground mb-3">Best Practices</h2>
-            <p className="text-landing-sm landing-md:text-base text-muted-foreground leading-relaxed mb-8">
-              Follow these tips to use memory effectively.
-            </p>
-
-            <div className="grid grid-cols-1 landing-md:grid-cols-2 gap-3">
-              <div className="relative group">
-                <div className="absolute -inset-0.5 bg-gradient-to-r from-emerald-500/10 to-emerald-600/10 rounded-xl blur opacity-50 group-hover:opacity-75 transition duration-300" />
-                <div className="relative border border-solid border-emerald-500/20 bg-emerald-500/[0.03] backdrop-blur-sm rounded-xl p-4 landing-md:p-5 hover:border-emerald-500/30 transition-colors">
-                  <h3 className="text-[18px] font-medium text-emerald-300 mb-3">Do This</h3>
-                  <div className="space-y-2.5">
-                    <div className="flex items-start space-x-3">
-                      <span className="text-emerald-400 text-sm">•</span>
-                      <span className="text-muted-foreground text-sm">
-                        Always use userId and conversationId
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <span className="text-emerald-400 text-sm">•</span>
-                      <span className="text-muted-foreground text-sm">Consider user privacy</span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <span className="text-emerald-400 text-sm">•</span>
-                      <span className="text-muted-foreground text-sm">
-                        Use PostgreSQL/Supabase in production
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <span className="text-emerald-400 text-sm">•</span>
-                      <span className="text-muted-foreground text-sm">
-                        Use InMemory for testing
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="relative group">
-                <div className="absolute -inset-0.5 bg-gradient-to-r from-red-500/10 to-red-600/10 rounded-xl blur opacity-50 group-hover:opacity-75 transition duration-300" />
-                <div className="relative border border-solid border-red-500/20 bg-red-500/[0.03] backdrop-blur-sm rounded-xl p-4 landing-md:p-5 hover:border-red-500/30 transition-colors">
-                  <h3 className="text-[18px] font-medium text-red-300 mb-3">Don't Do This</h3>
-                  <div className="space-y-2.5">
-                    <div className="flex items-start space-x-3">
-                      <span className="text-red-400 text-sm">•</span>
-                      <span className="text-muted-foreground text-sm">
-                        Don't ignore memory limits
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <span className="text-red-400 text-sm">•</span>
-                      <span className="text-muted-foreground text-sm">
-                        Don't log sensitive information
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <span className="text-red-400 text-sm">•</span>
-                      <span className="text-muted-foreground text-sm">
-                        Don't forget to handle memory errors
-                      </span>
-                    </div>
-                    <div className="flex items-start space-x-3">
-                      <span className="text-red-400 text-sm">•</span>
-                      <span className="text-muted-foreground text-sm">
-                        Don't use InMemory in production
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* REST API Usage */}
-        <div className="space-y-6">
-          <h2 className="text-[21.6px] font-medium text-foreground">Using Memory via REST API</h2>
-          <p className="text-landing-sm landing-md:text-base text-muted-foreground leading-relaxed">
-            If you're building a web app or mobile app, you'll likely call your VoltAgent via REST
-            API. Here's how to properly set userId and conversationId in API calls.
-          </p>
-
-          <div className="rounded-lg p-6 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm">
-            <h4 className="text-foreground font-semibold mb-3">API Server URL</h4>
-            <p className="text-landing-sm landing-md:text-base text-muted-foreground leading-relaxed">
-              Your VoltAgent automatically starts an API server on port 3141 (or another available
-              port):
-            </p>
-            <div className="bg-black rounded-lg p-4 border-solid border border-white/10 bg-white/[0.02] backdrop-blur-sm font-mono text-landing-sm">
-              <div className="text-emerald-400">✓ HTTP Server: http://localhost:3141</div>
-              <div className="text-emerald-400">✓ Swagger UI: http://localhost:3141/ui</div>
-            </div>
-          </div>
-
-          <ColorModeProvider>
-            <CodeBlock language="bash">
-              {`# ❌ Without userId - Memory won't work
+        <Code language="bash">
+          {`# ❌ Without userId - Memory won't work
 curl -X POST http://localhost:3141/agents/my-agent/text \\
      -H "Content-Type: application/json" \\
-     -d '{ 
-       "input": "Hi, my name is Sarah. What's the weather like?" 
+     -d '{
+       "input": "Hi, my name is Sarah. What's the weather like?"
      }'`}
-            </CodeBlock>
-          </ColorModeProvider>
+        </Code>
 
-          <ColorModeProvider>
-            <CodeBlock language="bash">
-              {`# ✅ With userId and conversationId - Memory works!
+        <Code language="bash">
+          {`# ✅ With userId and conversationId - Memory works!
 curl -X POST http://localhost:3141/agents/my-agent/text \\
      -H "Content-Type: application/json" \\
      -d '{
@@ -654,12 +366,10 @@ curl -X POST http://localhost:3141/agents/my-agent/text \\
        }
      }'
 # Response: "Your name is Sarah!" ✅`}
-            </CodeBlock>
-          </ColorModeProvider>
+        </Code>
 
-          <ColorModeProvider>
-            <CodeBlock language="javascript">
-              {`// Frontend code example
+        <Code language="javascript">
+          {`// Frontend code example
 const userId = getCurrentUserId(); // Get from your auth system
 const conversationId = generateConversationId(); // Generate or get existing
 
@@ -687,59 +397,39 @@ async function chatWithAgent(message) {
 // Usage
 await chatWithAgent("Hi, I'm Sarah. What's the weather?");
 await chatWithAgent("What's my name?"); // Will remember "Sarah"`}
-            </CodeBlock>
-          </ColorModeProvider>
+        </Code>
 
-          <div className=" ">
-            <h4 className=" font-semibold mb-3">Key Points for API Usage</h4>
-            <div className="space-y-3">
-              <div className="flex items-start space-x-3">
-                <span className="text-muted-foreground ">1.</span>
-                <span className="text-muted-foreground">
-                  Always include <code className="bg-gray-800 px-2 py-1 rounded">userId</code> in
-                  the <code className="bg-gray-800 px-2 py-1 rounded">options</code> object
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <span className="text-muted-foreground ">2.</span>
-                <span className="text-muted-foreground">
-                  Use the same <code className="bg-gray-800 px-2 py-1 rounded">userId</code> for the
-                  same user across all requests
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <span className="text-muted-foreground ">3.</span>
-                <span className="text-muted-foreground">
-                  Use the same <code className="bg-gray-800 px-2 py-1 rounded">conversationId</code>{" "}
-                  to maintain conversation context
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <span className="text-muted-foreground ">4.</span>
-                <span className="text-muted-foreground">
-                  Generate new <code className="bg-gray-800 px-2 py-1 rounded">conversationId</code>{" "}
-                  for new conversation threads
-                </span>
-              </div>
-              <div className="flex items-start space-x-3">
-                <span className="text-muted-foreground ">5.</span>
-                <span className="text-muted-foreground">
-                  Check{" "}
-                  <a
-                    href="http://localhost:3141/ui"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-muted-foreground hover:underline"
-                  >
-                    http://localhost:3141/ui
-                  </a>{" "}
-                  for interactive API docs
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+        <Block title="Key Points for API Usage">
+          <Steps>
+            <Step>
+              <p>
+                Always include <code>userId</code> in the <code>options</code> object
+              </p>
+            </Step>
+            <Step>
+              <p>
+                Use the same <code>userId</code> for the same user across all requests
+              </p>
+            </Step>
+            <Step>
+              <p>
+                Use the same <code>conversationId</code> to maintain conversation context
+              </p>
+            </Step>
+            <Step>
+              <p>
+                Generate new <code>conversationId</code> for new conversation threads
+              </p>
+            </Step>
+            <Step>
+              <p>
+                Check <A href="http://localhost:3141/ui">http://localhost:3141/ui</A> for
+                interactive API docs
+              </p>
+            </Step>
+          </Steps>
+        </Block>
+      </Section>
     </TutorialLayout>
   );
 }

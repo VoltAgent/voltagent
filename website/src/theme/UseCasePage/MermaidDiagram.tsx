@@ -5,6 +5,11 @@ interface MermaidDiagramProps {
   slug: string;
 }
 
+/*
+ * Sequence diagram of a request through VoltAgent, in the DESIGN.md palette:
+ * canvas notes, black actors, ink lines, green only for the active bar.
+ * Not mounted by the use case template at the moment.
+ */
 const MermaidDiagram: React.FC<MermaidDiagramProps> = ({ slug }) => {
   const getAgentName = () => {
     switch (slug) {
@@ -132,27 +137,27 @@ config:
   look: neo
   theme: base
   themeVariables:
-    primaryColor: "rgba(5, 150, 105, 0.2)"
-    primaryTextColor: "#34d399"
-    primaryBorderColor: "rgba(16, 185, 129, 0.2)"
-    lineColor: "rgba(16, 185, 129, 0.4)"
-    secondaryColor: "rgba(5, 150, 105, 0.1)"
-    tertiaryColor: "rgba(5, 150, 105, 0.05)"
+    primaryColor: "#efeeea"
+    primaryTextColor: "#0d110f"
+    primaryBorderColor: "#cbcbc8"
+    lineColor: "#515351"
+    secondaryColor: "#d7d6d3"
+    tertiaryColor: "#efeeea"
     background: "transparent"
-    mainBkg: "rgba(5, 150, 105, 0.2)"
-    secondBkg: "rgba(5, 150, 105, 0.1)"
-    actorBkg: "rgba(5, 150, 105, 0.2)"
-    actorBorder: "rgba(16, 185, 129, 0.2)"
-    actorTextColor: "#34d399"
-    signalColor: "rgba(16, 185, 129, 0.4)"
-    signalTextColor: "#34d399"
-    sequenceNumberColor: "#34d399"
-    labelBoxBkgColor: "rgba(107, 35, 35, 0.2)"
-    labelBoxBorderColor: "rgba(251, 146, 60, 0.3)"
-    labelTextColor: "#fb923c"
-    loopTextColor: "#34d399"
-    activationBorderColor: "rgba(16, 185, 129, 0.2)"
-    activationBkgColor: "rgba(5, 150, 105, 0.2)"
+    mainBkg: "#efeeea"
+    secondBkg: "#d7d6d3"
+    actorBkg: "#000000"
+    actorBorder: "#000000"
+    actorTextColor: "#ffffff"
+    signalColor: "#0d110f"
+    signalTextColor: "#0d110f"
+    sequenceNumberColor: "#ffffff"
+    labelBoxBkgColor: "#d7d6d3"
+    labelBoxBorderColor: "#cbcbc8"
+    labelTextColor: "#0d110f"
+    loopTextColor: "#515351"
+    activationBorderColor: "#0d110f"
+    activationBkgColor: "#0aeb9d"
 ---
 sequenceDiagram
     autonumber

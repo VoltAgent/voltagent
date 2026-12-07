@@ -1,0 +1,1035 @@
+/*
+ * Docs in the DESIGN.md system.
+ *
+ * The article sits on the canvas (#efeeea, never pure white), the sidebar on
+ * stone (#d7d6d3), and code stays in black panels. Host Grotesk at 400, IBM
+ * Plex Mono for code, square corners, hairlines instead of shadows. Active
+ * states are black fill with white text; green is a small accent only (index
+ * squares, kickers, the table-of-contents marker), never text on canvas.
+ *
+ * Scoped to html.plugin-docs. The docs nav bar has its own module styles in
+ * src/components/navbar and src/components/doc-navbar.
+ */
+
+html.plugin-docs {
+  --nd-canvas: #efeeea;
+  --nd-stone: #d7d6d3;
+  --nd-stone-hover: #cfcecb;
+  --nd-black: #000000;
+  --nd-ghost: #1a1a1a;
+  --nd-ink: #0d110f;
+  --nd-body: #2b2e2c;
+  --nd-muted: #515351;
+  --nd-hairline: #cbcbc8;
+  --nd-hairline-inverse: #333333;
+  --nd-inverse: #ffffff;
+  --nd-inverse-muted: #999999;
+  --nd-primary: #0aeb9d;
+  --nd-primary-hairline: #09c885;
+  --nd-code-highlight: #0aeb9d24;
+  --nd-sans: "Host Grotesk", "Inter", system-ui, sans-serif;
+  --nd-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+html.plugin-docs,
+html.plugin-docs body,
+html.plugin-docs #__docusaurus,
+html.plugin-docs #__docusaurus > div,
+html.plugin-docs #__docusaurus .main-wrapper [class*="docsWrapper"],
+html.plugin-docs #__docusaurus .main-wrapper [class*="docRoot"],
+html.plugin-docs #__docusaurus .main-wrapper [class*="docMainContainer"],
+html.plugin-docs #__docusaurus .main-wrapper [class*="docItemContainer"],
+html.plugin-docs #__docusaurus .main-wrapper [class*="docItemCol"],
+html.plugin-docs #__docusaurus .main-wrapper [class*="tocColumn"],
+html.plugin-docs #__docusaurus .main-wrapper [class*="docItemWrapper"],
+html.plugin-docs #__docusaurus .main-wrapper .markdown,
+html.plugin-docs #__docusaurus .main-wrapper .docs-home {
+  background-color: var(--nd-canvas) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper {
+  --ifm-background-color: var(--nd-canvas);
+  --ifm-background-surface-color: var(--nd-canvas);
+  --ifm-font-family-base: var(--nd-sans);
+  --ifm-heading-font-family: var(--nd-sans);
+  --ifm-font-family-monospace: var(--nd-mono);
+  --ifm-font-color-base: var(--nd-body);
+  --ifm-heading-color: var(--nd-ink);
+  --ifm-color-primary: var(--nd-ink);
+  --ifm-link-color: var(--nd-ink);
+  --ifm-link-hover-color: var(--nd-ink);
+  --ifm-global-radius: 0;
+  --ifm-code-border-radius: 0;
+  --ifm-pagination-nav-border-radius: 0;
+  --ifm-alert-border-radius: 0;
+  --ifm-toc-border-color: var(--nd-hairline);
+  --ifm-table-border-color: var(--nd-hairline);
+  --ifm-hr-background-color: var(--nd-hairline);
+  --ifm-menu-color: var(--nd-muted);
+  --ifm-menu-color-active: var(--nd-inverse);
+  --ifm-menu-color-background-active: var(--nd-black);
+  --ifm-menu-color-background-hover: var(--nd-stone-hover);
+  --ifm-code-font-size: 88%;
+  --ifm-color-emphasis-300: var(--nd-hairline);
+
+  background-color: var(--nd-canvas) !important;
+  color: var(--nd-body);
+  font-family: var(--nd-sans) !important;
+  font-weight: 400;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper :is(button, input, select, textarea) {
+  font-family: var(--nd-sans);
+}
+
+/* ---------- Sidebar: stone ---------- */
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-doc-sidebar-container {
+  background: var(--nd-stone) !important;
+  border-right: 1px solid var(--nd-hairline) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-doc-sidebar-container nav,
+html.plugin-docs #__docusaurus .main-wrapper .theme-doc-sidebar-container [class*="sidebar"] {
+  background: transparent !important;
+}
+
+/* entries start their text on the 24px edge the logo and the first tab use */
+html.plugin-docs #__docusaurus .main-wrapper .theme-doc-sidebar-container .menu {
+  padding-right: 12px !important;
+  padding-left: 12px !important;
+}
+
+/* a nested list is indented, so it must not keep its parent's full width:
+   that pushed the menu 16px wider than the sidebar and let it scroll sideways */
+html.plugin-docs #__docusaurus .main-wrapper .theme-doc-sidebar-container .menu__list .menu__list {
+  width: auto !important;
+  min-width: 0;
+}
+
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .theme-doc-sidebar-menu {
+  padding: 16px 0 48px;
+  font-family: var(--nd-sans) !important;
+}
+
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .menu__link {
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 0 !important;
+  background: transparent;
+  color: var(--nd-muted) !important;
+  font-family: var(--nd-sans) !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  line-height: 20px;
+  opacity: 1 !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .menu__link:hover {
+  opacity: 1 !important;
+  background: var(--nd-stone-hover) !important;
+  color: var(--nd-ink) !important;
+}
+
+/* top-level entries and category heads read as ink, their children as muted */
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .theme-doc-sidebar-item-link-level-1 > .menu__link,
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .menu__link--sublist {
+  color: var(--nd-ink) !important;
+}
+
+/* the current page: black fill, white text */
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .menu__link--active:not(.menu__link--sublist),
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .menu__link--active:not(.menu__link--sublist):hover {
+  background: var(--nd-black) !important;
+  color: var(--nd-inverse) !important;
+}
+
+/* an open category that holds the current page only stays ink */
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .menu__link--sublist.menu__link--active,
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .menu__list-item-collapsible--active {
+  background: transparent !important;
+  color: var(--nd-ink) !important;
+}
+
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .menu__list-item-collapsible:hover {
+  background: var(--nd-stone-hover) !important;
+}
+
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .menu__list .menu__list {
+  margin: 2px 0 6px 12px !important;
+  padding-left: 0 !important;
+  border-left: 1px solid #b9b8b5 !important;
+}
+
+/* carets: the default svg is drawn for a dark theme; show it in ink */
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .menu__caret::before,
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .menu__link--sublist-caret::after {
+  filter: brightness(0) !important;
+  opacity: 0.6;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-doc-sidebar-container button {
+  color: var(--nd-ink);
+}
+
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .sidebar-badge {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid #b9b8b5 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--nd-muted) !important;
+  font-family: var(--nd-sans);
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+html.plugin-docs #__docusaurus :is(.main-wrapper, [class*="mobileMenu"]) .menu__link--active:not(.menu__link--sublist) .sidebar-badge {
+  border-color: var(--nd-inverse-muted) !important;
+  color: var(--nd-inverse) !important;
+}
+
+/* ---------- Article: canvas ---------- */
+
+/* section kicker above the title: green square, uppercase label */
+html.plugin-docs #__docusaurus .main-wrapper [class*="eyebrowSection"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--nd-ink) !important;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper [class*="eyebrowSection"]::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--nd-primary);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown {
+  color: var(--nd-body);
+  font-family: var(--nd-sans) !important;
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--nd-ink) !important;
+  font-family: var(--nd-sans) !important;
+  font-weight: 400 !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown h1 {
+  margin-bottom: 24px;
+  font-size: 40px !important;
+  line-height: 1.15 !important;
+  letter-spacing: -0.8px;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown h2 {
+  margin-top: 56px;
+  padding-top: 32px;
+  border-top: 1px solid var(--nd-hairline);
+  font-size: 28px !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.4px;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown h3 {
+  margin-top: 36px;
+  font-size: 21px !important;
+  line-height: 1.3 !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown h4 {
+  font-size: 17px !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown :is(p, li, td) {
+  color: var(--nd-body) !important;
+  font-family: var(--nd-sans) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown :is(strong, b, em, i, dt, dd, summary) {
+  color: var(--nd-ink) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown :is(strong, b) {
+  font-weight: 500 !important;
+}
+
+/* text inside black panels stays inverse */
+html.plugin-docs #__docusaurus .main-wrapper .markdown :is(.theme-code-block, .feature-showcase) :is(strong, b, em, i) {
+  color: inherit !important;
+}
+
+/* links: ink with a green underline, never green text on canvas */
+html.plugin-docs
+  #__docusaurus .main-wrapper
+  .markdown
+  a:not(.hash-link):not([class*="card"]):not(.nd-home__link):not(.nd-btn) {
+  color: var(--nd-ink) !important;
+  text-decoration: underline !important;
+  text-decoration-color: var(--nd-primary-hairline) !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 3px;
+  border-bottom: 0 !important;
+}
+
+html.plugin-docs
+  #__docusaurus .main-wrapper
+  .markdown
+  a:not(.hash-link):not([class*="card"]):not(.nd-home__link):not(.nd-btn):hover {
+  background: var(--nd-primary);
+  text-decoration-color: var(--nd-primary) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown .hash-link {
+  color: var(--nd-muted) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown :is(ul, ol) li::marker {
+  color: var(--nd-muted);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown hr {
+  border-color: var(--nd-hairline);
+  background: var(--nd-hairline);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown blockquote {
+  margin-left: 0;
+  padding: 12px 20px;
+  border-left: 2px solid var(--nd-ink) !important;
+  background: var(--nd-stone) !important;
+  color: var(--nd-body);
+}
+
+/* inline code: stone chip, ink text */
+html.plugin-docs #__docusaurus .main-wrapper .markdown :not(pre) > code {
+  padding: 1px 6px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--nd-stone) !important;
+  color: var(--nd-ink) !important;
+  font-family: var(--nd-mono) !important;
+  font-size: 0.86em;
+  vertical-align: baseline;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown a code {
+  color: inherit !important;
+}
+
+/* code panels: black, square, mono */
+html.plugin-docs #__docusaurus .main-wrapper .theme-code-block {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--nd-black) !important;
+  box-shadow: none !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-code-block :is(pre, code) {
+  border-radius: 0 !important;
+  background: var(--nd-black) !important;
+  font-family: var(--nd-mono) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-code-block pre {
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-code-block [class*="codeBlockTitle"] {
+  border-bottom: 1px solid var(--nd-hairline-inverse) !important;
+  border-radius: 0 !important;
+  background: var(--nd-black) !important;
+  color: var(--nd-inverse-muted) !important;
+  font-family: var(--nd-mono) !important;
+  font-size: 12px !important;
+  text-transform: uppercase;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-code-block-highlighted-line {
+  background: var(--nd-code-highlight) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-code-block button {
+  border: 1px solid var(--nd-hairline-inverse) !important;
+  border-radius: 0 !important;
+  background: var(--nd-black) !important;
+  color: var(--nd-inverse-muted) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-code-block button:hover {
+  background: var(--nd-ghost) !important;
+  color: var(--nd-inverse) !important;
+}
+
+/* expandable code (docs-widgets/ExpandableCode) */
+html.plugin-docs #__docusaurus .main-wrapper .expandable-code {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--nd-black);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .expandable-code .theme-code-block {
+  margin: 0 !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .expandable-code > button {
+  border-radius: 0 !important;
+  background: var(--nd-black) !important;
+  border-top: 1px solid var(--nd-hairline-inverse) !important;
+  font-family: var(--nd-sans) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .expandable-code > button span {
+  color: var(--nd-inverse-muted) !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* tables: hairline grid, stone header */
+html.plugin-docs #__docusaurus .main-wrapper .markdown table {
+  display: table;
+  width: 100%;
+  border: 1px solid var(--nd-hairline) !important;
+  border-collapse: collapse;
+  border-radius: 0 !important;
+  background: transparent !important;
+  overflow: hidden;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown :is(th, td) {
+  padding: 10px 16px !important;
+  border: 1px solid var(--nd-hairline) !important;
+  background: transparent !important;
+  font-size: 14px;
+  text-align: left;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown thead th,
+html.plugin-docs #__docusaurus .main-wrapper .markdown thead tr {
+  background: var(--nd-stone) !important;
+  color: var(--nd-ink) !important;
+  font-weight: 400 !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown tbody tr,
+html.plugin-docs #__docusaurus .main-wrapper .markdown tbody tr:nth-child(2n) {
+  background: transparent !important;
+}
+
+/* admonitions: stone cell, one 2px rule on the left */
+html.plugin-docs #__docusaurus .main-wrapper .theme-admonition,
+html.plugin-docs #__docusaurus .main-wrapper .alert {
+  border: 0 !important;
+  border-left: 2px solid var(--nd-ink) !important;
+  border-radius: 0 !important;
+  background: var(--nd-stone) !important;
+  box-shadow: none !important;
+  color: var(--nd-body) !important;
+}
+
+html.plugin-docs
+  #__docusaurus .main-wrapper
+  :is(.theme-admonition-tip, .theme-admonition-info, .theme-admonition-note) {
+  border-left-color: var(--nd-primary-hairline) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-admonition [class*="admonitionHeading"] {
+  color: var(--nd-ink) !important;
+  font-family: var(--nd-sans) !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-admonition [class*="admonitionIcon"] svg {
+  fill: var(--nd-ink) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-admonition :is(p, li) {
+  color: var(--nd-body) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .theme-admonition :not(pre) > code {
+  background: var(--nd-canvas) !important;
+}
+
+/* tabs: a hairline row on top of the code panel, the active tab black */
+html.plugin-docs #__docusaurus .main-wrapper .tabs {
+  display: inline-flex;
+  gap: 0;
+  margin-bottom: 0 !important;
+  padding: 0 !important;
+  border: 1px solid var(--nd-hairline);
+  border-bottom: 0;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .tabs .tabs__item {
+  margin: 0 !important;
+  padding: 10px 18px !important;
+  border: 0 !important;
+  border-right: 1px solid var(--nd-hairline) !important;
+  border-radius: 0 !important;
+  outline: 0;
+  background: transparent !important;
+  color: var(--nd-muted) !important;
+  font-family: var(--nd-sans) !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .tabs .tabs__item:last-child {
+  border-right: 0 !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .tabs .tabs__item:hover {
+  background: var(--nd-stone) !important;
+  color: var(--nd-ink) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .tabs .tabs__item.tabs__item--active,
+html.plugin-docs #__docusaurus .main-wrapper .tabs .tabs__item.tabs__item--active:hover {
+  background: var(--nd-black) !important;
+  color: var(--nd-inverse) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .tabs-container > [class*="margin-top"] {
+  margin-top: 0 !important;
+}
+
+html.plugin-docs
+  #__docusaurus .main-wrapper
+  .tabs-container
+  > [class*="margin-top"]
+  > [role="tabpanel"]
+  > :first-child,
+html.plugin-docs #__docusaurus .main-wrapper .tabs-container .theme-code-block {
+  margin-top: 0 !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper details {
+  border: 1px solid var(--nd-hairline) !important;
+  border-radius: 0 !important;
+  background: var(--nd-canvas) !important;
+  box-shadow: none !important;
+  color: var(--nd-body) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper details summary {
+  color: var(--nd-ink);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown img {
+  border-radius: 0 !important;
+}
+
+/* breadcrumbs */
+html.plugin-docs #__docusaurus .main-wrapper .breadcrumbs__link {
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--nd-muted) !important;
+  font-size: 13px;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .breadcrumbs__item--active .breadcrumbs__link {
+  color: var(--nd-ink) !important;
+}
+
+/* "Copy page" and its menu */
+html.plugin-docs #__docusaurus .main-wrapper .markdown > div:first-child > button,
+html.plugin-docs #__docusaurus .main-wrapper .markdown > div:first-child [role="menu"],
+html.plugin-docs #__docusaurus .main-wrapper .markdown > div:first-child > div > div {
+  border: 1px solid var(--nd-hairline) !important;
+  border-radius: 0 !important;
+  background: var(--nd-canvas) !important;
+  box-shadow: none !important;
+  color: var(--nd-ink) !important;
+  font-family: var(--nd-sans) !important;
+  font-weight: 400 !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown > div:first-child :is(button, a) {
+  color: var(--nd-ink) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown > div:first-child :is(button, a):hover {
+  background: var(--nd-stone) !important;
+}
+
+/* ---------- Pager ---------- */
+
+html.plugin-docs #__docusaurus .main-wrapper .pagination-nav {
+  gap: 0;
+  margin-top: 64px;
+  border: 1px solid var(--nd-hairline);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .pagination-nav__link {
+  padding: 20px 24px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transition: background-color 0.15s ease;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .pagination-nav__link--next {
+  border-left: 1px solid var(--nd-hairline) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .pagination-nav__link:hover {
+  background: var(--nd-stone) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .pagination-nav__sublabel {
+  margin-bottom: 6px;
+  color: var(--nd-muted) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .pagination-nav__label {
+  color: var(--nd-ink) !important;
+  font-family: var(--nd-sans) !important;
+  font-size: 18px !important;
+  font-weight: 400 !important;
+}
+
+/* ---------- Table of contents ---------- */
+
+html.plugin-docs #__docusaurus .main-wrapper :is(.theme-doc-toc-desktop, .toc-wrapper) {
+  font-family: var(--nd-sans) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper :is(.theme-doc-toc-desktop, .toc-wrapper) :is(h3, .text-sm.font-semibold) {
+  color: var(--nd-ink) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper :is(.theme-doc-toc-desktop, .toc-wrapper) svg {
+  color: var(--nd-muted) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .table-of-contents {
+  border-left: 1px solid var(--nd-hairline) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .table-of-contents__link {
+  margin-left: -1px !important;
+  padding: 4px 0 4px 14px !important;
+  border-left: 2px solid transparent !important;
+  color: var(--nd-muted) !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .table-of-contents__link:hover:not(.table-of-contents__link--active) {
+  color: var(--nd-ink) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .table-of-contents__link--active {
+  border-left-color: var(--nd-ink) !important;
+  color: var(--nd-ink) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .table-of-contents > li > ul {
+  padding-left: 12px !important;
+}
+
+/* ---------- Docs widgets ---------- */
+
+/* buttons, following button-dark and button-primary */
+html.plugin-docs #__docusaurus .main-wrapper .nd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--nd-sans);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-decoration: none !important;
+  text-transform: uppercase;
+  transition: background-color 0.15s ease;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-btn--dark {
+  background: var(--nd-black);
+  color: var(--nd-inverse) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-btn--dark:hover {
+  background: var(--nd-ghost);
+  color: var(--nd-inverse) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-btn__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--nd-primary);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .api-key-button {
+  margin-top: 16px;
+}
+
+/* numbered step (docs-widgets/StepSection) */
+html.plugin-docs #__docusaurus .main-wrapper .nd-step {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 40px;
+  margin: 0;
+  padding: 40px 0;
+  border-top: 1px solid var(--nd-hairline);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-step__head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-step__index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  background: var(--nd-black);
+  color: var(--nd-inverse);
+  font-family: var(--nd-mono);
+  font-size: 13px;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown .nd-step__title {
+  margin: 0;
+  color: var(--nd-ink) !important;
+  font-size: 21px;
+  line-height: 1.3;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-step__body {
+  min-width: 0;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-step__body > :first-child {
+  margin-top: 0;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-step__body > :last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 1279px) {
+  html.plugin-docs #__docusaurus .main-wrapper .nd-step {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  html.plugin-docs #__docusaurus .main-wrapper .nd-step__head {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+/* milestone note (docs-widgets/SectionDivider) */
+html.plugin-docs #__docusaurus .main-wrapper .nd-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 40px 0;
+  padding: 16px 20px;
+  border-left: 2px solid var(--nd-primary-hairline);
+  background: var(--nd-stone);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-note__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--nd-ink);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-note__text {
+  color: var(--nd-ink);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* enterprise offer (docs-widgets/EnterpriseCard) */
+html.plugin-docs #__docusaurus .main-wrapper .nd-enterprise {
+  margin: 24px 0;
+  border: 1px solid var(--nd-hairline);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-enterprise__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  background: var(--nd-black);
+  color: var(--nd-inverse);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-enterprise__icon {
+  width: 18px;
+  height: 18px;
+  color: var(--nd-primary);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-enterprise__body {
+  padding: 24px 20px;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown .nd-enterprise__lead {
+  margin: 0 0 12px;
+  color: var(--nd-ink) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-enterprise__list {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown .nd-enterprise__list li {
+  position: relative;
+  margin: 0;
+  padding: 3px 0 3px 18px;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-enterprise__list li::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  background: var(--nd-ink);
+}
+
+/* ---------- Docs home (src/components/docs-widgets/DocsHome.tsx) ---------- */
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home {
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__hero {
+  padding: 56px 0 64px;
+  border-bottom: 1px solid var(--nd-hairline);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 28px;
+  color: var(--nd-ink) !important;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__kicker::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--nd-primary);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown h1.nd-home__title {
+  max-width: 900px;
+  margin: 0 0 24px;
+  font-size: 51px !important;
+  line-height: 1.2 !important;
+  letter-spacing: -1.02px;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown .nd-home__lead {
+  max-width: 560px;
+  margin: 0;
+  color: var(--nd-ink) !important;
+  font-size: 19px;
+  line-height: 1.5;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__lead span {
+  color: var(--nd-muted);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__section {
+  padding: 56px 0 0;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--nd-ink);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown h2.nd-home__name {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 28px !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__tag,
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__chip {
+  padding: 3px 8px;
+  border: 1px solid var(--nd-hairline);
+  color: var(--nd-muted);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown .nd-home__desc {
+  margin: 0 0 20px;
+  color: var(--nd-muted) !important;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__chips {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  border-top: 1px solid var(--nd-hairline);
+  border-left: 1px solid var(--nd-hairline);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__chip {
+  padding: 8px 14px;
+  border-top: 0;
+  border-left: 0;
+  color: var(--nd-ink);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__chip--more {
+  color: var(--nd-muted);
+}
+
+/* quick links: three hairline cells in a row */
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 40px;
+  border-top: 1px solid var(--nd-hairline);
+  border-left: 1px solid var(--nd-hairline);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown a.nd-home__link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 24px;
+  border: 0;
+  border-right: 1px solid var(--nd-hairline);
+  border-bottom: 1px solid var(--nd-hairline);
+  color: var(--nd-ink) !important;
+  text-decoration: none !important;
+  transition: background-color 0.15s ease;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown a.nd-home__link:hover {
+  background: var(--nd-stone);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__link .nd-home__icon {
+  margin-bottom: 12px;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__link-title {
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__link-desc {
+  color: var(--nd-muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* the console showcase is a black panel and keeps its full-bleed layout */
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__showcase {
+  position: relative;
+  left: 50%;
+  width: 100vw;
+  max-width: none;
+  margin: 40px 0 48px -50vw;
+  padding: 0 32px;
+}
+
+@media (max-width: 996px) {
+  html.plugin-docs #__docusaurus .main-wrapper .nd-home__links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html.plugin-docs #__docusaurus .main-wrapper .markdown h1.nd-home__title {
+    font-size: 38px !important;
+  }
+  html.plugin-docs #__docusaurus .main-wrapper .nd-home__showcase {
+    padding: 0 8px;
+  }
+}
+
+/* ---------- Footer under the docs ---------- */
+
+html.plugin-docs footer {
+  border-top: 1px solid var(--nd-hairline) !important;
+  background: var(--nd-canvas) !important;
+  font-family: var(--nd-sans) !important;
+}
+
+/* the console showcase on the docs home is a black panel: inverse text, square */
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__showcase .feature-showcase {
+  color: var(--nd-inverse);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .nd-home__showcase .feature-showcase > div > div {
+  border-radius: 0 !important;
+  background: var(--nd-black);
+}
+
+html.plugin-docs #__docusaurus .main-wrapper .markdown a.nd-home__link {
+  border-bottom-color: var(--nd-hairline) !important;
+}

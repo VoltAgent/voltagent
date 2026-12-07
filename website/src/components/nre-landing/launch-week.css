@@ -1,0 +1,51 @@
+/* Launch Week page. Everything is scoped under .nre; base classes live in nre.css. */
+
+/* hero: the black card beside the grey bolt */
+.nre .nre-lw-hero .nre-hero-card {
+  min-height: 480px;
+}
+.nre .nre-lw-hero__art {
+  position: relative;
+  min-height: 320px;
+  overflow: hidden;
+}
+.nre .nre-lw-hero__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* a day row: the date sits between the index and the title */
+.nre .nre-lw__date {
+  margin-bottom: 14px;
+}
+.nre .nre-lw__details {
+  margin-top: 28px;
+}
+
+/* media keeps its own proportions and is centred on black */
+.nre .nre-lw__media {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+.nre .nre-lw__media img {
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+.nre .nre-lw__media .nre-codepanel {
+  flex: 1;
+}
+
+/* the page's own closing call */
+.nre .nre-lw-close .nre-cell {
+  gap: 32px;
+  padding-top: 48px;
+  padding-bottom: 48px;
+}
+.nre .nre-lw-close .nre-cell:last-child {
+  justify-content: space-between;
+}

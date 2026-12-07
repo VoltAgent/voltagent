@@ -40,7 +40,6 @@ Think about RAG from an agent framework perspective: When the agent is assigned 
 
 <ZoomableMermaid
 chart={`
-%%{init: {'theme':'base', 'themeVariables': {'primaryColor': '#10b981', 'primaryTextColor': '#10b981', 'primaryBorderColor': '#10b981', 'lineColor': '#10b981', 'secondaryColor': '#ecfdf5', 'tertiaryColor': '#d1fae5', 'background': '#ffffff', 'mainBkg': '#ecfdf5', 'secondBkg': '#d1fae5', 'tertiaryBkg': '#a7f3d0'}}}%%
 sequenceDiagram
 participant U as User
 participant A as Agent
@@ -104,7 +103,6 @@ You use the base model and fine-tune it for the client's specific application. T
 
 <ZoomableMermaid
 chart={`
-%%{init: {'theme':'base', 'themeVariables': {'primaryColor': '#10b981', 'primaryTextColor': '#10b981', 'primaryBorderColor': '#10b981', 'lineColor': '#10b981', 'secondaryColor': '#ecfdf5', 'tertiaryColor': '#d1fae5', 'background': '#ffffff', 'mainBkg': '#ecfdf5', 'secondBkg': '#d1fae5', 'tertiaryBkg': '#a7f3d0'}}}%%
 sequenceDiagram
 participant D as Training Data
 participant M as Base Model

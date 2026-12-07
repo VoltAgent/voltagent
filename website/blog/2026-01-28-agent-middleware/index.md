@@ -38,7 +38,6 @@ The key difference from hooks: middleware can modify values and abort calls. Hoo
 Here's when middleware runs relative to everything else:
 
 ```mermaid
-%%{init: {'theme': 'dark', 'themeVariables': { 'primaryColor': '#1a1a1a', 'primaryTextColor': '#ffffff', 'primaryBorderColor': '#ffffff', 'lineColor': '#cccccc', 'signalColor': '#cccccc', 'signalTextColor': '#ffffff', 'actorLineColor': '#cccccc', 'actorBkg': '#1a1a1a', 'actorBorder': '#ffffff', 'actorTextColor': '#ffffff', 'activationBorderColor': '#cccccc', 'activationBkgColor': '#333333', 'secondaryColor': '#333333', 'tertiaryColor': '#1a1a1a' }}}%%
 sequenceDiagram
     participant C as Caller
     participant IM as Input Middleware

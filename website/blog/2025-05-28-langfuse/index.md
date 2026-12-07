@@ -297,46 +297,6 @@ You don't need to insert extra code. VoltAgent follows the OpenTelemetry standar
 import ZoomableMermaid from '@site/src/components/blog-widgets/ZoomableMermaid';
 
 <ZoomableMermaid chart={`
-%%{init: {
-'theme': 'base',
-'themeVariables': {
-'primaryColor': '#10b981',
-'primaryTextColor': '#ffffff',
-'primaryBorderColor': '#059669',
-'lineColor': '#6ee7b7',
-'secondaryColor': '#d1fae5',
-'tertiaryColor': '#ecfdf5',
-'background': '#ffffff',
-'mainBkg': '#10b981',
-'secondBkg': '#6ee7b7',
-'tertiaryBkg': '#a7f3d0',
-'activationBorderColor': '#059669',
-'activationBkgColor': '#d1fae5',
-'sequenceNumberColor': '#ffffff',
-'sectionBkgColor': '#ecfdf5',
-'altSectionBkgColor': '#f0fdf4',
-'gridColor': '#d1fae5',
-'textColor': '#6ee7b7',
-'taskBkgColor': '#10b981',
-'taskTextColor': '#ffffff',
-'activeTaskBkgColor': '#059669',
-'activeTaskBorderColor': '#047857',
-'gridColor': '#d1fae5',
-'section0': '#10b981',
-'section1': '#6ee7b7',
-'section2': '#a7f3d0',
-'section3': '#d1fae5',
-'messageLine0': '#6ee7b7',
-'messageLine1': '#6ee7b7',
-'messageText': '#6ee7b7',
-'loopTextColor': '#047857',
-'noteBorderColor': '#6ee7b7',
-'noteTextColor': '#6ee7b7',
-'activationBorderColor': '#6ee7b7',
-'signalColor': '#6ee7b7',
-'signalTextColor': '#6ee7b7'
-}
-}}%%
 sequenceDiagram
 participant U as 👤 User
 participant VA as 🤖 VoltAgent

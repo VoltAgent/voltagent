@@ -56,6 +56,8 @@ const config: Config = {
             "./src/css/layout.css",
             "./src/css/variables.css",
             "./src/css/font.css",
+            "./src/css/docs-theme.css",
+            "./src/css/mermaid-theme.css",
           ],
         },
         gtag: {
@@ -620,14 +622,6 @@ const config: Config = {
   ],
   themeConfig: {
     image: "img/social4.png",
-    announcementBar: {
-      id: "support_us",
-      content:
-        "<a target='_blank' rel='noopener noreferrer' href='https://github.com/VoltAgent/voltagent/stargazers'>⭐ We're open source - a GitHub star means a lot to us. Thank you for the support!</a>",
-      backgroundColor: "transparent",
-      textColor: "#10B981 !important",
-      isCloseable: true,
-    },
     colorMode: {
       disableSwitch: true,
       defaultMode: "dark",
@@ -694,6 +688,71 @@ const config: Config = {
       contextualSearch: true,
       searchParameters: {
         attributesToHighlight: ["hierarchy.lvl0", "hierarchy"],
+      },
+    },
+
+    // Mermaid diagrams follow the DESIGN.md flow-diagram language. These values
+    // feed mermaid's layout and base styles; src/css/mermaid-theme.css finishes
+    // the drawing (stone cell, square nodes, anchor and lit nodes).
+    mermaid: {
+      theme: { light: "base", dark: "base" },
+      options: {
+        fontFamily: '"Host Grotesk", "Inter", system-ui, sans-serif',
+        flowchart: {
+          curve: "step",
+          htmlLabels: true,
+          nodeSpacing: 36,
+          rankSpacing: 48,
+          padding: 14,
+        },
+        sequence: {
+          mirrorActors: false,
+          // narrow columns keep a wide diagram close to its design size
+          width: 116,
+          height: 48,
+          actorMargin: 24,
+          messageMargin: 36,
+          boxMargin: 8,
+          noteMargin: 10,
+        },
+        themeVariables: {
+          fontFamily: '"Host Grotesk", "Inter", system-ui, sans-serif',
+          fontSize: "14px",
+          background: "#d7d6d3",
+          primaryColor: "#efeeea",
+          primaryTextColor: "#0d110f",
+          primaryBorderColor: "#a9a8a5",
+          secondaryColor: "#d7d6d3",
+          secondaryTextColor: "#0d110f",
+          secondaryBorderColor: "#a9a8a5",
+          tertiaryColor: "#d7d6d3",
+          tertiaryTextColor: "#515351",
+          tertiaryBorderColor: "#a9a8a5",
+          lineColor: "#0d110f",
+          textColor: "#0d110f",
+          mainBkg: "#efeeea",
+          nodeBorder: "#a9a8a5",
+          clusterBkg: "#d7d6d3",
+          clusterBorder: "#a9a8a5",
+          titleColor: "#515351",
+          edgeLabelBackground: "#d7d6d3",
+          actorBkg: "#efeeea",
+          actorBorder: "#a9a8a5",
+          actorTextColor: "#0d110f",
+          actorLineColor: "#a9a8a5",
+          signalColor: "#0d110f",
+          signalTextColor: "#0d110f",
+          labelBoxBkgColor: "#000000",
+          labelBoxBorderColor: "#000000",
+          labelTextColor: "#ffffff",
+          loopTextColor: "#515351",
+          noteBkgColor: "#efeeea",
+          noteBorderColor: "#a9a8a5",
+          noteTextColor: "#0d110f",
+          activationBkgColor: "#0aeb9d",
+          activationBorderColor: "#0d110f",
+          sequenceNumberColor: "#ffffff",
+        },
       },
     },
 
