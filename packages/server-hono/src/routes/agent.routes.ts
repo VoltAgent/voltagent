@@ -1088,6 +1088,16 @@ export const resumeWorkflowRoute = createRoute({
         WORKFLOW_ROUTES.resumeWorkflow.responses?.[404]?.description ||
         "Workflow execution not found or not suspended",
     },
+    409: {
+      content: {
+        "application/json": {
+          schema: ErrorSchema,
+        },
+      },
+      description:
+        WORKFLOW_ROUTES.resumeWorkflow.responses?.[409]?.description ||
+        "A resume is already in progress for this workflow stream",
+    },
     500: {
       content: {
         "application/json": {

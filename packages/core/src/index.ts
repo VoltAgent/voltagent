@@ -36,6 +36,7 @@ export type {
   WorkflowStateUpdater,
   WorkflowStepData,
   WorkflowStepStatus,
+  WorkflowSuspendController,
   WorkflowTimelineEvent,
   RegisteredWorkflow,
 } from "./workflow";

@@ -611,6 +611,10 @@ export const WORKFLOW_ROUTES = {
         description: "Workflow or execution not found",
         contentType: "application/json",
       },
+      409: {
+        description: "A resume is already in progress for this workflow stream",
+        contentType: "application/json",
+      },
       500: {
         description: "Failed to resume workflow due to server error",
         contentType: "application/json",
