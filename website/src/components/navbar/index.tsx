@@ -148,8 +148,10 @@ export default function Navbar() {
           <div className={styles.docsLeftSection}>
             <Link to="/docs/" className={styles.docsLogoLink}>
               <BoltIcon className={styles.docsLogoIcon} />
-              <span className={styles.docsLogoText}>voltagent</span>
-              <span className={styles.docsDocsText}>Docs</span>
+              <span className={styles.docsLogoWords}>
+                <span className={styles.docsLogoText}>voltagent</span>
+                <span className={styles.docsDocsText}>Docs</span>
+              </span>
             </Link>
           </div>
           <div className={styles.docsCenterSection}>

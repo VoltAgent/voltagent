@@ -251,6 +251,12 @@
   font-size: 20px;
   letter-spacing: -0.6px;
 }
+/* optical lift: the lowercase wordmark sits a little low against the round
+   mark when the two are centred by their boxes */
+:is(.nre-nav__logo, .nre-footer__logo) > span:not(.nre-logo-mark) {
+  position: relative;
+  top: -1px;
+}
 .nre-logo-mark {
   display: inline-flex;
   flex: none;

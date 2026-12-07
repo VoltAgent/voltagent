@@ -383,6 +383,16 @@
   color: #0aeb9d;
 }
 
+/* the wordmark and its "Docs" label sit on one baseline, lifted 1px so the
+   lowercase letters centre on the round mark (same lift as the site nav) */
+.docsLogoWords {
+  position: relative;
+  top: -1px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
 .docsLogoText {
   color: #0d110f;
   font-size: 20px;

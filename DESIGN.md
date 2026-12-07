@@ -613,7 +613,7 @@ Icons are thin single-stroke line drawings in ink: on 48px outline circles in th
 
 ### Logo
 
-The logo is the `logo-mark` followed by the lowercase wordmark "voltagent" in Host Grotesk at 20px with -0.6px tracking. The mark is a 28px black circle with a solid 15px lightning bolt in `{colors.primary}`. The same bolt, larger, sits at the centre of the black core node in the hero diagram.
+The logo is the `logo-mark` followed by the lowercase wordmark "voltagent" in Host Grotesk at 20px with -0.6px tracking. The mark is a 28px black circle with a solid 15px lightning bolt in `{colors.primary}`. The wordmark is lifted 1px so its lowercase letters centre on the mark, and a label beside it (the docs nav's "Docs") sits on the wordmark's baseline. The same bolt, larger, sits at the centre of the black core node in the hero diagram.
 
 ## Components
 
