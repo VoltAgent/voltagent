@@ -1,6 +1,6 @@
 # with-edenai
 
-A [VoltAgent](https://github.com/VoltAgent/voltagent) application using Eden AI, an EU-based OpenAI-compatible LLM gateway, through the built-in model registry.
+A [VoltAgent](https://github.com/VoltAgent/voltagent) application using Eden AI, an OpenAI-compatible LLM gateway, through the built-in model registry.
 
 ## Getting Started
 
@@ -43,14 +43,14 @@ The dev script uses `tsx watch --env-file=.env ./src`, matching the example's `p
 
 ## What This Example Shows
 
-- `Agent` configured with Eden AI via a built-in `edenai/<vendor>/<model>` model string
+- `Agent` configured with Eden AI via a built-in `edenai/<model>` model string
 - Model routing through Eden AI's OpenAI-compatible API (`https://api.edenai.run/v3`)
 - Local memory storage with LibSQL
 - Hono server integration through `@voltagent/server-hono`
 
 ## Notes
 
-Eden AI model ids are vendor-prefixed, e.g. `openai/gpt-4o-mini`, `anthropic/claude-haiku-4-5` or `mistral/mistral-small-latest`, so the full model string is `edenai/<vendor>/<model>`. Set `EDENAI_BASE_URL=https://api.eu.edenai.run/v3` for EU data residency.
+An Eden AI model id is the `id` that `GET /v3/models` returns, e.g. `gpt-4o-mini`, `claude-haiku-4.5` or `mistral-small-latest`, so the full model string is `edenai/<model>`. Set `EDENAI_BASE_URL=https://api.eu.edenai.run/v3` to use the endpoint Eden AI documents as keeping inference inside the EU.
 
 Use `pnpm build && pnpm start` for the compiled output, or `pnpm dev` during development.
 

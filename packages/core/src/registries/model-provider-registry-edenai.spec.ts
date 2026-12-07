@@ -50,7 +50,7 @@ describe("Eden AI provider registry", () => {
 
     const { ModelProviderRegistry } = await import("./model-provider-registry");
     const registry = ModelProviderRegistry.getInstance();
-    const model = await registry.resolveLanguageModel("edenai/openai/gpt-4o-mini");
+    const model = await registry.resolveLanguageModel("edenai/gpt-4o-mini");
 
     expect(model).toBeDefined();
     expect(createOpenAICompatibleCalls.length).toBeGreaterThan(0);
@@ -68,12 +68,12 @@ describe("Eden AI provider registry", () => {
     const { ModelProviderRegistry } = await import("./model-provider-registry");
     const registry = ModelProviderRegistry.getInstance();
 
-    // Eden AI ids are "<vendor>/<model>", so the full router id has two slashes;
-    // only the first segment ("edenai") is the provider.
+    // An Eden AI id is what GET /v3/models returns, so the router id is
+    // "edenai/" plus that id, and only the first segment is the provider.
     const modelIds = [
-      "openai/gpt-4o-mini",
-      "anthropic/claude-haiku-4-5",
-      "mistral/mistral-small-latest",
+      "gpt-4o-mini",
+      "claude-haiku-4.5",
+      "mistral-small-latest",
     ];
 
     for (const modelId of modelIds) {
@@ -88,7 +88,7 @@ describe("Eden AI provider registry", () => {
 
     const { ModelProviderRegistry } = await import("./model-provider-registry");
     const registry = ModelProviderRegistry.getInstance();
-    await registry.resolveLanguageModel("edenai/openai/gpt-4o-mini");
+    await registry.resolveLanguageModel("edenai/gpt-4o-mini");
 
     const edenaiCall = createOpenAICompatibleCalls.find((call) => {
       const config = call[0] as Record<string, unknown>;
@@ -110,7 +110,7 @@ describe("Eden AI provider registry", () => {
     const { ModelProviderRegistry } = await import("./model-provider-registry");
     const registry = ModelProviderRegistry.getInstance();
 
-    await expect(registry.resolveLanguageModel("edenai/openai/gpt-4o-mini")).rejects.toThrow(
+    await expect(registry.resolveLanguageModel("edenai/gpt-4o-mini")).rejects.toThrow(
       /EDENAI_API_KEY/,
     );
   });
