@@ -41,23 +41,23 @@ VoltAgent, iki ana parçadan oluşan uçtan uca bir AI Agent Mühendislik Platfo
 - **[Açık Kaynak TypeScript Framework'ü](#core-framework)** – Bellek, RAG, Guardrail'ler, Araçlar, MCP, Ses, Workflow ve daha fazlası.
 - **[VoltOps Console](#voltops-console)** `Cloud` `Self-Hosted` – Gözlemlenebilirlik, Otomasyon, Dağıtım, Eval'ler, Guardrail'ler, Prompt'lar ve daha fazlası.
 
-Kodun tüm kontrolü sizde olacak şekilde agent'lar geliştirin; üretime hazır görünürlük ve operasyon araçlarıyla yayına alın.
+Agent'larınızı kodun kontrolü tamamen sizde kalacak şekilde geliştirin, canlıya aldıktan sonra da izleyip yönetin.
 
 <h2 id="core-framework">Çekirdek TypeScript Framework'ü</h2>
 
 Açık kaynak framework ile istediğiniz AI sağlayıcısına bağlanarak belleğe, araçlara ve çok adımlı workflow'lara sahip akıllı agent'lar geliştirebilirsiniz. Uzmanlaşmış agent'ların bir supervisor koordinasyonunda birlikte çalıştığı gelişmiş çoklu agent sistemleri kurun.
 
-- **[Çekirdek Çalışma Zamanı](https://voltagent.dev/docs/agents/overview/) (`@voltagent/core`)**: Agent'ları tipli roller, araçlar, bellek ve model sağlayıcılarıyla tek bir yerde tanımlayın; her şey düzenli kalsın.
-- **[Workflow Motoru](https://voltagent.dev/docs/workflows/overview/)**: Özel kontrol akışlarını elle birbirine bağlamak yerine çok adımlı otomasyonları bildirimsel olarak tanımlayın.
-- **[Supervisor'lar ve Alt Agent'lar](https://voltagent.dev/docs/agents/sub-agents/)**: Görevleri yönlendiren ve agent'ları senkron tutan bir supervisor çalışma zamanı altında uzman agent ekipleri çalıştırın.
-- **[Araç Kayıt Sistemi](https://voltagent.dev/docs/agents/tools/) ve [MCP](https://voltagent.dev/docs/agents/mcp/)**: Yaşam döngüsü hook'ları ve iptal desteği olan, Zod ile tiplendirilmiş araçlar sunun; ek bağlantı kodu yazmadan [Model Context Protocol](https://modelcontextprotocol.io/) sunucularına bağlanın.
+- **[Çekirdek Runtime](https://voltagent.dev/docs/agents/overview/) (`@voltagent/core`)**: Agent'ları tipli roller, araçlar, bellek ve model sağlayıcılarıyla tek bir yerden tanımlayın.
+- **[Workflow Motoru](https://voltagent.dev/docs/workflows/overview/)**: Çok adımlı otomasyonlar için kontrol akışını elle kurmak yerine adımları deklaratif olarak tanımlayın.
+- **[Supervisor'lar ve Alt Agent'lar](https://voltagent.dev/docs/agents/sub-agents/)**: Uzman agent ekiplerini, görevleri dağıtan ve agent'ları senkron tutan bir supervisor ile çalıştırın.
+- **[Araç Kayıt Sistemi](https://voltagent.dev/docs/agents/tools/) ve [MCP](https://voltagent.dev/docs/agents/mcp/)**: Yaşam döngüsü hook'ları ve iptal desteği olan, Zod ile tiplendirilmiş araçlar sunun; ara kod yazmadan [Model Context Protocol](https://modelcontextprotocol.io/) sunucularına bağlanın.
 - **[LLM Uyumluluğu](https://voltagent.dev/docs/getting-started/providers-models/)**: Agent mantığını yeniden yazmadan, yalnızca yapılandırmayı değiştirerek OpenAI, Anthropic, Google veya diğer sağlayıcılar arasında geçiş yapın.
-- **[Bellek](https://voltagent.dev/docs/agents/memory/overview/)**: Kalıcı bellek adaptörleri bağlayın; agent'lar önemli bağlamı çalışmalar arasında hatırlasın.
-- **[Sürdürülebilir Streaming](https://voltagent.dev/docs/agents/resumable-streaming/)**: İstemciler sayfa yenilendikten sonra devam eden stream'e yeniden bağlanıp aynı yanıtı almayı sürdürsün.
+- **[Bellek](https://voltagent.dev/docs/agents/memory/overview/)**: Kalıcı bellek adaptörleri bağlayarak agent'ların önemli bilgileri sonraki çalıştırmalarda da hatırlamasını sağlayın.
+- **[Kaldığı Yerden Streaming](https://voltagent.dev/docs/agents/resumable-streaming/)**: Sayfa yenilense bile istemci süren stream'e yeniden bağlanır ve aynı yanıtı kaldığı yerden alır.
 - **[Retrieval ve RAG](https://voltagent.dev/docs/rag/overview/)**: Model yanıt vermeden önce veri kaynaklarınızdan bilgi çekmek ve yanıtları bu bilgiye dayandırmak (RAG) için retriever agent'lar ekleyin.
 - **[VoltAgent Knowledge Base](https://voltagent.dev/docs/rag/voltagent/)**: Doküman alımı, parçalama, embedding ve arama için yönetilen RAG servisini kullanın.
 - **[Ses](https://voltagent.dev/docs/agents/voice/)**: OpenAI, ElevenLabs veya kendi ses sağlayıcılarınızla metinden konuşmaya ve konuşmadan metne özellikleri ekleyin.
-- **[Guardrail'ler](https://voltagent.dev/docs/guardrails/overview/)**: İçerik politikalarını ve güvenlik kurallarını uygulamak için agent girdi ve çıktılarını çalışma anında yakalayıp doğrulayın.
+- **[Guardrail'ler](https://voltagent.dev/docs/guardrails/overview/)**: İçerik politikalarını ve güvenlik kurallarını uygulamak için agent girdi ve çıktılarını çalışma anında denetleyin.
 - **[Eval'ler](https://voltagent.dev/docs/evals/overview/)**: Agent davranışını ölçmek ve iyileştirmek için eval paketlerini workflow'larınızla birlikte çalıştırın.
 
 #### MCP Sunucusu (@voltagent/mcp-docs-server)
@@ -322,7 +322,7 @@ Dış olaylara tepki vermek için agent workflow'larını webhook'lar, zamanlama
 
 <img width="1277"  alt="triggers" src="https://github.com/user-attachments/assets/67e36934-2eb5-4cf1-94f8-3057d805ef65" />
 
-### Monitoring
+### İzleme
 
 Sistemin genelinde agent sağlığını, performans metriklerini ve kaynak kullanımını izleyin.
 
@@ -361,7 +361,7 @@ Katkılarınızı bekliyoruz! Lütfen [katkı rehberimize](../CONTRIBUTING.md) g
 
 İster bir eklenti geliştirmiş, ister bir issue açmış, ister pull request göndermiş, ister Discord veya GitHub Discussions'ta birine yardım etmiş olun; VoltAgent yolculuğunda yer alan herkese çok teşekkürler.
 
-VoltAgent bir topluluk emeğidir ve sizin gibi insanlar sayesinde gelişmeye devam ediyor.
+VoltAgent bir topluluk projesi ve sizin sayenizde gelişmeye devam ediyor.
 
 ![Contributors](https://contrib.rocks/image?repo=voltagent/voltagent&max=500&columns=20&anon=1)
 
