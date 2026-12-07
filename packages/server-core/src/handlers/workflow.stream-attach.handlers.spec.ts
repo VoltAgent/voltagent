@@ -425,7 +425,9 @@ describe("workflow stream attach handler", () => {
           },
         });
         const completedSteps = (events: ParsedSSEEvent[]) =>
-          events.filter(({ data }) => data.type === "step-complete").map(({ data }) => data.stepIndex);
+          events
+            .filter(({ data }) => data.type === "step-complete")
+            .map(({ data }) => data.stepIndex);
         expect(completedSteps(before)).toEqual([0, 1]);
 
         await expect(
