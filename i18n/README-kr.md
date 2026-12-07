@@ -8,7 +8,7 @@ AI 에이전트 엔지니어링 플랫폼
 </h3>
 
 <div align="center">
-<a href="../README.md">English</a> | <a href="README-cn-traditional.md">繁體中文</a> | <a href="README-cn-bsc.md">简体中文</a> | <a href="README-jp.md">日本語</a> | 한국어
+<a href="../README.md">English</a> | <a href="README-cn-traditional.md">繁體中文</a> | <a href="README-cn-bsc.md">简体中文</a> | <a href="README-jp.md">日本語</a> | 한국어 | <a href="README-tr.md">Türkçe</a>
 </div>
 
 <br/>

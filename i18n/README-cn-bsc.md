@@ -8,7 +8,7 @@ AI Agent 工程平台
 </h3>
 
 <div align="center">
-<a href="../README.md">English</a> | <a href="README-cn-traditional.md">繁體中文</a> | 简体中文 | <a href="README-jp.md">日本語</a> | <a href="README-kr.md">한국어</a>
+<a href="../README.md">English</a> | <a href="README-cn-traditional.md">繁體中文</a> | 简体中文 | <a href="README-jp.md">日本語</a> | <a href="README-kr.md">한국어</a> | <a href="README-tr.md">Türkçe</a>
 </div>
 
 <br/>
