@@ -34,7 +34,6 @@ const CORE_CY = CORE.y + CORE.h / 2;
 const TRUNK_IN_X = 246;
 const TRUNK_OUT_X = W - TRUNK_IN_X;
 const BUS_Y = 420;
-const STATUS_Y = 338;
 const MODULE_Y = 476;
 const MODULE_W = 128;
 const MODULE_H = 46;
@@ -56,11 +55,11 @@ const OUTPUTS: Array<{ label: string; Icon: React.ComponentType<React.SVGProps<S
   ];
 
 const MODULES = [
-  { label: "LLM", op: "llm.generate" },
-  { label: "Memory", op: "memory.read" },
-  { label: "RAG", op: "retriever.search" },
-  { label: "Tools", op: "tool.call" },
-  { label: "Workflow", op: "workflow.step" },
+  { label: "LLM" },
+  { label: "Memory" },
+  { label: "RAG" },
+  { label: "Tools" },
+  { label: "Workflow" },
 ];
 
 // Orthogonal routes. Every trigger joins one trunk into the core, every output
@@ -160,7 +159,6 @@ export function AgentFlow() {
     const modPaths = q<SVGPathElement>("[data-mod-path]");
     const particle = root.querySelector<HTMLElement>("[data-particle]");
     const core = root.querySelector<HTMLElement>("[data-core]");
-    const status = root.querySelector<HTMLElement>("[data-status]");
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
@@ -198,15 +196,6 @@ export function AgentFlow() {
       outPaths.forEach((n, i) => n.classList.toggle("is-on", phase === "out" && i === r.output));
       outputs.forEach((n, i) => n.classList.toggle("is-on", phase === "done" && i === r.output));
       core?.classList.toggle("is-on", coreOn);
-      if (status) {
-        status.textContent = coreOn
-          ? modOn
-            ? MODULES[r.module].op
-            : `${INPUTS[r.input].label.toLowerCase()} event`
-          : phase === "out" || phase === "done"
-            ? `→ ${OUTPUTS[r.output].label.toLowerCase()}`
-            : "listening";
-      }
     };
 
     const loop = (now: number) => {
@@ -269,14 +258,6 @@ export function AgentFlow() {
           <BoltIcon className="nre-flow__bolt" strokeWidth={1.2} />
           <span className="nre-flow__core-label">VoltAgent</span>
         </div>
-
-        <span
-          data-status
-          className="nre-flow__status"
-          style={{ left: "50%", top: pct(STATUS_Y, H) }}
-        >
-          listening
-        </span>
 
         {MODULES.map(({ label }, m) => (
           <div

@@ -1,0 +1,804 @@
+/*
+ * Tutorial lessons in the DESIGN.md system: the step bar under the nav, the
+ * lesson hero, two-column lesson sections and the small set of blocks the
+ * five lessons are written with. Everything is scoped under .nre.
+ */
+
+/* ---------- Step bar: a hairline tab bar under the nav ---------- */
+
+.nre-tut-bar {
+  position: sticky;
+  top: 60px;
+  z-index: 40;
+  display: flex;
+  align-items: stretch;
+  height: 60px;
+  background: var(--nre-canvas);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre .nre-tut-bar__meta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 198px;
+  padding: 0 24px;
+  border-right: 1px solid var(--nre-hairline);
+  color: var(--nre-ink-muted);
+  white-space: nowrap;
+}
+.nre-tut-bar__tabs {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nre-tut-bar__tabs::-webkit-scrollbar {
+  display: none;
+}
+.nre a.nre-tut-tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 20px 28px;
+  border-right: 1px solid var(--nre-hairline);
+  color: var(--nre-ink-black);
+  font-size: 14px;
+  line-height: 20px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.nre a.nre-tut-tab:hover {
+  background: var(--nre-stone);
+}
+.nre a.nre-tut-tab.is-active {
+  background: var(--nre-black);
+  color: var(--nre-ink-inverse);
+}
+.nre .nre-tut-bar__pct {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 24px;
+  color: var(--nre-ink-muted);
+}
+.nre a.nre-tut-bar__exit {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 20px 32px;
+  border-left: 1px solid var(--nre-hairline);
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+.nre a.nre-tut-bar__exit:hover {
+  background: var(--nre-stone);
+}
+/* progress: an ink rule drawn over the bar's bottom hairline */
+.nre-tut-bar__progress {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--nre-black);
+  pointer-events: none;
+}
+
+/* ---------- Lesson hero: the black card beside the lesson video ---------- */
+
+.nre-hero__inner.nre-tut-hero {
+  container-type: inline-size;
+}
+.nre-tut-hero .nre-hero-card {
+  min-height: min(520px, calc((100cqw - 552px) * 9 / 16));
+}
+.nre-tut-hero .nre-hero-card__lead {
+  margin-bottom: 0;
+}
+.nre-tut-hero--solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.nre-tut-hero--solo .nre-hero-card {
+  width: 100%;
+  min-height: 0;
+}
+.nre-tut-hero--solo .nre-hero-card__rule {
+  margin-top: 40px;
+}
+.nre-tut-hero__video {
+  align-self: center;
+  width: 100%;
+  max-width: 900px;
+  margin-left: auto;
+  aspect-ratio: 16 / 9;
+  background: var(--nre-black);
+}
+.nre-tut-hero__video iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* ---------- Lesson sections ---------- */
+
+.nre-tut-body {
+  counter-reset: nre-tut-section;
+}
+/* heading on the left third, content on the right two thirds */
+.nre-tut-section {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  border-bottom: 1px solid var(--nre-hairline);
+  counter-increment: nre-tut-section;
+}
+.nre-tut-section__head {
+  padding: 48px var(--nre-gutter) 56px;
+}
+/* the heading follows the reader down a long section */
+.nre-tut-section__sticky {
+  position: sticky;
+  top: 168px;
+}
+.nre-tut-section__index {
+  display: block;
+  margin-bottom: 20px;
+  color: var(--nre-ink-muted);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 20px;
+}
+.nre-tut-section__index::before {
+  content: counter(nre-tut-section, decimal-leading-zero);
+}
+.nre-tut-section__head h2 {
+  max-width: 440px;
+}
+.nre .nre-tut-section__lead {
+  max-width: 440px;
+  margin-top: 16px;
+}
+.nre-tut-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+  padding: 48px var(--nre-gutter) 56px;
+  border-left: 1px solid var(--nre-hairline);
+}
+.nre-tut-section__body > * {
+  width: 100%;
+  max-width: 960px;
+}
+/* wide section: the head runs across the top and the content fills the sheet */
+.nre-tut-section--wide {
+  display: block;
+}
+.nre-tut-section--wide .nre-tut-section__head {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  padding: 0;
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-tut-section--wide .nre-tut-section__sticky {
+  position: static;
+  display: contents;
+}
+.nre-tut-section--wide .nre-tut-section__title {
+  padding: 48px var(--nre-gutter) 40px;
+}
+.nre .nre-tut-section--wide .nre-tut-section__lead {
+  align-self: end;
+  max-width: 720px;
+  margin: 0;
+  padding: 48px var(--nre-gutter) 40px;
+}
+.nre-tut-section--wide .nre-tut-section__body {
+  gap: 0;
+  padding: 0;
+  border-left: 0;
+}
+.nre-tut-section--wide .nre-tut-section__body > * {
+  max-width: none;
+}
+.nre-tut-note {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  border-top: 1px solid var(--nre-hairline);
+}
+.nre .nre-tut-note > h3 {
+  padding: 28px var(--nre-gutter);
+}
+.nre .nre-tut-note > p {
+  max-width: 784px;
+  padding: 28px var(--nre-gutter) 32px;
+}
+
+/* ---------- Text ---------- */
+
+.nre-tut-p {
+  max-width: 720px;
+  color: var(--nre-ink-muted);
+}
+.nre-tut-section__body > .nre-tut-p {
+  max-width: 720px;
+}
+.nre-tut-body strong {
+  color: var(--nre-ink);
+  font-weight: 400;
+}
+.nre .nre-tut-link {
+  color: var(--nre-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--nre-hairline);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.15s ease;
+}
+.nre .nre-tut-link:hover {
+  color: var(--nre-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--nre-ink);
+}
+/* inline code: mono on a stone chip */
+.nre-tut-body :not(pre) > code {
+  padding: 1px 6px;
+  background: var(--nre-stone);
+  border: 0;
+  border-radius: 0;
+  color: var(--nre-ink);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+.nre-tut-callout :not(pre) > code,
+.nre-tut-compare__col--good :not(pre) > code {
+  background: var(--nre-canvas);
+}
+
+/* a titled group of blocks inside a section */
+.nre-tut-block {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.nre-tut-block > * {
+  min-width: 0;
+}
+
+/* ---------- Lists ---------- */
+
+.nre-tut-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nre-tut-list--cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px var(--nre-gutter);
+}
+.nre-tut-list > li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 12px;
+  color: var(--nre-ink-muted);
+}
+.nre-tut-list__marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 20.8px;
+  color: var(--nre-ink);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 13px;
+}
+.nre-tut-list__marker--square::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--nre-ink);
+}
+.nre-tut-list__marker--x {
+  color: var(--nre-ink-muted);
+}
+.nre-tut-list__marker svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* numbered steps: a black index square per hairline row */
+.nre-tut-steps {
+  border-top: 1px solid var(--nre-hairline);
+  counter-reset: nre-tut-step;
+}
+.nre-tut-steps > li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 20px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--nre-hairline);
+  counter-increment: nre-tut-step;
+}
+.nre-tut-steps > li::before {
+  content: counter(nre-tut-step, decimal-leading-zero);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--nre-black);
+  color: var(--nre-ink-inverse-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.nre-tut-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 5px;
+  color: var(--nre-ink-muted);
+}
+.nre-tut-step__title {
+  color: var(--nre-ink);
+}
+.nre-tut-step__sub {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* ---------- Boxes ---------- */
+
+/* comparison: two cells sharing a hairline, the good side on stone */
+.nre-tut-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border: 1px solid var(--nre-hairline);
+}
+.nre-tut-compare__col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 28px 28px;
+}
+.nre-tut-compare__col + .nre-tut-compare__col {
+  border-left: 1px solid var(--nre-hairline);
+}
+.nre-tut-compare__col--good {
+  background: var(--nre-stone);
+}
+
+/* callout: a stone block, or an outlined one for neutral notes */
+.nre-tut-callout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 28px 28px;
+  background: var(--nre-stone);
+}
+.nre-tut-callout--outline {
+  background: transparent;
+  border: 1px solid var(--nre-hairline);
+}
+.nre-tut-callout .nre-btn {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+/* cells: two-across titled cards that share their rules */
+.nre-tut-cells {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--nre-hairline);
+}
+.nre-tut-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0 -1px -1px 0;
+  padding: 24px 28px 28px;
+  border-right: 1px solid var(--nre-hairline);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+
+/* two-column table */
+.nre-tut-table {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--nre-hairline);
+}
+.nre-tut-table > * {
+  margin: 0 -1px -1px 0;
+  padding: 14px 20px;
+  border-right: 1px solid var(--nre-hairline);
+  border-bottom: 1px solid var(--nre-hairline);
+  color: var(--nre-ink-muted);
+}
+.nre-tut-table__head {
+  color: var(--nre-ink);
+}
+
+/* conversation: one hairline row per turn */
+.nre-tut-chat {
+  background: var(--nre-canvas);
+  border: 1px solid var(--nre-hairline);
+}
+.nre-tut-chat__row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 16px;
+  padding: 14px 20px;
+}
+.nre-tut-chat__row + .nre-tut-chat__row {
+  border-top: 1px solid var(--nre-hairline);
+}
+.nre-tut-chat__who {
+  color: var(--nre-ink-muted);
+  font-size: 12px;
+  line-height: 20.8px;
+  text-transform: uppercase;
+}
+.nre-tut-chat__text {
+  color: var(--nre-ink-muted);
+}
+.nre-tut-chat__row--agent .nre-tut-chat__text {
+  color: var(--nre-ink);
+}
+.nre-tut-compare .nre-tut-chat__row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+/* prompts to try: a label, the prompt in mono, an optional note */
+.nre-tut-prompts {
+  border: 1px solid var(--nre-hairline);
+}
+.nre-tut-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 20px;
+}
+.nre-tut-prompt + .nre-tut-prompt {
+  border-top: 1px solid var(--nre-hairline);
+}
+.nre-tut-prompt__label {
+  color: var(--nre-ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+.nre-tut-prompt__text {
+  color: var(--nre-ink);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+}
+.nre-tut-prompt__note {
+  color: var(--nre-ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* ---------- Code and media ---------- */
+
+.nre-tut-code .nre-codepanel__body {
+  flex: none;
+}
+.nre-tut-code--bare .nre-codepanel__body {
+  padding: 2px 4px;
+}
+.nre-tut-code pre.nre-tut-code__plain {
+  margin: 0;
+  padding: 12px 16px;
+  overflow-x: auto;
+  background: transparent;
+  color: var(--nre-ink-inverse);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 21px;
+}
+.nre-tut-code pre.nre-tut-code__plain code {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.nre-tut-media {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+}
+.nre-tut-media__frame {
+  background: var(--nre-black);
+}
+.nre-tut-media__frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.nre-tut-media figcaption {
+  color: var(--nre-ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* code walkthrough: the toolkit rows beside the code they explain */
+.nre-tut-walk .nre-codepanel {
+  min-height: 0;
+}
+.nre .nre-tut-walk .nre-option {
+  padding-top: 22px;
+  padding-bottom: 22px;
+}
+
+/* ---------- Closing blocks ---------- */
+
+/* green call to action that closes a lesson */
+.nre-tut-cta {
+  display: flex;
+  flex-direction: column;
+  padding: 48px var(--nre-gutter) var(--nre-gutter);
+  background: var(--nre-primary);
+  border-bottom: 1px solid var(--nre-hairline);
+  color: var(--nre-on-primary);
+}
+.nre-tut-cta h2,
+.nre-tut-cta__body {
+  max-width: 680px;
+}
+.nre .nre-tut-cta__body {
+  margin-top: 16px;
+}
+.nre-tut-cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px var(--nre-gutter);
+  margin-top: 56px;
+  padding-top: var(--nre-gutter);
+  border-top: 1px solid var(--nre-primary-hairline);
+}
+.nre-tut-cta .nre-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.nre-tut-cta__meta {
+  color: rgba(13, 17, 15, 0.7);
+}
+
+/* "Questions?" strip */
+.nre-tut-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  padding: 24px var(--nre-gutter);
+  border-bottom: 1px solid var(--nre-hairline);
+  color: var(--nre-ink-muted);
+}
+.nre a.nre-tut-help__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--nre-ink);
+}
+.nre a.nre-tut-help__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.nre-tut-help__link svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* previous / next */
+.nre-tut-pager {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-tut-pager > * + * {
+  border-left: 1px solid var(--nre-hairline);
+}
+.nre a.nre-tut-pager__link {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 148px;
+  padding: 28px var(--nre-gutter) 32px;
+  transition: background-color 0.15s ease;
+}
+.nre a.nre-tut-pager__link:hover {
+  background: var(--nre-stone);
+}
+.nre-tut-pager__text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.nre-tut-pager__link svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 4px;
+}
+.nre a.nre-tut-pager__link--prev {
+  justify-content: flex-start;
+}
+.nre a.nre-tut-pager__link--next {
+  background: var(--nre-black);
+  border-left-color: var(--nre-black);
+  color: var(--nre-ink-inverse);
+}
+.nre a.nre-tut-pager__link--next:hover {
+  background: var(--nre-ghost);
+}
+.nre-tut-pager__link--next .nre-label {
+  color: var(--nre-ink-inverse-muted);
+}
+.nre-tut-pager__link--next svg {
+  color: var(--nre-primary);
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1279px) {
+  .nre-tut-hero .nre-hero-card {
+    min-height: calc((100cqw - 472px) * 9 / 16);
+  }
+  .nre .nre-tut-bar__meta {
+    width: auto;
+  }
+  .nre a.nre-tut-tab {
+    padding: 20px 18px;
+  }
+  .nre a.nre-tut-bar__exit {
+    padding: 20px 24px;
+  }
+}
+
+@media (max-width: 1179px) {
+  .nre-hero__inner.nre-tut-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre-tut-hero .nre-hero-card {
+    width: 100%;
+    min-height: 0;
+  }
+  .nre-tut-hero .nre-hero-card__rule {
+    margin-top: 40px;
+  }
+  .nre-tut-hero__video {
+    max-width: none;
+  }
+}
+
+@media (max-width: 991px) {
+  /* two rows: the step count and exit, then the five steps by number */
+  .nre-tut-bar {
+    position: relative;
+    top: auto;
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .nre .nre-tut-bar__meta {
+    flex: 1;
+    height: 48px;
+    padding: 0 var(--nre-gutter);
+    border-right: 0;
+  }
+  .nre .nre-tut-bar__pct {
+    order: 1;
+    height: 48px;
+    padding: 0 20px;
+  }
+  .nre a.nre-tut-bar__exit {
+    order: 2;
+    height: 48px;
+    padding: 14px var(--nre-gutter);
+  }
+  .nre-tut-bar__tabs {
+    order: 3;
+    flex: 1 0 100%;
+    border-top: 1px solid var(--nre-hairline);
+  }
+  .nre a.nre-tut-tab {
+    flex: 1;
+    justify-content: center;
+    height: 48px;
+    padding: 14px 8px;
+  }
+  .nre a.nre-tut-tab:last-child {
+    border-right: 0;
+  }
+  .nre-tut-tab__title {
+    display: none;
+  }
+  .nre-tut-section,
+  .nre-tut-section--wide .nre-tut-section__head,
+  .nre-tut-note {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre-tut-section__head {
+    padding: 40px var(--nre-gutter) 0;
+  }
+  .nre-tut-section__sticky {
+    position: static;
+  }
+  .nre-tut-section__head h2,
+  .nre .nre-tut-section__lead {
+    max-width: 720px;
+  }
+  .nre-tut-section__body {
+    padding: 28px var(--nre-gutter) 48px;
+    border-left: 0;
+  }
+  .nre-tut-section--wide .nre-tut-section__title {
+    padding: 40px var(--nre-gutter) 0;
+  }
+  .nre .nre-tut-section--wide .nre-tut-section__lead {
+    padding: 16px var(--nre-gutter) 32px;
+  }
+  .nre .nre-tut-note > h3 {
+    padding-bottom: 0;
+  }
+  .nre .nre-tut-note > p {
+    padding-top: 12px;
+  }
+}
+
+@media (max-width: 767px) {
+  .nre-tut-compare,
+  .nre-tut-cells,
+  .nre-tut-list--cols,
+  .nre-tut-pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre-tut-compare__col + .nre-tut-compare__col {
+    border-left: 0;
+    border-top: 1px solid var(--nre-hairline);
+  }
+  .nre-tut-compare__col,
+  .nre-tut-callout,
+  .nre-tut-cell {
+    padding: 20px 20px 24px;
+  }
+  .nre-tut-chat__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .nre-tut-table > * {
+    padding: 12px 14px;
+  }
+  .nre-tut-steps > li {
+    gap: 16px;
+  }
+  .nre-tut-pager > * + * {
+    border-left: 0;
+    border-top: 1px solid var(--nre-hairline);
+  }
+  .nre-tut-pager > span {
+    display: none;
+  }
+  .nre-tut-pager > span + a {
+    border-top: 0;
+  }
+  .nre a.nre-tut-pager__link {
+    min-height: 112px;
+  }
+}

@@ -1,0 +1,295 @@
+/* About page. Everything is scoped under .nre; tokens and base classes live in nre.css. */
+
+/* the story: headline cell on the left, the text on the right */
+.nre .nre-story {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre .nre-story__head {
+  display: flex;
+  flex-direction: column;
+  padding: var(--nre-bar-top) var(--nre-gutter) 40px;
+}
+.nre .nre-story__head .nre-kicker {
+  margin-bottom: 28px;
+}
+.nre .nre-story__lead {
+  margin-top: auto;
+  padding-top: 48px;
+}
+.nre .nre-story__text {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: var(--nre-bar-top) var(--nre-gutter) 56px;
+  border-left: 1px solid var(--nre-hairline);
+}
+.nre .nre-story__text p {
+  max-width: 720px;
+}
+
+/* a kicker bar with a line of copy and a small action on the right */
+.nre .nre-bar--split {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: end;
+  gap: var(--nre-gutter);
+}
+.nre .nre-bar__side {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.nre .nre-bar__side p {
+  max-width: 480px;
+}
+.nre .nre-bar__side .nre-btn {
+  flex: none;
+}
+.nre .nre-bar__side .nre-btn svg {
+  width: 14px;
+  height: 14px;
+  margin-left: 10px;
+}
+.nre .nre-supporters__count {
+  color: var(--nre-ink);
+}
+
+/* people: square photo, name, role, links */
+.nre .nre-people {
+  display: grid;
+  overflow: hidden;
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre .nre-people--2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.nre .nre-people--3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.nre .nre-person {
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+  margin: 0 -1px -1px 0;
+  padding: 28px var(--nre-gutter) 32px;
+  border-right: 1px solid var(--nre-hairline);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre .nre-person__photo {
+  flex: none;
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  background: var(--nre-stone);
+}
+.nre .nre-person__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.nre .nre-person__links {
+  display: flex;
+  gap: 14px;
+  margin-top: 10px;
+}
+.nre .nre-person__links a {
+  display: inline-flex;
+  color: var(--nre-ink-muted);
+}
+.nre .nre-person__links a:hover {
+  color: var(--nre-ink);
+}
+.nre .nre-person__links svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* contributors and supporters: a hairline grid of small cells */
+.nre .nre-avatars {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  overflow: hidden;
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre .nre-avatars--compact {
+  grid-template-columns: repeat(10, 1fr);
+}
+.nre .nre-avatar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  margin: 0 -1px -1px 0;
+  padding: 20px var(--nre-gutter) 22px;
+  border-right: 1px solid var(--nre-hairline);
+  border-bottom: 1px solid var(--nre-hairline);
+  color: var(--nre-ink);
+  text-decoration: none;
+}
+.nre a.nre-avatar:hover {
+  background: var(--nre-stone);
+}
+.nre .nre-avatar__img {
+  display: block;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  background: var(--nre-stone);
+}
+.nre .nre-avatar__name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nre .nre-avatar__more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 48px;
+  padding: 0 10px;
+  background: var(--nre-black);
+  color: var(--nre-ink-inverse);
+  font-size: 12px;
+}
+.nre .nre-avatar__line {
+  width: 70%;
+  height: 12px;
+  background: var(--nre-stone);
+}
+
+/* sign-off line with the hint for the easter egg */
+.nre .nre-signoff {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 28px var(--nre-gutter);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre .nre-signoff__hint {
+  color: var(--nre-ink-muted);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* easter egg: a black terminal panel over a dimmed page */
+.nre .nre-egg {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  background: rgba(13, 17, 15, 0.72);
+  border: 0;
+}
+.nre .nre-egg__panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 680px;
+  background: var(--nre-black);
+  color: var(--nre-ink-inverse);
+  border: 1px solid var(--nre-hairline-inverse);
+}
+.nre .nre-egg__title {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--nre-hairline-inverse);
+}
+.nre .nre-egg__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 70vh;
+  padding: 24px;
+  overflow-y: auto;
+}
+.nre .nre-egg__body pre {
+  margin: 0 0 10px;
+  padding: 0;
+  overflow-x: auto;
+  background: transparent;
+  color: var(--nre-ink-inverse);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: pre-wrap;
+}
+.nre .nre-egg__hint {
+  padding: 16px 24px;
+  border-top: 1px solid var(--nre-hairline-inverse);
+}
+
+@media (max-width: 1279px) {
+  .nre .nre-avatars--compact {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .nre .nre-person {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 991px) {
+  .nre .nre-story,
+  .nre .nre-bar--split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre .nre-story__text {
+    border-left: 0;
+    border-top: 1px solid var(--nre-hairline);
+    padding-top: 32px;
+  }
+  .nre .nre-bar--split {
+    gap: 20px;
+  }
+  .nre .nre-bar__side {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .nre .nre-people--3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .nre .nre-people--2,
+  .nre .nre-people--3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre .nre-avatars {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .nre .nre-avatars--compact {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .nre .nre-avatars--compact .nre-avatar {
+    padding: 14px;
+  }
+  .nre .nre-avatars--compact .nre-avatar:has(.nre-avatar__more) {
+    grid-column: span 2;
+  }
+  .nre .nre-bar__side .nre-btn {
+    max-width: 100%;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+  .nre .nre-signoff {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

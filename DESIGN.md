@@ -380,7 +380,6 @@ components:
     typography: "{typography.heading-sm}"
     rounded: "{rounded.none}"
     padding: 32px
-    height: 320px
   cta-band:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.ink-black}"
@@ -392,6 +391,55 @@ components:
     backgroundColor: "{colors.surface-stone}"
     cellColor: "{colors.ink}"
     rounded: "{rounded.none}"
+  section-bar:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.kicker}"
+    padding: 120px 32px 32px
+  product-shot:
+    backgroundColor: "{colors.surface-black}"
+    rounded: "{rounded.none}"
+    aspectRatio: 3 / 2
+  feature-row:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.heading-lg}"
+    padding: 32px 32px 40px
+  faq-row:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.heading-sm}"
+    padding: 28px 32px
+  product-link-cell:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.heading-sm}"
+    padding: 28px 32px 36px
+  pricing-plan:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.heading-md}"
+    padding: 32px
+  pricing-plan-featured:
+    backgroundColor: "{colors.surface-black}"
+    textColor: "{colors.ink-inverse}"
+    typography: "{typography.heading-md}"
+    padding: 32px
+  pricing-table:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-md}"
+    padding: 14px 32px
+  usecase-diagram:
+    backgroundColor: "{colors.surface-stone}"
+    textColor: "{colors.ink}"
+    typography: "{typography.tab-label}"
+    padding: 48px 32px
+  numbered-list:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-lg}"
+    padding: 20px 32px
   footer:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
@@ -405,7 +453,7 @@ VoltAgent presents an AI agent engineering platform as an engineering document, 
 
 Typography is quiet and engineered. One family, Host Grotesk, sets headlines, body copy, nav and buttons at weight 400. Headlines run from 51px down to 22px with tight negative tracking, body copy sits at 19px and 16px, and every button, nav item and tag is a 14px uppercase label. IBM Plex Mono appears wherever the page shows something a developer would type or read in a terminal: code, file names, the install command, method names inside diagrams. Secondary text is the same ink at about 70% strength, not a separate grey, which keeps the palette tight.
 
-Density is compact. Gutters are 32px, cells size to their content, and there is no empty filler inside cards. There are no rounded corners on any surface and no drop shadows. Depth comes from tone steps (canvas, stone, black, green), from the hairline grid and from motion. The home page runs its bands in this order: stone hero with a black card and the agent flow diagram, the platform section with a black product showcase, a full-bleed black manifesto with a green mission card, the canvas problem split, the agents toolkit, testimonial marquees, the supervisor section (stone diagram beside black code), the workflow section (black code beside stone diagram), the stone RAG diagram, the integrations grid, stone use-case tiles beside a green panel, the sponsor strip, the black "Join the movement" band, the closing band with a grey Pixel Pulse bolt beside the green call to action, and a canvas footer. Black never runs for several sections in a row: a black band is followed by canvas or stone.
+Density is compact. Gutters are 32px, cells size to their content, and there is no empty filler inside cards. There are no rounded corners on any surface and no drop shadows. Depth comes from tone steps (canvas, stone, black, green), from the hairline grid and from motion. The home page runs its bands in this order: stone hero with a black card and the agent flow diagram, the platform section with a black product showcase, a full-bleed black manifesto with a green mission card, the canvas problem split, the agents toolkit, the supervisor section (stone diagram beside black code), the workflow section (black code beside stone diagram), the stone RAG diagram, the integrations grid, stone use-case tiles beside a green panel, the "Fast growing community" testimonial marquees, the sponsor strip, the black "Join the movement" band, the closing band with a grey Pixel Pulse bolt beside the green call to action, and a canvas footer. Black never runs for several sections in a row: a black band is followed by canvas or stone.
 
 **Key Characteristics:**
 
@@ -496,7 +544,7 @@ The base spacing is a 32px gutter (`{spacing.xl}`). Cells pad their content 32px
 
 ### Grid & Container
 
-The nav bar and the stone ground of the hero span the full viewport. The hero's content does not: the black card starts on the same left edge as the sections below it, and the diagram ends on their right edge. Below the hero, the page is a single sheet up to 1680px wide with a hairline on its left and right edge. Content runs edge to edge in hairline-ruled cells. The main grid is a 50/50 split (problem split, section heads, closing band). Code and diagram sections split in two: options beside code in the toolkit (5/7), diagram beside code in the supervisor section (7/5), code beside diagram in the workflow section (50/50). Feature and option cards sit four across. The product showcase splits 2/3 between its text and code column and the screenshot. Use cases are three tiles across beside a 413px green panel, integrations are ten cells across, and the footer is a 2/1/1/1 grid.
+The nav bar and the stone ground of the hero span the full viewport. The hero's content sits in its own 1680px container. Below the hero, the page is a single sheet up to 1560px wide with a hairline on its left and right edge, held off the viewport edge by the page inset (`--nre-page-inset`: 56px on desktop, 40px below 1280px, 24px below 992px, none on phones), so the sections never spread wall to wall. Content runs edge to edge in hairline-ruled cells. The main grid is a 50/50 split (problem split, section heads, closing band). Code and diagram sections split in two: options beside code in the toolkit (5/7), diagram beside code in the supervisor section (7/5), code beside diagram in the workflow section (50/50). Feature and option cards sit four across. The product showcase splits 2/3 between its text and code column and the screenshot. Use cases are three tiles across beside a 413px green panel, integrations are ten cells across, and the footer is a 2/1/1/1 grid.
 
 Panels come in two forms. A full-bleed panel (manifesto, supervisor, RAG, community, closing band) touches both edges of the sheet. An inset panel (the product showcase) sits 32px in from the edges. Full-bleed is the default for a section that stands on its own.
 
@@ -617,7 +665,7 @@ The logo is the `logo-mark` followed by the lowercase wordmark "voltagent" in Ho
 
 **`hero-stage`**: the first band of the home page.
 
-- `{colors.surface-stone}` ground from edge to edge of the viewport, closed by a `{colors.hairline}` rule. Inside it, a container as wide as the page sheet with 32px padding holds a two-column grid: the 520px `hero-card` on the left, starting on the page's left content edge, and the agent flow diagram on the right. The diagram fills its column up to 960px wide and is right-aligned, so it ends on the page's right content edge.
+- `{colors.surface-stone}` ground from edge to edge of the viewport, closed by a `{colors.hairline}` rule. The stone is ruled with faint vertical pinstripes: a 1px line of ink at 4% every 3px, fine enough to read as a texture rather than as separate lines, flat and even, with no fade (`--nre-pinstripe`). The same pinstripes rule every stone diagram cell (supervisor, workflow, RAG and the use-case diagram) and, on canvas, every section head and kicker-only bar. Content cells, cards and black bands stay plain, so the ruled strips mark where a section begins. Inside it, a container up to 1680px wide with 32px padding holds a two-column grid: the 520px `hero-card` on the left and the agent flow diagram on the right. The diagram is kept compact: at most 680px wide and centred in its column, with no status readout, only the nodes, the wires and the moving request.
 
 **`hero-card`**: the black block holding "AI Agent Engineering Platform".
 
@@ -629,7 +677,7 @@ The logo is the `logo-mark` followed by the lowercase wordmark "voltagent" in Ho
 
 **`showcase-panel`**: the black product showcase under the product cells.
 
-- `{colors.surface-black}` panel inset 32px from the page edges. A row of `tab-dark` tabs on top. Below, a 2/3 split: on the left an intro (label, one line of description, a "Docs" `button-outline-inverse`), then small code tabs and a code block; on the right the product screenshot at its native ratio, never cropped.
+- `{colors.surface-black}` panel that runs edge to edge between the page's side hairlines, with no inset. A row of `tab-dark` tabs on top. Below, a 2/3 split: on the left an intro (label, one line of description, a "Docs" `button-outline-inverse`), then small code tabs and a code block; on the right the product screenshot at its native ratio, never cropped.
 
 **`manifesto-panel`**: the full-bleed black panel with "Mission", "Manifesto" and the trust logos.
 
@@ -641,7 +689,7 @@ The logo is the `logo-mark` followed by the lowercase wordmark "voltagent" in Ho
 
 **`problem-column`**: "Most agent stacks are a black box once they ship" and "We solve this with a framework and an observability layer".
 
-- `{colors.canvas}` fill, padding 32px, two columns divided by a vertical `{colors.hairline}`. A 48px outline-circle icon (× on the left, → on the right), the headline in `{typography.heading-lg}`, a gap, then a paragraph in `{typography.body-md}` `{colors.ink-muted}`.
+- `{colors.canvas}` fill, padding 32px, two columns divided by a vertical `{colors.hairline}`. A 48px outline-circle icon (× on the left, → on the right), the headline in `{typography.heading-lg}`, then 24px below it a paragraph in `{typography.body-md}` `{colors.ink-muted}`. The cell is as tall as its content; nothing pushes the paragraph to the bottom.
 
 **`feature-card`**: the four static cards under the workflow and RAG sections.
 
@@ -711,7 +759,7 @@ The logo is the `logo-mark` followed by the lowercase wordmark "voltagent" in Ho
 
 **`flow-diagram`**: the diagrams in the supervisor, workflow and RAG sections.
 
-- Same language as the hero diagram, always on a `{colors.surface-stone}` cell: canvas nodes with a `{colors.hairline}` border, ink wires and particles, a black anchor node, and lit nodes that fill `{colors.primary}`. A dark theme exists for a diagram that must sit on black, but the page does not use it.
+- Same language as the hero diagram, always on a `{colors.surface-stone}` cell ruled with the hero's vertical pinstripes: canvas nodes with a `{colors.hairline}` border, ink wires and particles, a black anchor node, and lit nodes that fill `{colors.primary}`. A dark theme exists for a diagram that must sit on black, but the page does not use it.
 - Boxes are small and fine: 44 to 52px tall for a one-line node, 60 to 64px for a node with a second line. Icon and label start from the same left inset in every node, so a column of nodes lines up, and nodes in one column share a width.
 - A diagram is never drawn larger than its design size.
 - Node kinds: a standard node (icon, uppercase label, optional mono second line such as a model id), a core node, a mono tag for a method call (".embed()", ".query()", ".rerank()"), a dashed group frame, and provider chips that keep their logo colours (a logo that is too pale for a light surface is drawn in the text colour).
@@ -734,7 +782,7 @@ The logo is the `logo-mark` followed by the lowercase wordmark "voltagent" in Ho
 
 **`join-card`**: "Discord", "GitHub", "Docs".
 
-- `{colors.surface-black}` fill, padding 32px, at least 320px tall, divided by `{colors.hairline-inverse}` rules. A 40px white icon at the top left; at the bottom the title in `{typography.heading-sm}` (GitHub adds the live star count as an uppercase note) and a `button-ghost-inverse`. Hover turns the card `{colors.surface-ghost}` and its button green. Nothing else animates.
+- `{colors.surface-black}` fill, padding 32px, as tall as its content, divided by `{colors.hairline-inverse}` rules. A 40px white icon at the top left; 32px below it the title in `{typography.heading-sm}` (GitHub adds the live star count as an uppercase note) and a `button-ghost-inverse`. Hover turns the card `{colors.surface-ghost}` and its button green. Nothing else animates.
 
 **`cta-band`**: the full-bleed closing band "Ship your first AI agent today."
 
@@ -743,6 +791,128 @@ The logo is the `logo-mark` followed by the lowercase wordmark "voltagent" in Ho
 **`pixel-pulse`**: the animated panel in the closing band.
 
 - `{colors.surface-stone}` ground covered by a grid of square cells about 13px apart, each cell filling 78% of its slot. Every cell is `{colors.ink}` at low opacity, so the whole panel stays in the page's greys: 3 to 10% outside the mark, 24 to 68% inside it. The mark is the VoltAgent bolt, centred, about three quarters of the panel's height, with its top and bottom ends cut flat so they do not thin out into single cells. Opacity follows a sine wave of the distance to the centre, so rings pulse outward through the bolt. No green in this panel; the green is the call to action beside it.
+
+### Product Pages
+
+The VoltOps product pages (Observability, Actions & Triggers, Evals, Prompt Management, Deployment, RAG) are one template fed by one data file. They reuse the home page's nav, `hero-stage`, `hero-card`, `cta-band` and `footer`, and add four components. Each page reads top to bottom: hero, "Features", an optional "F.A.Q", "More in VoltOps", closing band, footer.
+
+**`section-bar`**: a kicker with no headline, opening a block of cells: "Features", "F.A.Q", "More in VoltOps".
+
+- `{colors.canvas}` fill, one `section-kicker`, closed by a `{colors.hairline}` rule. Padding follows the section rhythm: 120px above (`{spacing.section-top}`) and 32px below; the first bar under a hero takes 64px above (`{spacing.bar-top}`).
+
+**`product-shot`**: a product screenshot, in the hero and in every feature row.
+
+- Always 3:2 and never cropped, `{rounded.none}`, no border, no shadow, on `{colors.surface-black}` while it loads. In the hero it sits on the stone stage to the right of the `hero-card`, up to 900px wide and right-aligned to the page edge; the card grows to the screenshot's height so the two stay flush. Below 1180px the screenshot drops under the card at full width.
+
+**`feature-row`**: one feature per row.
+
+- A 5/12 copy cell beside a 7/12 `product-shot`, divided by a `{colors.hairline}` rule, sides alternating row by row. The copy cell is `{colors.canvas}` with padding 32px 32px 40px: a 40px black index square ("01"), the title in `{typography.heading-lg}`, and the description in `{typography.body-lg}` `{colors.ink-muted}` pushed to the bottom of the cell. On tablets and phones the copy stacks above the screenshot.
+
+**`faq-row`**: one question per hairline row.
+
+- A full-width button with padding 28px 32px: the question in `{typography.heading-sm}` on the left, a thin 24px plus on the right that becomes a minus when open. Hover fills the row `{colors.surface-stone}`. The answer opens underneath in `{typography.body-md}` `{colors.ink-muted}`, at most 820px wide. Nothing slides or fades.
+
+**`product-link-cell`**: the other products, one cell each.
+
+- `{colors.canvas}` fill, padding 28px 32px 36px, hairline dividers, five across on desktop, three on laptops, two on tablets and phones. A 28px line icon, the product name in `{typography.heading-sm}`, one line in `{typography.body-md}` `{colors.ink-muted}`. The whole cell links and turns `{colors.surface-stone}` on hover.
+
+### About and Launch Pages
+
+The About page and the Launch Week page reuse the same furniture and add a few cells of their own.
+
+**`story-split`**: the About page opener.
+
+- A 5/12 cell with the `section-kicker` "About us", the headline in `{typography.display-lg}` and a one-line lead in `{typography.body-lg}` `{colors.ink-muted}` pushed to the bottom, beside a 7/12 cell of body copy in `{typography.body-lg}` at most 720px wide. A `{colors.hairline}` rule between them. On tablets and phones the copy stacks under the headline.
+
+**`section-bar-split`**: a `section-bar` that also carries a line of copy and one small action.
+
+- Kicker on the left 5/12; on the right a sentence in `{typography.body-lg}` `{colors.ink-muted}` and a small `button-dark` with an arrow, bottom-aligned with the kicker. Used for "GitHub Contributors" and "Supporters".
+
+**`person-cell`**: team members and angel investors.
+
+- `{colors.canvas}` fill, padding 28px 32px 32px, hairline dividers, two across for the team and three for investors. A square 120px photo, `{rounded.none}`, then the name in `{typography.heading-sm}`, the role in `{typography.body-md}` `{colors.ink-muted}` and 20px social icons in `{colors.ink-muted}` that turn ink on hover. Photos are never cropped to circles.
+
+**`avatar-cell`**: contributors and supporters.
+
+- A hairline grid of small cells (about 150px wide, ten across for supporters), padding 20px 32px. A square 48px avatar and the handle in 14px, one line, ellipsised. The cell links to the profile and turns `{colors.surface-stone}` on hover. The "+N" cell is a black square with the count in `{colors.ink-inverse}`. While data loads, the avatar and the name are plain `{colors.surface-stone}` blocks, no shimmer.
+
+**Launch Week** uses the `hero-card` beside the grey `pixel-pulse` bolt, then one `feature-row` per day: the index square, the date as an uppercase `{typography.button}` label in `{colors.ink-muted}`, the title, the description and a small `button-dark` "Details". The media side holds a `product-shot` at its own proportions, centred on black, or a `code-panel`. The page closes with its own two-cell call ("Ready to Get Started?" and a `button-primary`), so it does not repeat the `cta-band`.
+
+### Pricing Page
+
+The pricing page opens with the `hero-card` ("VoltOps Pricing") and keeps every plan, limit and FAQ of the old page.
+
+**`platform-pair`**: the two products side by side, "VoltAgent Core Framework" and "VoltOps Console", joined by a small plus square on the stone stage. Each is a `{colors.canvas}` card with a `{colors.hairline}` border: name in `{typography.heading-md}`, `tag` badges ("Open source", "Cloud", "Self-hosted"), a line of copy, the feature list as uppercase labels split by thin slashes, and a full-width button at the foot.
+
+**`pricing-plan`**: one plan per column, hairline dividers, padding 32px. Name in `{typography.heading-md}`, one line in `{colors.ink-muted}`, the price in `{typography.display-lg}` with "/month" as a small uppercase label, a note under it, then the feature list with 4px square bullets. Plan heads and lists sit on a shared subgrid, so prices and buttons line up across columns. **`pricing-plan-featured`** is the same cell on `{colors.surface-black}` with `{colors.ink-inverse}` text and a `button-primary`; only one plan is featured. Enterprise runs as a full-width row under the plans.
+
+**`pricing-table`**: "Compare Plans". A flat table with hairline rows, padding 14px 32px, the feature column 30% wide and one column per plan. Category rows ("Usage & Limits", "Automation", "Deployment") are `{colors.surface-stone}` bands in a 14px uppercase label. Column labels stick under the nav while the table scrolls. A check is a 20px ink line icon, a missing feature is a muted dash. On phones the table scrolls sideways and the first column stays readable.
+
+**`calculator-sheet`**: the pricing calculator opens as a square-cornered `{colors.canvas}` sheet, at most 480px wide with a `{colors.hairline}` border, over a 70% black scrim. Plan tabs, usage sliders and a hairline breakdown follow; the total row is a `{colors.surface-stone}` band. No shadow, no blur.
+
+The page ends with the shared `faq-row` list and the `cta-band`.
+
+### Use Case Pages
+
+All twelve use case pages are one template fed by the use case data. Each reads: hero, "Capabilities", "Supervisor flow", "How it works", "Examples", "Enterprise", closing band, footer.
+
+**`usecase-diagram`**: the hero diagram and the supervisor flow, both on `{colors.surface-stone}`. Nodes are `flow-node` boxes with a line icon and an uppercase label; the core is the black `flow-core` with the green bolt. In the hero, the topics sit above the core and the connected systems below, captioned "Topics" and "Systems". In the supervisor flow, the user node is `{colors.primary}`, the supervisor a black bar with its system name in `{typography.code}`, and the sub-agents and tools sit in dashed groups. One request moves through the diagram at a time: the active path and node turn `{colors.primary}`, everything else stays quiet. On phones both diagrams stack vertically.
+
+**`numbered-list`**: "Capabilities". Hairline rows with padding 20px 32px, a mono index ("01") in `{colors.ink-muted}` and the line in `{typography.body-lg}`. It sits beside a two-column grid of `feature-card` cells.
+
+**`step-cell`**: "How it works". Four cells in a row, each with a 40px black index square, the step title in `{typography.heading-sm}` and one line of `{colors.ink-muted}` copy.
+
+**`badge-grid`**: the security badges in the "Enterprise" cell ("GDPR ready", "SSO/SAML", "RBAC", "Self-hosted"): a two-by-two hairline grid of small uppercase labels with a 16px line icon each.
+
+The "Examples" grid uses `usecase-tile` cells, and its last cell is a `{colors.surface-stone}` "Build Custom Agents" tile with a plus.
+
+### Tutorial Pages
+
+The five tutorial lessons share one layout: the site nav, a step bar, a hero, numbered lesson sections, an optional green lesson band, a pager and the footer.
+
+**`step-bar`**: a hairline bar under the nav. "Step N of 5" on the left, the five steps as `tab` cells (the current one filled black), the progress percentage and "Exit Tutorial" on the right, and a 2px black progress line over its bottom hairline. Sticky on desktop; on phones it becomes two rows with number-only tabs.
+
+**`lesson-section`**: a 4/8 split. The left cell holds a mono index ("01"), the title in `{typography.heading-lg}` and a short `{colors.ink-muted}` lead, and stays sticky while the right cell scrolls. The right cell holds the lesson content: paragraphs in `{typography.body-md}`, `code-panel` blocks with a label bar and copy button, framed screenshots, numbered steps with a black index square, marker lists (square, check, x, "!") and stone `callout` boxes. Wide content puts the head on top instead. On phones everything stacks.
+
+**`compare-pair`**: a do and don't pair. The "good" column is `{colors.surface-stone}` with check markers, the "bad" column `{colors.canvas}` with x markers. No red or green tints.
+
+**`walkthrough`**: an `option-row` list beside a `code-panel`; selecting a part highlights its lines in the code.
+
+**`lesson-pager`**: two cells at the end of each lesson, previous on `{colors.canvas}` and next on `{colors.surface-black}` with a green arrow.
+
+### Blog
+
+The blog list, post, tag, tags list and author pages share one shell: the site nav, one page sheet, an optional `cta-band` and the footer.
+
+**`topic-bar`**: the filter row under the blog head. One row that never wraps: "All posts", the eight most-used tags as `tab` cells (the active one filled black), and a fixed "More tags" control at the right end that opens the remaining tags as a quiet row of text links with counts. On narrow screens the tag cells scroll sideways and "More tags" stays put.
+
+**`lead-row`**: the newest (or featured) post as a wide split, the 1200x630 cover on the left (same stone treatment as the cards) and tag, date, title in `{typography.heading-lg}`, description, author and reading time on the right.
+
+**`article-card`** (blog variant): four across on desktop, three, two and one below. Cover, then the tags as small stone chips with the date at the right, the title at 20px, a two-line description, and a foot ruled off by a hairline with the author on the left and the reading time in small uppercase on the right. Hover fills the cell white.
+
+**Covers.** A cover never brings its own colour or a black slab into the grid. Every cover is a `{colors.surface-stone}` tile with the artwork drawn on it in ink: the post's social card is shown in greyscale, inverted and multiplied onto the stone, so the bolt mark and the title read dark on grey. Posts without a cover show the same stone tile with the bolt. Two stone tiles side by side would swallow the page hairline, so in the grid each cover closes its right edge with a darker 1px rule (`#b9b8b5`).
+
+**Post page**: a `post-header` (back link, tags and date, the title as h1, author, reading time), the article at a 760px measure beside a sticky 360px rail with the `toc-rail` (hairline list, active heading marked) and square share cells, then related posts and a newer/older pager. Article code uses `code-panel`, admonitions are stone cells, tables are hairline.
+
+### Docs
+
+The docs follow the same light system as the rest of the site. The article never sits on pure white: it sits on `{colors.canvas}`, with the sidebar one tone step down so the two columns separate without a shadow.
+
+- **Tones.** Article and table of contents on `{colors.canvas}`. Sidebar, table heads, admonitions and inline code on `{colors.surface-stone}`. Code panels on `{colors.surface-black}`. Headings and bold text `{colors.ink}`, body copy a shade lighter (#2b2e2c), muted copy `{colors.ink-muted}`. Rules are `{colors.hairline}`.
+- **Type.** Host Grotesk at 400 for everything, IBM Plex Mono for code. The page title is 40px, h2 28px with a hairline above it, h3 21px. The section label above the title is the `section-kicker` with its green square. Bold text is `{colors.ink}` at the same size, never a lighter tone.
+- **Docs nav bar.** A canvas bar ruled with hairlines in two rows. The 60px top row holds the logo cell (black circle, green bolt), a mono version badge, a square search field, and at the right end 60px icon cells and the black "Try VoltOps" button with a green arrow. The 44px second row holds the section tabs as uppercase `tab` cells sharing edges, the active one filled black. On small screens it becomes a 56px bar with square 36px controls, the same tab row scrolling sideways, and a canvas menu that carries the sidebar.
+- **Alignment.** The logo in the nav bar, the first section tab and the sidebar entries all start on the same 24px edge. The logo is the site `logo-mark` and wordmark, unchanged, followed by a small uppercase "Docs".
+- **Ask AI.** The floating assistant button at the bottom right is a `button-dark`: black fill, white uppercase label, green icon, square corners, no shadow.
+- **Sidebar.** Stone fill, hairline on the right. Entries are 14px muted; top-level entries and category heads are ink. Hover darkens the stone one step. The current page takes the light active state: `{colors.surface-black}` fill with white text. Nested lists hang off a hairline on the left. Badges are small uppercase outlined tags.
+- **Article.** Links are ink with a 2px `{colors.primary}` underline; hover fills the link green. Inline code is a stone chip. Code panels are black and square. Tables are hairline grids with a stone header row. Admonitions are stone cells with one 2px rule on the left (green for tip, info and note, ink for warning, caution and danger) and no coloured fills. Tabs are a hairline row sitting flush on the code panel, the active tab filled black.
+- **Diagrams.** A diagram written in the content (Mermaid, in docs and in blog posts) is drawn as a `flow-diagram`: a `{colors.surface-stone}` cell, canvas nodes with a fine grey border and square corners, 1px ink wires that turn at right angles, and quiet 12px labels on the wires. Nodes that stand for the agent, supervisor or system are black anchor nodes with white text; nodes that stand for a result or a success fill `{colors.primary}`; nodes that stand for a failure get a dashed ink frame and no fill. Group frames are dashed and unfilled. Sequence diagrams use the same parts: canvas actor boxes, grey lifelines, ink messages, green activation bars and black frame labels. A diagram never brings its own palette, gradient or rounded box, and it is never drawn larger than its design size; in blog posts a click opens it full screen.
+- **Widgets.** A step is a two-column row: a black 40px square with the step number in mono ("01") and the step title on the left, the content on the right, a hairline between steps. A note is a stone cell with an outline icon. The enterprise card is a black head bar over a hairline list. Buttons inside docs are the `button-dark` with a green icon.
+- **Table of contents.** A hairline on the left; the active heading turns ink with a 2px ink rule beside it.
+- **Pager.** Two hairline cells, "Previous" and "Next" as small uppercase labels over the page title in 18px; hover fills stone.
+- **Docs home.** The section head (kicker, the title in `{typography.display-lg}`, a one-line lead), then each product as a heading with a line icon and an outlined tag, its features as a strip of outlined uppercase cells, a code panel, and quick links as three hairline cells.
+- **Footer.** The site footer, on canvas.
+
+Square corners and no shadows hold here too, and green stays the only accent.
 
 ## Do's and Don'ts
 

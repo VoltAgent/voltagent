@@ -1,0 +1,616 @@
+/*
+ * Pricing page and its calculator, following DESIGN.md.
+ * Tokens and shared classes come from nre.css; everything here is scoped
+ * under .nre-pricing-* (the page) and .nre-pcalc (the calculator sheet).
+ */
+
+/* ---------- Hero: the black card beside the two halves of the platform ---------- */
+
+.nre-pricing-hero .nre-hero-card {
+  min-height: 520px;
+}
+.nre-pricing-platform {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.nre-pricing-platform__label {
+  margin-bottom: 16px;
+}
+.nre-pricing-product {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  background: var(--nre-canvas);
+  border: 1px solid var(--nre-hairline);
+}
+.nre-pricing-product__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px var(--nre-gutter) 32px;
+}
+.nre-pricing-product__body > p {
+  max-width: 620px;
+}
+/* closing row of a product: its feature list, then the action as a flush block */
+.nre-pricing-product__foot {
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid var(--nre-hairline);
+}
+.nre-pricing-product__features {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 0;
+  padding: 14px var(--nre-gutter);
+  font-size: 14px;
+  line-height: 20px;
+  text-transform: uppercase;
+}
+/* the slash trails its item, so a wrapped line starts on the cell's left edge */
+.nre-pricing-product__features li:not(:last-child)::after {
+  content: "/";
+  margin: 0 8px;
+  color: var(--nre-hairline);
+}
+.nre .nre-pricing-product__foot .nre-btn {
+  flex: none;
+  min-width: 160px;
+  height: auto;
+  min-height: 60px;
+  border-width: 0 0 0 1px;
+}
+.nre-pricing-product__glyph {
+  width: 18px;
+  height: 18px;
+}
+/* the wire that joins the framework to the console */
+.nre-pricing-platform__plus {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+}
+.nre-pricing-platform__plus::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: rgba(13, 17, 15, 0.22);
+}
+.nre-pricing-platform__plus span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--nre-canvas);
+  border: 1px solid var(--nre-hairline);
+}
+.nre-pricing-platform__plus svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- Plans: one cell per plan, heads and feature lists on shared rows ---------- */
+
+.nre-pricing-plans {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-pricing-plan {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  border-left: 1px solid var(--nre-hairline);
+}
+.nre-pricing-plan:first-child {
+  border-left: 0;
+}
+.nre-pricing-plan__head {
+  display: flex;
+  flex-direction: column;
+  padding: 28px var(--nre-gutter) var(--nre-gutter);
+}
+.nre-pricing-plan__desc {
+  margin-top: 10px;
+}
+.nre-pricing-plan__price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 28px;
+}
+.nre-pricing-plan__note {
+  margin-top: 4px;
+}
+.nre-pricing-plan__action {
+  margin-top: auto;
+  padding-top: 28px;
+}
+.nre .nre-pricing-plan__action .nre-btn {
+  width: 100%;
+}
+.nre-pricing-plan__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px var(--nre-gutter) 36px;
+  border-top: 1px solid var(--nre-hairline);
+}
+.nre-pricing-plan__features {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nre-pricing-plan__features li {
+  position: relative;
+  padding-left: 18px;
+}
+.nre-pricing-plan__features li::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  background: var(--nre-ink-muted);
+}
+.nre-pricing-plan__subtext {
+  display: block;
+  color: var(--nre-ink-muted);
+}
+.nre .nre-pricing-plan__link {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--nre-outline-inverse);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.nre .nre-pricing-plan__link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* the recommended plan: black cell, the green button is the page's main action */
+.nre-pricing-plan--featured {
+  background: var(--nre-black);
+  border-color: var(--nre-black);
+  color: var(--nre-ink-inverse);
+}
+.nre-pricing-plan--featured .nre-muted,
+.nre-pricing-plan--featured .nre-pricing-plan__subtext {
+  color: var(--nre-ink-inverse-muted);
+}
+.nre-pricing-plan--featured .nre-pricing-plan__body {
+  border-top-color: var(--nre-hairline-inverse);
+}
+.nre-pricing-plan--featured .nre-pricing-plan__features li::before {
+  background: var(--nre-ink-inverse-muted);
+}
+
+/* Enterprise runs under the three plans: its head sits under the first column,
+   its features line up under the second and third */
+@media (min-width: 1280px) {
+  .nre-pricing-plan--wide {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    grid-template-rows: auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    border-top: 1px solid var(--nre-hairline);
+    border-left: 0;
+  }
+  .nre-pricing-plan--wide .nre-pricing-plan__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name price"
+      "desc price"
+      "action action";
+    column-gap: 16px;
+  }
+  .nre-pricing-plan--wide .nre-pricing-plan__head h2 {
+    grid-area: name;
+  }
+  .nre-pricing-plan--wide .nre-pricing-plan__desc {
+    grid-area: desc;
+  }
+  .nre-pricing-plan--wide .nre-pricing-plan__price {
+    grid-area: price;
+    margin-top: 0;
+  }
+  .nre-pricing-plan--wide .nre-pricing-plan__action {
+    grid-area: action;
+  }
+  .nre-pricing-plan--wide .nre-pricing-plan__body {
+    border-top: 0;
+    border-left: 1px solid var(--nre-hairline);
+  }
+  .nre-pricing-plan--wide .nre-pricing-plan__features {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px calc(var(--nre-gutter) * 2 + 1px);
+  }
+}
+
+/* ---------- Comparison: a hairline table ---------- */
+
+.nre-pricing-compare {
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre .nre-pricing-table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  overflow: visible;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 16px;
+  line-height: 20.8px;
+}
+.nre .nre-pricing-table tr {
+  background: transparent;
+  border: 0;
+}
+.nre .nre-pricing-table th,
+.nre .nre-pricing-table td {
+  width: 17.5%;
+  padding: 14px var(--nre-gutter);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--nre-hairline);
+  border-left: 1px solid var(--nre-hairline);
+  color: var(--nre-ink-muted);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+}
+.nre .nre-pricing-table th:first-child {
+  width: 30%;
+  border-left: 0;
+  color: var(--nre-ink);
+}
+/* column labels stay under the nav while the table scrolls */
+.nre .nre-pricing-table thead th {
+  position: sticky;
+  top: 60px;
+  z-index: 2;
+  height: 60px;
+  background: var(--nre-canvas);
+  border-top: 0;
+  border-bottom: 1px solid var(--nre-hairline);
+  color: var(--nre-ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+.nre .nre-pricing-table .nre-pricing-table__category th {
+  background: var(--nre-stone);
+  font-size: 14px;
+  line-height: 20px;
+}
+.nre .nre-pricing-table tbody tr:first-child th {
+  border-top: 0;
+}
+.nre-pricing-table__check {
+  display: block;
+  width: 20px;
+  height: 20px;
+  color: var(--nre-ink);
+}
+.nre-pricing-table__none {
+  color: var(--nre-ink-muted);
+  opacity: 0.6;
+}
+
+/* ---------- FAQ: the section head replaces the kicker bar of the shared Faq ---------- */
+
+.nre-pricing-faq .nre-bar {
+  display: none;
+}
+
+/* ---------- Calculator sheet ---------- */
+
+.nre.nre-pcalc {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: transparent;
+}
+.nre .nre-pcalc__backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.7);
+  border: 0;
+  cursor: default;
+}
+.nre-pcalc__sheet {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  max-height: 100%;
+  overflow-y: auto;
+  background: var(--nre-canvas);
+  border: 1px solid var(--nre-hairline);
+  color: var(--nre-ink);
+}
+.nre-pcalc__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+  padding-left: 24px;
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre .nre-pcalc__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--nre-hairline);
+  color: var(--nre-ink);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.nre .nre-pcalc__close:hover {
+  background: var(--nre-stone);
+}
+.nre-pcalc__close svg {
+  width: 24px;
+  height: 24px;
+}
+.nre-pcalc__block {
+  padding: 20px 24px;
+}
+.nre-pcalc__block:has(+ .nre-pcalc__plans) {
+  padding-bottom: 12px;
+}
+.nre-pcalc__plans {
+  border-top: 1px solid var(--nre-hairline);
+}
+.nre .nre-pcalc__plans .nre-tab {
+  flex: 1 1 0;
+}
+.nre-pcalc__usage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.nre .nre-pcalc__range {
+  display: block;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.nre-pcalc__range:focus-visible {
+  outline: 2px solid var(--nre-ink);
+  outline-offset: 4px;
+}
+/* the track is two flat tones that meet at the thumb, not a fade */
+.nre-pcalc__range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(
+    to right,
+    var(--nre-ink) var(--nre-pcalc-fill, 0%),
+    var(--nre-hairline) var(--nre-pcalc-fill, 0%)
+  );
+}
+.nre-pcalc__range::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  background: var(--nre-black);
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.nre-pcalc__range::-moz-range-track {
+  height: 4px;
+  background: var(--nre-hairline);
+}
+.nre-pcalc__range::-moz-range-progress {
+  height: 4px;
+  background: var(--nre-ink);
+}
+.nre-pcalc__range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  background: var(--nre-black);
+  border: 0;
+  border-radius: 0;
+}
+.nre-pcalc__scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--nre-ink-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.nre-pcalc__hint {
+  margin-top: 8px;
+  color: var(--nre-ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.nre-pcalc__breakdown {
+  border-top: 1px solid var(--nre-hairline);
+}
+.nre-pcalc__breakdown h4 {
+  padding: 20px 24px 12px;
+}
+.nre .nre-pcalc__breakdown dl,
+.nre .nre-pcalc__breakdown dd {
+  margin: 0;
+}
+.nre-pcalc__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 24px;
+  border-top: 1px solid var(--nre-hairline);
+}
+.nre-pcalc__row dt {
+  color: var(--nre-ink-muted);
+  font-weight: 400;
+}
+.nre-pcalc__row--total {
+  padding-block: 14px;
+  background: var(--nre-stone);
+}
+.nre-pcalc__row--total dt {
+  color: var(--nre-ink);
+}
+.nre-pcalc__info {
+  padding: 16px 24px;
+  border-top: 1px solid var(--nre-hairline);
+  color: var(--nre-ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.nre-pcalc__info span {
+  color: var(--nre-ink);
+}
+.nre-pcalc__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.nre .nre-pcalc__actions .nre-btn {
+  width: 100%;
+  padding-inline: 16px;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1279px) {
+  .nre-pricing-plans {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nre-pricing-plan:nth-child(odd) {
+    border-left: 0;
+  }
+  .nre-pricing-plan:nth-child(n + 3) {
+    border-top: 1px solid var(--nre-hairline);
+  }
+}
+
+/* below this the platform cells would be squeezed, so they drop under the card */
+@media (max-width: 1179px) {
+  .nre-hero__inner.nre-pricing-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre-pricing-hero .nre-hero-card {
+    width: auto;
+    min-height: 0;
+  }
+  .nre-pricing-hero .nre-hero-card__rule {
+    margin-top: 48px;
+  }
+}
+
+@media (max-width: 899px) {
+  /* the table keeps readable columns and scrolls sideways under a fixed first column */
+  .nre-pricing-compare {
+    overflow-x: auto;
+  }
+  .nre .nre-pricing-table {
+    min-width: 720px;
+  }
+  .nre .nre-pricing-table thead th {
+    position: static;
+    top: auto;
+  }
+  .nre .nre-pricing-table th,
+  .nre .nre-pricing-table td {
+    width: auto;
+    padding: 12px 16px;
+  }
+  .nre .nre-pricing-table tr > th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 176px;
+    background: var(--nre-canvas);
+    border-right: 1px solid var(--nre-hairline);
+  }
+  .nre .nre-pricing-table tr > th:first-child + * {
+    border-left: 0;
+  }
+  .nre .nre-pricing-table tr.nre-pricing-table__category > th:first-child {
+    position: static;
+    width: auto;
+    background: var(--nre-stone);
+    border-right: 0;
+  }
+  .nre-pricing-table__category span {
+    position: sticky;
+    left: 16px;
+    display: inline-block;
+  }
+}
+
+@media (max-width: 767px) {
+  .nre-pricing-plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre-pricing-plan,
+  .nre-pricing-plan:nth-child(n) {
+    border-left: 0;
+  }
+  .nre-pricing-plan + .nre-pricing-plan {
+    border-top: 1px solid var(--nre-hairline);
+  }
+  .nre-pricing-plan--featured,
+  .nre-pricing-plan--featured + .nre-pricing-plan {
+    border-top-color: var(--nre-black);
+  }
+  .nre-pricing-product__foot {
+    flex-direction: column;
+  }
+  .nre .nre-pricing-product__foot .nre-btn {
+    border-width: 1px 0 0;
+  }
+  .nre-pcalc__block,
+  .nre-pcalc__breakdown h4,
+  .nre-pcalc__row,
+  .nre-pcalc__info {
+    padding-inline: 20px;
+  }
+  .nre-pcalc__bar {
+    padding-left: 20px;
+  }
+}

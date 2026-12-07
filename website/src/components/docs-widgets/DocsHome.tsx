@@ -9,7 +9,6 @@ import {
 // @ts-expect-error - Docusaurus theme component
 import CodeBlock from "@theme/CodeBlock";
 import { FeatureShowcase } from "../feature-showcase";
-import { DotPattern } from "../ui/dot-pattern";
 
 const codeExample = `import { VoltAgent, Agent } from "@voltagent/core";
 import { honoServer } from "@voltagent/server-hono";
@@ -53,106 +52,68 @@ const quickLinks = [
 
 export default function DocsHome() {
   return (
-    <div className="docs-home -mt-8 max-w-7xl mx-auto md:px-4">
-      <DotPattern dotColor="#94a3b8" dotSize={1.2} spacing={20} />
-      {/* Hero Section - Centered */}
-      <div className="text-center pt-8 md:pt-16 pb-8 md:pb-12 mb-4 md:mb-8 overflow-visible">
-        <div
-          className="text-2xl sm:text-3xl md:text-5xl lg:text-6xl font-semibold mb-4 md:mb-6 leading-normal pb-2"
-          style={{
-            background: "linear-gradient(to right, #ffffff, #a1a1aa)",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
-            backgroundClip: "text",
-            lineHeight: 1.2,
-          }}
-        >
+    <div className="docs-home nd-home">
+      {/* Hero: dark version of the DESIGN.md section head */}
+      <div className="nd-home__hero">
+        <p className="nd-home__kicker">Documentation</p>
+        <h1 className="nd-home__title">
           Build · Observe · Automate · Ship
           <br />
           AI Agents
-        </div>
-        <div className="text-sm sm:text-base md:text-lg text-white max-w-xl mx-auto px-2">
-          AI Agent Engineering Platform for <span className="text-[#b2b2b2]">development</span>,{" "}
-          <span className="text-[#b2b2b2]">observability</span>,{" "}
-          <span className="text-[#b2b2b2]">evaluation</span>, and{" "}
-          <span className="text-[#b2b2b2]">deployment</span> in one place.
-        </div>
+        </h1>
+        <p className="nd-home__lead">
+          AI Agent Engineering Platform for <span>development</span>, <span>observability</span>,{" "}
+          <span>evaluation</span>, and <span>deployment</span> in one place.
+        </p>
       </div>
 
       {/* VoltAgent Core Section */}
-      <div className="mb-8 md:mb-12">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mb-3">
-          <div className="flex items-center gap-2">
-            <CodeBracketIcon className="w-5 h-5 md:w-6 md:h-6 text-[#00d992]" />
-            <span className="text-xl md:text-2xl font-semibold text-white">Core</span>
-          </div>
-          <span className="px-2 py-0.5 text-xs md:text-sm rounded-full bg-zinc-800/80 text-zinc-300 border border-zinc-700/50">
-            Open Source TypeScript Framework
-          </span>
+      <section className="nd-home__section">
+        <div className="nd-home__head">
+          <CodeBracketIcon className="nd-home__icon" strokeWidth={1.2} />
+          <h2 className="nd-home__name">Core</h2>
+          <span className="nd-home__tag">Open Source TypeScript Framework</span>
         </div>
-        <p className="docs-home-description text-sm md:text-base mb-4 text-zinc-400">
+        <p className="docs-home-description nd-home__desc">
           Everything you need to build production-ready AI agents in TypeScript.
         </p>
 
         {/* Feature Badges */}
-        <div className="flex flex-wrap gap-1.5 md:gap-2 mb-4 md:mb-6">
+        <div className="nd-home__chips">
           {coreFeatures.map((feature) => (
-            <span
-              key={feature}
-              className="px-2 md:px-3 py-0.5 md:py-1 text-xs md:text-sm rounded-full bg-zinc-800/50 text-zinc-300 border border-zinc-700/50"
-            >
+            <span key={feature} className="nd-home__chip">
               {feature}
             </span>
           ))}
-          <span className="px-2 md:px-3 py-0.5 md:py-1 text-xs md:text-sm rounded-full bg-zinc-800/50 text-zinc-500 border border-zinc-700/50">
-            and more...
-          </span>
+          <span className="nd-home__chip nd-home__chip--more">and more...</span>
         </div>
 
         {/* Code Block */}
         <CodeBlock language="typescript">{codeExample}</CodeBlock>
+      </section>
+
+      <div className="nd-home__links">
+        {quickLinks.map((link) => (
+          <Link key={link.title} to={link.href} className="nd-home__link">
+            <link.icon className="nd-home__icon" strokeWidth={1.2} />
+            <span className="nd-home__link-title">{link.title}</span>
+            <span className="nd-home__link-desc">{link.description}</span>
+          </Link>
+        ))}
       </div>
-      <div className="my-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">
-          {quickLinks.map((link) => (
-            <div
-              key={link.title}
-              className="group p-3 md:p-4 rounded-lg !border !border-solid !border-zinc-800 transition-all duration-200"
-            >
-              <div className="flex items-start gap-2 md:gap-3">
-                <link.icon className="w-4 h-4 md:w-5 md:h-5 text-[#00d992] flex-shrink-0 mt-0.5" />
-                <Link
-                  to={link.href}
-                  className="text-white font-medium hover:text-emerald-400 transition-colors no-underline hover:no-underline"
-                >
-                  <div className="flex text-white flex-col">
-                    <span className="text-sm md:text-base">{link.title}</span>
-                    <span className="text-[#b2b2b2] text-xs md:text-sm mt-1">
-                      {link.description}
-                    </span>
-                  </div>
-                </Link>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+
       {/* VoltOps Console Section */}
-      <div className="my-8 md:my-12 bg-black">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mb-3">
-          <div className="flex items-center gap-2">
-            <Squares2X2Icon className="w-5 h-5 md:w-6 md:h-6 text-[#00d992]" />
-            <span className="text-xl md:text-2xl font-semibold text-white">VoltOps Console</span>
-          </div>
-          <span className="px-2 py-0.5 text-xs md:text-sm rounded-full bg-zinc-800/80 text-zinc-300 border border-zinc-700/50">
-            Cloud / Self-Hosted Platform
-          </span>
+      <section className="nd-home__section">
+        <div className="nd-home__head">
+          <Squares2X2Icon className="nd-home__icon" strokeWidth={1.2} />
+          <h2 className="nd-home__name">VoltOps Console</h2>
+          <span className="nd-home__tag">Cloud / Self-Hosted Platform</span>
         </div>
-        <p className="docs-home-description text-sm md:text-base mb-4 text-zinc-400">
+        <p className="docs-home-description nd-home__desc">
           Enterprise-grade platform to take AI agents from development to production.
         </p>
         {/* Feature Showcase - Full Width */}
-        <div className="my-6 md:my-12 relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] w-screen max-w-none px-2 md:px-8">
+        <div className="nd-home__showcase">
           <FeatureShowcase />
         </div>
         {/*   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -175,9 +136,7 @@ export default function DocsHome() {
             </Link>
           ))}
         </div> */}
-      </div>
-
-      {/* Quick Links Section */}
+      </section>
     </div>
   );
 }

@@ -316,7 +316,6 @@ Here's what happens behind the scenes when you add VoltOps observability to your
 
 <ZoomableMermaid
 chart={`
-%%{init: {'theme':'base', 'themeVariables': {'primaryColor': '#10b981', 'primaryTextColor': '#10b981', 'primaryBorderColor': '#10b981', 'lineColor': '#10b981', 'secondaryColor': '#ecfdf5', 'tertiaryColor': '#d1fae5', 'background': '#ffffff', 'mainBkg': '#ecfdf5', 'secondBkg': '#d1fae5', 'tertiaryBkg': '#a7f3d0'}}}%%
 sequenceDiagram
 participant Dev as Developer
 participant App as Your App

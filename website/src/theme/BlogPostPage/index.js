@@ -1,12 +1,12 @@
 import React from "react";
 
+import { translate } from "@docusaurus/Translate";
 import { HtmlClassNameProvider, ThemeClassNames } from "@docusaurus/theme-common";
 import { BlogPostProvider, useBlogPost } from "@docusaurus/theme-common/internal";
-import { BlogPostPageView } from "@site/src/components/blog/blog-post-page";
+import { BlogPostPageView, SimilarBlogs } from "@site/src/components/blog/blog-post-page";
+import { BlogPager } from "@site/src/components/nre-landing/BlogChrome";
 import BlogLayout from "@theme/BlogLayout";
 import BlogPostPageMetadata from "@theme/BlogPostPage/Metadata";
-import BlogPostPaginator from "@theme/BlogPostPaginator";
-import TOC from "@theme/TOC";
 import Unlisted from "@theme/Unlisted";
 import clsx from "clsx";
 
@@ -20,22 +20,52 @@ function BlogPostPageContent({ children }) {
   } = frontMatter;
 
   return (
-    <BlogLayout
-      toc={
-        !hideTableOfContents && toc.length > 0 ? (
-          <TOC
-            toc={toc}
-            minHeadingLevel={tocMinHeadingLevel}
-            maxHeadingLevel={tocMaxHeadingLevel}
-          />
-        ) : undefined
-      }
-    >
-      {unlisted && <Unlisted />}
+    <BlogLayout>
+      {unlisted && (
+        <div className="nre-blog-notice">
+          <Unlisted />
+        </div>
+      )}
 
-      <BlogPostPageView>{children}</BlogPostPageView>
+      <BlogPostPageView
+        toc={!hideTableOfContents && toc.length > 0 ? toc : undefined}
+        minHeadingLevel={tocMinHeadingLevel}
+        maxHeadingLevel={tocMaxHeadingLevel}
+      >
+        {children}
+      </BlogPostPageView>
 
-      {(nextItem || prevItem) && <BlogPostPaginator nextItem={nextItem} prevItem={prevItem} />}
+      <SimilarBlogs />
+
+      <BlogPager
+        ariaLabel={translate({
+          id: "theme.blog.post.paginator.navAriaLabel",
+          message: "Blog post page navigation",
+          description: "The ARIA label for the blog posts pagination",
+        })}
+        newer={
+          prevItem && {
+            to: prevItem.permalink,
+            title: prevItem.title,
+            label: translate({
+              id: "theme.blog.post.paginator.newerPost",
+              message: "Newer Post",
+              description: "The blog post button label to navigate to the newer/previous post",
+            }),
+          }
+        }
+        older={
+          nextItem && {
+            to: nextItem.permalink,
+            title: nextItem.title,
+            label: translate({
+              id: "theme.blog.post.paginator.olderPost",
+              message: "Older Post",
+              description: "The blog post button label to navigate to the older/next post",
+            }),
+          }
+        }
+      />
     </BlogLayout>
   );
 }

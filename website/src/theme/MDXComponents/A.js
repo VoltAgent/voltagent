@@ -20,9 +20,25 @@ export const getLinkRel = (URL) => {
 
   const isInternalURL = isInternalUrl(URL);
 
-  if (isInternalURL || URL?.includes("voltagent.dev")) {
+  if (isInternalURL || URL?.includes("voltagent.dev") || isFollowedHost(URL)) {
     rel = "noopener dofollow";
   }
 
   return rel;
+};
+
+/**
+ * Sites the VoltAgent team maintains. Links to them are followed like links
+ * to voltagent.dev.
+ */
+const FOLLOWED_HOSTS = ["getdesign.md"];
+
+const isFollowedHost = (URL) => {
+  const host = /^https?:\/\/([^/?#]+)/i.exec(URL ?? "")?.[1]?.toLowerCase();
+
+  if (!host) {
+    return false;
+  }
+
+  return FOLLOWED_HOSTS.some((followed) => host === followed || host.endsWith(`.${followed}`));
 };

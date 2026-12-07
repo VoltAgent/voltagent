@@ -2,6 +2,7 @@ import { useLocation } from "@docusaurus/router";
 import { useWindowSize } from "@docusaurus/theme-common";
 import DocNavbar from "@site/src/components/doc-navbar";
 import CustomNavbar from "@site/src/components/navbar";
+import { isNreRoute } from "@site/src/components/nre-landing/routes";
 import React from "react";
 
 export default function Navbar() {
@@ -19,8 +20,8 @@ export default function Navbar() {
 
   const isMobile = windowSize === "mobile";
 
-  // The home page renders its own nav (src/components/nre-landing)
-  if (location.pathname === "/") {
+  // Pages in the new design render their own nav (src/components/nre-landing)
+  if (isNreRoute(location.pathname)) {
     return null;
   }
 

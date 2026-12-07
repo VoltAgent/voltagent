@@ -1,111 +1,167 @@
-"use client";
-
+import { BoltIcon, BookOpenIcon, QuestionMarkCircleIcon } from "@heroicons/react/24/outline";
+import type React from "react";
+import { useMemo } from "react";
 import {
-  BoltIcon,
-  BookOpenIcon,
-  BugAntIcon,
-  CreditCardIcon,
-  ExclamationTriangleIcon,
-  QuestionMarkCircleIcon,
-  UserCircleIcon,
-} from "@heroicons/react/24/outline";
-import { useMediaQuery } from "@site/src/hooks/use-media-query";
-import clsx from "clsx";
-import React, { forwardRef, useRef, useState, useEffect, useMemo } from "react";
-import { AnimatedBeam } from "../magicui/animated-beam";
-import { getUseCaseConfig } from "./configs";
+  type DiagramEdge,
+  type DiagramNode,
+  type DiagramStep,
+  FlowDiagram,
+} from "../nre-landing/FlowDiagram";
+import "../nre-landing/usecase.css";
+import { getUseCaseConfig, topicIcon } from "./configs";
 
-// Node component similar to agents-animation
-const Node = React.memo(
-  forwardRef<
-    HTMLDivElement,
-    {
-      className?: string;
-      children?: React.ReactNode;
-      label?: string;
-      description?: string;
-      type?: "center" | "peripheral";
-      nodeId?: string;
-      processing?: boolean;
-    }
-  >(({ className, children, label, description, type = "peripheral", processing = false }, ref) => {
-    const [isHovered, setIsHovered] = useState(false);
-    const isMobile = useMediaQuery("(max-width: 768px)");
+/*
+ * Hero diagram of a use case page, in the DESIGN.md flow-diagram language:
+ * the business topics on top, the agent as the black core, the systems it
+ * reaches below. One request runs at a time: a topic lights up, a particle
+ * travels into the core, the core calls one system and the answer goes back.
+ *
+ * Two drawings share the same nodes and script. The wide one is used from
+ * tablets up; the compact one puts topics and systems in two columns above
+ * the core so the labels stay readable on a phone. CSS shows one of them.
+ */
 
-    if (type === "center") {
-      return (
-        <div className="flex flex-col items-center relative">
-          <div
-            ref={ref}
-            className={clsx(
-              "z-20 flex items-center justify-center rounded-full border-2 border-solid transition-all duration-300 relative overflow-visible",
-              "border-[#00d992] bg-[#00d992]/10 shadow-[0_0_30px_rgba(0,217,146,0.3)]",
-              "hover:scale-110",
-              isMobile ? "size-12" : "size-16",
-              className,
-            )}
-            onMouseEnter={() => setIsHovered(true)}
-            onMouseLeave={() => setIsHovered(false)}
-          >
-            {/* Processing blink (no scale) */}
-            {processing && (
-              <>
-                <div className="pointer-events-none absolute inset-0 rounded-full bg-[#00d992] blur-md opacity-30 animate-[pulse_0.5s_ease-in-out_infinite]" />
-                <div className="pointer-events-none absolute -inset-1 rounded-full border border-[#00d992]/40 animate-[pulse_0.5s_ease-in-out_infinite]" />
-              </>
-            )}
-            <div className="relative z-10 flex items-center justify-center">{children}</div>
-          </div>
-          {label && (
-            <span
-              className={clsx(
-                "mt-2 font-semibold text-[#00d992]",
-                isMobile ? "text-xs" : "text-sm",
-              )}
-            >
-              {label}
-            </span>
-          )}
-          {description && isHovered && (
-            <div className="absolute top-full mt-2 z-50 w-48 rounded-md bg-[#0c2520] border border-solid border-[#113328] p-3 shadow-lg text-xs text-gray-300">
-              {description}
-            </div>
-          )}
-        </div>
-      );
-    }
+type IconType = React.ComponentType<React.SVGProps<SVGSVGElement>>;
+type Item = { id: string; label: string; Icon: IconType };
+type Drawing = {
+  width: number;
+  height: number;
+  nodes: DiagramNode[];
+  edges: DiagramEdge[];
+};
 
-    // Peripheral node with rectangular design
-    return (
-      <div className="relative">
-        <div
-          ref={ref}
-          className={clsx(
-            "z-10 flex items-center gap-2 rounded-md backdrop-blur-sm border border-dashed transition-all duration-300",
-            "border-[#4f5d75] border-opacity-40",
-            "hover:scale-105 hover:bg-[#113328]/30 hover:border-[#00d992]/40",
-            "px-3 py-2",
-            isMobile ? "min-w-[100px]" : "min-w-[120px]",
-            className,
-          )}
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-        >
-          <div className="flex items-center justify-center size-5">{children}</div>
-          <span className="text-xs font-medium text-gray-300 whitespace-nowrap">{label}</span>
-        </div>
+function wideDrawing(topics: Item[], systems: Item[], core: string): Drawing {
+  const W = 800;
+  const H = 520;
+  const NODE_H = 52;
+  const GAP = 40;
+  const TOPIC_Y = 44;
+  const SYSTEM_Y = 424;
+  const CORE = { x: 340, y: 200, w: 120, h: 120 };
+  const BUS_IN = 150;
+  const BUS_OUT = 370;
+  const mid = W / 2;
 
-        {description && isHovered && (
-          <div className="absolute top-full mt-2 z-50 w-48 rounded-md bg-[#0c2520] border border-solid border-[#113328] p-3 shadow-lg text-xs text-gray-300">
-            {description}
-          </div>
-        )}
-      </div>
-    );
-  }),
-);
+  const row = (items: Item[], y: number): DiagramNode[] => {
+    const w = (W - GAP * (items.length - 1)) / items.length;
+    return items.map((item, i) => ({ ...item, x: i * (w + GAP), y, w, h: NODE_H }));
+  };
+  const top = row(topics, TOPIC_Y);
+  const bottom = row(systems, SYSTEM_Y);
 
-Node.displayName = "Node";
+  return {
+    width: W,
+    height: H,
+    nodes: [
+      { id: "cap-topics", kind: "group", x: 0, y: 0, w: 240, h: 30, label: "Topics" },
+      { id: "cap-systems", kind: "group", x: 0, y: 488, w: 240, h: 30, label: "Systems" },
+      ...top,
+      { id: "core", kind: "core", ...CORE, label: core, Icon: BoltIcon },
+      ...bottom,
+    ],
+    edges: [
+      ...top.map((n) => ({
+        id: `in-${n.id}`,
+        pts: [
+          [n.x + n.w / 2, TOPIC_Y + NODE_H],
+          [n.x + n.w / 2, BUS_IN],
+          [mid, BUS_IN],
+          [mid, CORE.y],
+        ] as DiagramEdge["pts"],
+      })),
+      ...bottom.map((n) => ({
+        id: `out-${n.id}`,
+        pts: [
+          [mid, CORE.y + CORE.h],
+          [mid, BUS_OUT],
+          [n.x + n.w / 2, BUS_OUT],
+          [n.x + n.w / 2, SYSTEM_Y],
+        ] as DiagramEdge["pts"],
+      })),
+    ],
+  };
+}
+
+function compactDrawing(topics: Item[], systems: Item[], core: string): Drawing {
+  const W = 360;
+  const COL_W = 164;
+  const NODE_H = 46;
+  const PITCH = 58;
+  const FIRST_Y = 32;
+  const RIGHT_X = W - COL_W;
+  const TRUNK_IN = COL_W + 10;
+  const TRUNK_OUT = RIGHT_X - 10;
+  const rows = Math.max(topics.length, systems.length, 1);
+  const coreY = FIRST_Y + rows * PITCH - (PITCH - NODE_H) + 48;
+  const CORE = { x: (W - 104) / 2, y: coreY, w: 104, h: 104 };
+
+  // No icons here: the columns are narrow and the label needs the room.
+  const column = (items: Item[], x: number): DiagramNode[] =>
+    items.map(({ id, label }, i) => ({
+      id,
+      label,
+      x,
+      y: FIRST_Y + i * PITCH,
+      w: COL_W,
+      h: NODE_H,
+    }));
+  const left = column(topics, 0);
+  const right = column(systems, RIGHT_X);
+
+  return {
+    width: W,
+    height: coreY + CORE.h + 10,
+    nodes: [
+      { id: "cap-topics", kind: "group", x: 0, y: 0, w: COL_W, h: 24, label: "Topics" },
+      { id: "cap-systems", kind: "group", x: RIGHT_X, y: 0, w: COL_W, h: 24, label: "Systems" },
+      ...left,
+      ...right,
+      { id: "core", kind: "core", ...CORE, label: core, Icon: BoltIcon },
+    ],
+    edges: [
+      ...left.map((n) => ({
+        id: `in-${n.id}`,
+        pts: [
+          [COL_W, n.y + NODE_H / 2],
+          [TRUNK_IN, n.y + NODE_H / 2],
+          [TRUNK_IN, coreY],
+        ] as DiagramEdge["pts"],
+      })),
+      ...right.map((n) => ({
+        id: `out-${n.id}`,
+        pts: [
+          [TRUNK_OUT, coreY],
+          [TRUNK_OUT, n.y + NODE_H / 2],
+          [RIGHT_X, n.y + NODE_H / 2],
+        ] as DiagramEdge["pts"],
+      })),
+    ],
+  };
+}
+
+/** One request per topic: topic, core, one system and back. */
+function script(topics: Item[], systems: Item[]): DiagramStep[] {
+  if (!topics.length) return [{ dur: 1 }];
+  return topics.flatMap((topic, i): DiagramStep[] => {
+    const system = systems.length ? systems[i % systems.length] : undefined;
+    const call: DiagramStep[] = system
+      ? [
+          { dur: 1.0, run: [`out-${system.id}`], lit: ["core"] },
+          { dur: 0.7, lit: ["core", system.id] },
+          { dur: 1.0, run: [`~out-${system.id}`], lit: ["core", system.id] },
+        ]
+      : [];
+    return [
+      { dur: 1.4, run: [`in-${topic.id}`], lit: [topic.id] },
+      { dur: 0.5, lit: ["core"] },
+      ...call,
+      { dur: 0.4, lit: ["core"] },
+      { dur: 1.2, run: [`~in-${topic.id}`], lit: ["core"] },
+      { dur: 0.9, lit: [topic.id] },
+      { dur: 0.5 },
+    ];
+  });
+}
 
 interface UseCaseAnimationProps {
   slug: string;
@@ -114,396 +170,54 @@ interface UseCaseAnimationProps {
   systemCapabilities?: string[];
 }
 
-export const UseCaseAnimation = React.memo(function UseCaseAnimation({
+export function UseCaseAnimation({
   slug,
   className,
   businessTopics,
   systemCapabilities,
 }: UseCaseAnimationProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const centerRef = useRef<HTMLDivElement>(null);
-
-  // Create refs for all nodes
-  const nodeRefs = useRef<{ [key: string]: React.RefObject<HTMLDivElement> }>({});
-
-  // Memoize config so effect doesn't restart on every render
-  const config = useMemo(() => getUseCaseConfig(slug), [slug]);
-  const nodeIds = useMemo(() => {
+  const { wide, compact, steps, label } = useMemo(() => {
+    const config = getUseCaseConfig(slug);
+    let topics: Item[];
+    let systems: Item[];
     if (businessTopics && systemCapabilities) {
-      const ids = [];
-      businessTopics.forEach((_, i) => ids.push(`business-${i}`));
-      systemCapabilities.forEach((_, i) => ids.push(`system-${i}`));
-      return ids;
+      topics = businessTopics.map((name, i) => ({
+        id: `business-${i}`,
+        label: name,
+        Icon: topicIcon(name, QuestionMarkCircleIcon),
+      }));
+      systems = systemCapabilities.map((name, i) => ({
+        id: `system-${i}`,
+        label: name,
+        Icon: topicIcon(name, BookOpenIcon),
+      }));
+    } else {
+      // No topics in the page data: split the slug's own nodes over the two rows.
+      const items = config.nodes.map((n) => ({ id: n.id, label: n.label, Icon: n.icon }));
+      const half = Math.ceil(items.length / 2);
+      topics = items.slice(0, half);
+      systems = items.slice(half);
     }
-    return config.nodes.map((n) => n.id);
-  }, [config, businessTopics, systemCapabilities]);
-  const isMobile = useMediaQuery("(max-width: 768px)");
-
-  // Initialize refs for each node
-  nodeIds.forEach((nodeId) => {
-    if (!nodeRefs.current[nodeId]) {
-      nodeRefs.current[nodeId] = React.createRef<HTMLDivElement>();
-    }
-  });
-
-  // Animation state - separate inbound and outbound beams
-  const [activeBeams, setActiveBeams] = useState<{
-    inbound: string[];
-    outbound: string[];
-  }>({
-    inbound: [],
-    outbound: [],
-  });
-
-  // Static paths are handled directly in render, no need for state
-
-  // Center node pulse animation state
-  const [centerPulse, setCenterPulse] = useState(false);
-  // Store inbound paths per node to reuse exactly for outbound
-  const inboundPathsRef = useRef<Record<string, string>>({});
-  const reverseQuadraticPath = (d: string) => {
-    const match = d.match(
-      /M\s*([-\d.]+),([-\d.]+)\s*Q\s*([-\d.]+),([-\d.]+)\s*([-\d.]+),([-\d.]+)/,
-    );
-    if (!match) return undefined;
-    const [, sx, sy, mx, my, ex, ey] = match;
-    return `M ${ex},${ey} Q ${mx},${my} ${sx},${sy}`;
-  };
-
-  // Animation parameters
-  const inboundDuration = 2.5; // Node to center duration
-  const outboundDuration = 1.0; // Center to node duration (faster return)
-  const holdDuration = 0.5; // Wait at center before fanning out
-  const cycleDelay = 0.2; // Very small delay before next cycle for smooth loop
-
-  // Track visibility
-  const [isVisible, setIsVisible] = useState(false);
-
-  // Set up IntersectionObserver
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setIsVisible(entry.isIntersecting);
-      },
-      { threshold: 0.1 },
-    );
-
-    if (containerRef.current) {
-      observer.observe(containerRef.current);
-    }
-
-    return () => {
-      if (containerRef.current) {
-        observer.unobserve(containerRef.current);
-      }
+    const core = config.centerNode.label;
+    const names = (items: Item[]) => items.map((item) => item.label).join(", ");
+    return {
+      wide: wideDrawing(topics, systems, core),
+      compact: compactDrawing(topics, systems, core),
+      steps: script(topics, systems),
+      label: `${core}, the core AI agent orchestrating all operations, takes requests about ${names(
+        topics,
+      )} and works with ${names(systems)}.`,
     };
-  }, []);
-
-  // Create continuous bidirectional animation sequence (self-scheduling)
-  useEffect(() => {
-    if (!isVisible) return; // Don't run animations when not visible
-
-    const timers: NodeJS.Timeout[] = [];
-
-    const runCycle = () => {
-      // Phase 1: Start inbound particle animation
-      setActiveBeams({ inbound: nodeIds, outbound: [] });
-
-      // Phase 2: After inbound animation, pulse center
-      const pulseTimer = setTimeout(() => {
-        setCenterPulse(true);
-
-        // After hold, start outbound particle animation
-        const startOutboundTimer = setTimeout(() => {
-          setActiveBeams({ inbound: nodeIds, outbound: nodeIds });
-          setCenterPulse(false);
-        }, holdDuration * 1000);
-        timers.push(startOutboundTimer);
-      }, inboundDuration * 1000);
-      timers.push(pulseTimer);
-
-      // Phase 3: After outbound completes, clear and restart
-      const restartTimer = setTimeout(
-        () => {
-          // Clear all active beams to reset particle animations
-          setActiveBeams({ inbound: [], outbound: [] });
-
-          // Small delay before restarting the cycle
-          const delayedRestart = setTimeout(() => {
-            runCycle();
-          }, cycleDelay * 1000);
-          timers.push(delayedRestart);
-        },
-        (inboundDuration + holdDuration + outboundDuration) * 1000,
-      );
-      timers.push(restartTimer);
-    };
-
-    runCycle();
-
-    return () => {
-      timers.forEach((t) => clearTimeout(t));
-    };
-  }, [nodeIds, isVisible]);
-
-  // Calculate responsive radius
-  const radius = isMobile ? 120 : 180;
+  }, [slug, businessTopics, systemCapabilities]);
 
   return (
-    <div
-      ref={containerRef}
-      className={clsx(
-        "relative flex items-center justify-center",
-        "w-full h-[400px] md:h-[500px]",
-        className,
-      )}
-    >
-      {/* Center Node - VoltAgent */}
-      <div className="absolute" style={{ zIndex: 20 }}>
-        <div className={clsx("transition-all duration-300")}>
-          <Node
-            ref={centerRef}
-            type="center"
-            processing={centerPulse}
-            label={config.centerNode.label}
-            description="Core AI agent orchestrating all operations"
-          >
-            <BoltIcon
-              className={clsx(
-                "text-[#00d992] transition-all duration-300",
-                centerPulse && "drop-shadow-[0_0_20px_rgba(0,217,146,0.8)]",
-                isMobile ? "h-5 w-5" : "h-9 w-9",
-              )}
-            />
-          </Node>
-        </div>
+    <div className={`nre-uc-flow nre-uc-flow--hero${className ? ` ${className}` : ""}`}>
+      <div className="nre-uc-flow__wide">
+        <FlowDiagram {...wide} steps={steps} label={label} />
       </div>
-
-      {/* Peripheral Nodes in circular layout */}
-      {(() => {
-        // Use data from JSON when available
-        if (businessTopics && systemCapabilities) {
-          const iconMap = {
-            // Business topics
-            Billing: CreditCardIcon,
-            "Account Questions": QuestionMarkCircleIcon,
-            "Bug Reports": BugAntIcon,
-            "Lead Qualification": UserCircleIcon,
-            "Sales Research": BookOpenIcon,
-            Outreach: BoltIcon,
-            Invoicing: CreditCardIcon,
-            Expenses: CreditCardIcon,
-            Reporting: BookOpenIcon,
-            "Code Review": BugAntIcon,
-            "CI/CD": BoltIcon,
-            "On-Call Support": ExclamationTriangleIcon,
-            Campaigns: BoltIcon,
-            Content: BookOpenIcon,
-            Analytics: BookOpenIcon,
-            Contracts: BookOpenIcon,
-            Compliance: ExclamationTriangleIcon,
-            "Legal Review": BookOpenIcon,
-            Claims: CreditCardIcon,
-            Underwriting: BookOpenIcon,
-            "Policy Management": BookOpenIcon,
-            Maintenance: BoltIcon,
-            Monitoring: ExclamationTriangleIcon,
-            Safety: ExclamationTriangleIcon,
-            Tutoring: BookOpenIcon,
-            Advising: UserCircleIcon,
-            Administration: BookOpenIcon,
-            Permits: BookOpenIcon,
-            "Public Information": QuestionMarkCircleIcon,
-            Benefits: CreditCardIcon,
-            "API Docs": BookOpenIcon,
-            Changelogs: BookOpenIcon,
-            Tutorials: BookOpenIcon,
-            // System capabilities
-            "Knowledge Base": BookOpenIcon,
-            "CRM System": UserCircleIcon,
-            Escalation: ExclamationTriangleIcon,
-            HRIS: UserCircleIcon,
-            "Policy Engine": ExclamationTriangleIcon,
-            "Enrichment APIs": BoltIcon,
-            "ERP/Accounting": CreditCardIcon,
-            Repos: BookOpenIcon,
-            "Issue Tracker": BugAntIcon,
-            "Observability Stack": ExclamationTriangleIcon,
-            "CRM/CDP": UserCircleIcon,
-            "Analytics Tools": BookOpenIcon,
-            "Content APIs": BookOpenIcon,
-            "Doc Systems": BookOpenIcon,
-            "Claims System": CreditCardIcon,
-            CRM: UserCircleIcon,
-            IoT: BoltIcon,
-            ERP: CreditCardIcon,
-            LMS: BookOpenIcon,
-            SIS: BookOpenIcon,
-            "Case Management": BookOpenIcon,
-            "Build System": BoltIcon,
-          };
-
-          // Create nodes from JSON data
-          const nodes = [
-            ...businessTopics.map((topic, i) => ({
-              id: `business-${i}`,
-              label: topic,
-              icon: iconMap[topic] || QuestionMarkCircleIcon,
-            })),
-            ...systemCapabilities.map((capability, i) => ({
-              id: `system-${i}`,
-              label: capability,
-              icon: iconMap[capability] || BookOpenIcon,
-            })),
-          ];
-
-          return nodes.map((node, index) => {
-            const Icon = node.icon;
-            const angle = (2 * Math.PI * index) / nodes.length - Math.PI / 2;
-            const x = Math.cos(angle) * radius;
-            const y = Math.sin(angle) * radius;
-
-            return (
-              <div
-                key={node.id}
-                className="absolute"
-                style={{
-                  transform: `translate(${x}px, ${y}px)`,
-                  zIndex: 10,
-                }}
-              >
-                <Node ref={nodeRefs.current[node.id]} label={node.label} nodeId={node.id}>
-                  <Icon className="h-4 w-4 text-[#00d992]" />
-                </Node>
-              </div>
-            );
-          });
-        }
-
-        // Default: use config for other cases
-        return config.nodes.map((node, index) => {
-          const Icon = node.icon;
-          const angle = (2 * Math.PI * index) / config.nodes.length - Math.PI / 2;
-          const x = Math.cos(angle) * radius;
-          const y = Math.sin(angle) * radius;
-
-          return (
-            <div
-              key={node.id}
-              className="absolute"
-              style={{
-                transform: `translate(${x}px, ${y}px)`,
-                zIndex: 10,
-              }}
-            >
-              <Node
-                ref={nodeRefs.current[node.id]}
-                label={node.label}
-                description={node.description}
-                nodeId={node.id}
-              >
-                <Icon className="h-4 w-4 text-[#00d992]" />
-              </Node>
-            </div>
-          );
-        });
-      })()}
-
-      {/* Static paths that are always visible */}
-      {nodeIds.map((nodeId) => {
-        if (!nodeRefs.current[nodeId]?.current) return null;
-
-        return (
-          <AnimatedBeam
-            key={`static-${nodeId}`}
-            containerRef={containerRef}
-            fromRef={nodeRefs.current[nodeId]}
-            toRef={centerRef}
-            curvature={0}
-            pathColor="rgba(0, 217, 146, 0.15)"
-            pathWidth={2}
-            pathType="curved"
-            showParticles={false}
-            showPath={true}
-            showGradient={false}
-            onPathComputed={(d) => {
-              inboundPathsRef.current[nodeId] = d;
-            }}
-          />
-        );
-      })}
-
-      {/* Animated Beams - Inbound (Nodes to Center) */}
-      {activeBeams.inbound.map((nodeId) => {
-        if (!nodeRefs.current[nodeId]?.current) return null;
-
-        return (
-          <AnimatedBeam
-            key={`inbound-${nodeId}`}
-            containerRef={containerRef}
-            fromRef={nodeRefs.current[nodeId]}
-            toRef={centerRef}
-            curvature={0}
-            gradientStartColor="#00d992"
-            gradientStopColor="#00d992"
-            pathColor="rgba(0, 217, 146, 0)"
-            pathWidth={2}
-            pathType="curved"
-            showParticles={true}
-            showPath={false}
-            showGradient={false}
-            particleSize={3}
-            particleSpeed={inboundDuration}
-            particleColor="#00d992"
-            particleCount={2}
-            particleDirection="forward"
-            duration={inboundDuration}
-            delay={0}
-            particleDuration={inboundDuration}
-          />
-        );
-      })}
-
-      {/* Animated Beams - Outbound (Center to Nodes) */}
-      {activeBeams.outbound.map((nodeId) => {
-        if (!nodeRefs.current[nodeId]?.current) return null;
-
-        const inboundD = inboundPathsRef.current[nodeId];
-        const reversedD = inboundD ? reverseQuadraticPath(inboundD) : undefined;
-
-        return (
-          <AnimatedBeam
-            key={`outbound-${nodeId}`}
-            containerRef={containerRef}
-            fromRef={centerRef}
-            toRef={nodeRefs.current[nodeId]}
-            curvature={80}
-            gradientStartColor="#00d992"
-            gradientStopColor="#00d992"
-            pathColor="rgba(0, 217, 146, 0)"
-            pathWidth={3}
-            pathType="curved"
-            showParticles={true}
-            particleSize={3}
-            particleSpeed={outboundDuration}
-            particleColor="#00d992"
-            particleCount={2}
-            particleDirection="forward"
-            showPath={false}
-            showGradient={false}
-            animateDraw={false}
-            duration={outboundDuration}
-            delay={0}
-            particleDuration={outboundDuration}
-            pathOverride={reversedD}
-          />
-        );
-      })}
-
-      {/* Background decoration */}
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] md:w-[400px] md:h-[400px] rounded-full bg-[#00d992]/5 blur-3xl" />
+      <div className="nre-uc-flow__compact">
+        <FlowDiagram {...compact} steps={steps} label={label} />
       </div>
     </div>
   );
-});
+}

@@ -1,266 +1,215 @@
-import { motion } from "framer-motion";
-import { useState } from "react";
-import styles from "./PricingCalculatorModal.module.css";
+import { XMarkIcon } from "@heroicons/react/24/outline";
+import { type CSSProperties, useEffect, useState } from "react";
+import "../nre-landing/nre.css";
+import "../nre-landing/pricing.css";
 
 interface PricingCalculatorModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+type Plan = "core" | "pro";
+
+const PLANS: Record<
+  Plan,
+  { name: string; label: string; baseCost: number; includedTraces: number; maxTraces: number }
+> = {
+  core: {
+    name: "Core",
+    label: "Core ($50)",
+    baseCost: 50,
+    includedTraces: 50000,
+    maxTraces: 100000,
+  },
+  pro: {
+    name: "Pro",
+    label: "Pro ($250)",
+    baseCost: 250,
+    includedTraces: 250000,
+    maxTraces: 500000,
+  },
+};
+
+/*
+ * Trace cost calculator opened from the pricing page. Drawn in the DESIGN.md
+ * system: a square canvas sheet ruled by hairlines, black for the selected
+ * plan, green for the main action.
+ */
 const PricingCalculatorModal = ({ isOpen, onClose }: PricingCalculatorModalProps) => {
   const [traceCount, setTraceCount] = useState<number>(10000);
-  const [selectedPlan, setSelectedPlan] = useState<"core" | "pro">("core");
+  const [selectedPlan, setSelectedPlan] = useState<Plan>("core");
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
+  const plan = PLANS[selectedPlan];
 
   const calculateCost = () => {
     const traces = traceCount;
-    const planConfig =
-      selectedPlan === "core"
-        ? { baseCost: 50, includedTraces: 50000 }
-        : { baseCost: 250, includedTraces: 250000 };
 
-    if (traces <= planConfig.includedTraces) {
+    if (traces <= plan.includedTraces) {
       return {
-        baseCost: planConfig.baseCost,
+        baseCost: plan.baseCost,
         overageCost: 0,
-        totalCost: planConfig.baseCost,
+        totalCost: plan.baseCost,
         extraTraces: 0,
-        includedTraces: planConfig.includedTraces,
+        includedTraces: plan.includedTraces,
       };
     }
 
-    const extraTraces = traces - planConfig.includedTraces;
+    const extraTraces = traces - plan.includedTraces;
     const overageBlocks = Math.ceil(extraTraces / 5000);
     const overageCost = overageBlocks * 10;
 
     return {
-      baseCost: planConfig.baseCost,
+      baseCost: plan.baseCost,
       overageCost,
-      totalCost: planConfig.baseCost + overageCost,
+      totalCost: plan.baseCost + overageCost,
       extraTraces,
-      includedTraces: planConfig.includedTraces,
+      includedTraces: plan.includedTraces,
     };
   };
 
   const cost = calculateCost();
 
+  const selectPlan = (next: Plan) => {
+    setSelectedPlan(next);
+    if (traceCount > PLANS[next].maxTraces) setTraceCount(PLANS[next].maxTraces);
+  };
+
   if (!isOpen) return null;
 
+  const fill = `${(traceCount / plan.maxTraces) * 100}%`;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+    <div className="nre nre-pcalc">
+      <button
+        type="button"
+        className="nre-pcalc__backdrop"
         onClick={onClose}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            onClose();
-          }
-        }}
-        role="button"
-        tabIndex={0}
+        aria-label="Close calculator"
+        tabIndex={-1}
       />
 
-      {/* Modal */}
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        transition={{ duration: 0.2 }}
-        className="relative w-full max-w-md bg-[#1a1b1e] border border-[#2b2d2f] rounded-xl p-6 shadow-xl"
+      <div
+        className="nre-pcalc__sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="nre-pcalc-title"
       >
-        {/* Header */}
-        <div className="flex justify-between items-center mb-6">
-          <h3 className="text-xl font-bold text-white">Pricing Calculator</h3>
-          <div
+        <div className="nre-pcalc__bar">
+          <h3 id="nre-pcalc-title" className="nre-heading-sm">
+            Pricing Calculator
+          </h3>
+          <button
+            type="button"
+            className="nre-pcalc__close"
             onClick={onClose}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                onClose();
-              }
-            }}
-            className="text-gray-400 hover:text-white transition-colors cursor-pointer"
-            role="button"
-            tabIndex={0}
             aria-label="Close calculator"
           >
-            <svg
-              className="w-6 h-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <title>Close</title>
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </div>
+            <XMarkIcon strokeWidth={1} aria-hidden="true" />
+          </button>
         </div>
 
-        {/* Plan Selector */}
-        <div className="mb-6">
-          <label className="block text-sm font-medium text-gray-300 mb-3">Select Plan:</label>
-          <div className="grid grid-cols-2 gap-2">
-            <div
-              onClick={() => {
-                setSelectedPlan("core");
-                if (traceCount > 100000) setTraceCount(100000);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  setSelectedPlan("core");
-                  if (traceCount > 100000) setTraceCount(100000);
-                }
-              }}
-              role="button"
-              tabIndex={0}
-              className={`p-3 rounded-lg font-medium transition-all cursor-pointer text-center ${
-                selectedPlan === "core"
-                  ? "bg-white text-black"
-                  : "bg-[#2b2d2f] text-gray-300 hover:bg-[#3b3d3f]"
-              }`}
+        <div className="nre-pcalc__block">
+          <p id="nre-pcalc-plan" className="nre-label nre-muted">
+            Select Plan:
+          </p>
+        </div>
+        <div className="nre-tabs nre-pcalc__plans" role="group" aria-labelledby="nre-pcalc-plan">
+          {(Object.keys(PLANS) as Plan[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className={`nre-tab${selectedPlan === key ? " is-active" : ""}`}
+              aria-pressed={selectedPlan === key}
+              onClick={() => selectPlan(key)}
             >
-              Core ($50)
-            </div>
-            <div
-              onClick={() => setSelectedPlan("pro")}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  setSelectedPlan("pro");
-                }
-              }}
-              role="button"
-              tabIndex={0}
-              className={`p-3 rounded-lg font-medium transition-all cursor-pointer text-center ${
-                selectedPlan === "pro"
-                  ? "bg-white text-black"
-                  : "bg-[#2b2d2f] text-gray-300 hover:bg-[#3b3d3f]"
-              }`}
-            >
-              Pro ($250)
-            </div>
-          </div>
+              {PLANS[key].label}
+            </button>
+          ))}
         </div>
 
-        {/* Slider Input */}
-        <div className="mb-6">
-          <label htmlFor="trace-slider" className="block text-sm font-medium text-gray-300 mb-4">
-            Monthly trace usage:{" "}
-            <span className="text-white font-semibold">{traceCount.toLocaleString()}</span> traces
+        <div className="nre-pcalc__block">
+          <label htmlFor="trace-slider" className="nre-pcalc__usage">
+            <span className="nre-label nre-muted">Monthly trace usage:</span>
+            <span className="nre-heading-md">
+              {traceCount.toLocaleString()} <span className="nre-body-md nre-muted">traces</span>
+            </span>
           </label>
-          <div className="relative">
-            <input
-              id="trace-slider"
-              type="range"
-              min={0}
-              max={selectedPlan === "core" ? 100000 : 500000}
-              step={1000}
-              value={traceCount}
-              onChange={(e) => setTraceCount(Number(e.target.value))}
-              className={`w-full h-2 bg-[#2b2d2f] rounded-lg appearance-none cursor-pointer ${styles.rangeSlider}`}
-              style={{
-                background: `linear-gradient(to right, #ffffff 0%, #ffffff ${
-                  (traceCount / (selectedPlan === "core" ? 100000 : 500000)) * 100
-                }%, #2b2d2f ${(traceCount / (selectedPlan === "core" ? 100000 : 500000)) * 100}%, #2b2d2f 100%)`,
-              }}
-            />
-          </div>
-          <div className="flex justify-between text-xs text-gray-400 mt-2">
+          <input
+            id="trace-slider"
+            type="range"
+            min={0}
+            max={plan.maxTraces}
+            step={1000}
+            value={traceCount}
+            onChange={(e) => setTraceCount(Number(e.target.value))}
+            className="nre-pcalc__range"
+            style={{ "--nre-pcalc-fill": fill } as CSSProperties}
+          />
+          <div className="nre-pcalc__scale">
             <span>0</span>
             <span>{selectedPlan === "core" ? "100,000+" : "500,000+"}</span>
           </div>
-          <p className="mt-2 text-xs text-gray-400">
-            Slide to adjust your expected monthly trace count
-          </p>
+          <p className="nre-pcalc__hint">Slide to adjust your expected monthly trace count</p>
         </div>
 
-        {/* Results */}
-        <div className="space-y-4 mb-6">
-          <div className="bg-[#232527] rounded-lg p-4">
-            <h4 className="text-sm font-medium text-white mb-3">Cost Breakdown</h4>
-
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-400">
-                  {selectedPlan === "core" ? "Core" : "Pro"} Plan Base
-                </span>
-                <span className="text-white font-medium">${cost.baseCost}</span>
-              </div>
-
-              <div className="flex justify-between">
-                <span className="text-gray-400">Included traces</span>
-                <span className="text-white font-medium">
-                  {cost.includedTraces.toLocaleString()}
-                </span>
-              </div>
-
-              {cost.extraTraces > 0 && (
-                <div className="border-t border-[#2b2d2f] pt-3 mt-3 space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Extra traces</span>
-                    <span className="text-white font-medium">
-                      {cost.extraTraces.toLocaleString()}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-400">Overage cost</span>
-                    <span className="text-white font-medium">${cost.overageCost}</span>
-                  </div>
-                </div>
-              )}
-
-              <div className="border-t border-[#2b2d2f] pt-3 mt-3">
-                <div className="flex justify-between">
-                  <span className="text-white font-semibold">Total Monthly Cost</span>
-                  <span className="text-white text-lg font-bold">${cost.totalCost}</span>
-                </div>
-              </div>
+        <div className="nre-pcalc__breakdown">
+          <h4 className="nre-label nre-muted">Cost Breakdown</h4>
+          <dl>
+            <div className="nre-pcalc__row">
+              <dt>{plan.name} Plan Base</dt>
+              <dd>${cost.baseCost}</dd>
             </div>
-          </div>
-
-          {/* Pricing info */}
-          <div className="p-3 bg-[#232527] rounded-lg">
-            <p className="text-gray-400 text-xs">
-              <span className="font-medium text-white">Pricing:</span> $
-              {selectedPlan === "core" ? "50" : "250"}/month base + $10 per 5,000 additional traces
-            </p>
-          </div>
+            <div className="nre-pcalc__row">
+              <dt>Included traces</dt>
+              <dd>{cost.includedTraces.toLocaleString()}</dd>
+            </div>
+            {cost.extraTraces > 0 && (
+              <>
+                <div className="nre-pcalc__row">
+                  <dt>Extra traces</dt>
+                  <dd>{cost.extraTraces.toLocaleString()}</dd>
+                </div>
+                <div className="nre-pcalc__row">
+                  <dt>Overage cost</dt>
+                  <dd>${cost.overageCost}</dd>
+                </div>
+              </>
+            )}
+            <div className="nre-pcalc__row nre-pcalc__row--total">
+              <dt>Total Monthly Cost</dt>
+              <dd className="nre-heading-md">${cost.totalCost}</dd>
+            </div>
+          </dl>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex gap-3">
-          <div
-            onClick={onClose}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                onClose();
-              }
-            }}
-            role="button"
-            tabIndex={0}
-            className="flex-1 inline-flex items-center justify-center font-semibold rounded-lg transition-colors px-4 py-3 text-sm bg-[#2b2d2f] text-white hover:bg-[#3b3d3f] cursor-pointer"
-          >
+        <p className="nre-pcalc__info">
+          <span>Pricing:</span> ${selectedPlan === "core" ? "50" : "250"}/month base + $10 per 5,000
+          additional traces
+        </p>
+
+        <div className="nre-pcalc__actions">
+          <button type="button" className="nre-btn nre-btn--dark" onClick={onClose}>
             Close
-          </div>
-          <div
-            onClick={() => window.open("https://console.voltagent.dev", "_blank")}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                window.open("https://console.voltagent.dev", "_blank");
-              }
-            }}
-            role="button"
-            tabIndex={0}
-            className="flex-1 inline-flex items-center justify-center font-semibold rounded-lg transition-colors px-4 py-3 text-sm bg-white text-black hover:bg-gray-200 cursor-pointer"
+          </button>
+          <a
+            href="https://console.voltagent.dev"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="nre-btn nre-btn--primary"
           >
             Get Started
-          </div>
+          </a>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 };

@@ -26,7 +26,6 @@ import {
   RocketLaunchIcon,
   ScaleIcon,
   ShieldCheckIcon,
-  ShoppingCartIcon,
   UserGroupIcon,
   WrenchScrewdriverIcon,
 } from "@heroicons/react/24/outline";
@@ -357,24 +356,6 @@ export default function Navbar() {
                         </div>
                       </div>
                     </Link>
-                    <Link to="/ai-agent-marketplace/" className="no-underline">
-                      <div className="group/item p-1 cursor-pointer flex items-center justify-between transition-all duration-200 rounded-lg mb-2">
-                        <div className="flex items-start">
-                          <ShoppingCartIcon className="w-4 h-4 !text-[#b8b3b0] group-hover/item:!text-emerald-500 transition-all duration-200 mr-3 mt-0.5 flex-shrink-0" />
-                          <div>
-                            <span className="text-sm font-['Inter'] font-normal !text-[#b8b3b0] group-hover/item:!text-emerald-500 transition-all duration-200 block">
-                              Marketplace
-                            </span>
-                            <span className="text-xs font-normal text-[#8a8380] font-['Inter'] leading-[1.2]">
-                              Discover and share AI agents
-                            </span>
-                          </div>
-                        </div>
-                        <span className="px-2 py-0.5 text-xs bg-emerald-400/10 text-emerald-400 rounded-full font-['Inter'] font-normal flex-shrink-0">
-                          Soon
-                        </span>
-                      </div>
-                    </Link>
                     <div className="group/item p-1 cursor-pointer flex items-center justify-between transition-all duration-200 rounded-lg mb-2">
                       <div className="flex items-start">
                         <PuzzlePieceIcon className="w-4 h-4 !text-[#b8b3b0] group-hover/item:!text-emerald-500 transition-all duration-200 mr-3 mt-0.5 flex-shrink-0" />
@@ -696,17 +677,6 @@ export default function Navbar() {
                   <BoltIcon className="w-5 h-5 mr-2 text-emerald-500 transition-all duration-200" />
                   <span className="text-base font-['Inter'] font-normal text-[#b8b3b0] group-hover:text-emerald-500 transition-colors duration-200">
                     VoltAgent
-                  </span>
-                </div>
-              </Link>
-              <Link to="/ai-agent-marketplace/" className="no-underline">
-                <div className="group p-3 cursor-pointer flex items-center transition-all duration-200">
-                  <ShoppingCartIcon className="w-5 h-5 mr-2 text-[#b8b3b0] group-hover:text-emerald-500 transition-all duration-200" />
-                  <span className="text-base font-['Inter'] font-normal text-[#b8b3b0] group-hover:text-emerald-500 transition-colors duration-200">
-                    Marketplace
-                  </span>
-                  <span className="ml-2 px-2 py-0.5 text-xs bg-emerald-400/10 text-emerald-400 rounded-full font-['Inter'] font-normal">
-                    Soon
                   </span>
                 </div>
               </Link>

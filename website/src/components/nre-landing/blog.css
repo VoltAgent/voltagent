@@ -1,0 +1,1472 @@
+/*
+ * Blog styles in the DESIGN.md system: the list, topic and author pages and
+ * the post page. Every selector is scoped under .nre, so the docs and the
+ * rest of the site keep their own theme.
+ */
+
+.nre-blog {
+  /* width of the side column beside a post, and the reading width of the article */
+  --nre-blog-side: 360px;
+  --nre-blog-measure: 760px;
+}
+
+/* ---------- List head ---------- */
+
+/* the long intro stays a short lead: small type on a capped measure */
+.nre-blog-head__lead {
+  max-width: 560px;
+}
+.nre-blog-notice {
+  padding: 20px var(--nre-gutter);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+
+/* ---------- Topic bar ---------- */
+
+/* one row that never wraps: the tags scroll sideways, "More tags" stays at the end */
+.nre-blog-tags__row {
+  display: flex;
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-blog-tags__scroll {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nre-blog-tags__scroll::-webkit-scrollbar {
+  display: none;
+}
+.nre .nre-blog-tags__item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 20px;
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--nre-hairline);
+  border-radius: 0;
+  color: var(--nre-ink);
+  font-size: 14px;
+  line-height: 20px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+/* scrolled to its end, the last tag tucks its rule under the one of "More tags" */
+.nre .nre-blog-tags__scroll > :last-child {
+  margin-right: -1px;
+}
+.nre .nre-blog-tags__item:hover {
+  background: var(--nre-stone);
+}
+.nre a.nre-blog-tags__item.is-active {
+  background: var(--nre-black);
+  border-color: var(--nre-black);
+  color: var(--nre-ink-inverse);
+}
+.nre .nre-blog-tags__more {
+  border-right: 0;
+  border-left: 1px solid var(--nre-hairline);
+}
+.nre-blog-tags__more svg {
+  width: 16px;
+  height: 16px;
+}
+/* the remaining tags: a quiet row of text links with their post counts */
+.nre-blog-tags__rest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  padding: 18px var(--nre-gutter);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-blog-tags__rest[hidden] {
+  display: none;
+}
+.nre .nre-blog-tags__link {
+  display: inline-flex;
+  gap: 8px;
+  border-bottom: 1px solid transparent;
+  color: var(--nre-ink);
+  font-size: 14px;
+  line-height: 20px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.nre .nre-blog-tags__link:hover,
+.nre .nre-blog-tags__link[aria-current="page"] {
+  border-bottom-color: var(--nre-ink);
+}
+.nre-blog-tags__all {
+  margin-left: auto;
+}
+
+/* ---------- Post in a list: article card and lead row ---------- */
+
+.nre-blog-item {
+  position: relative;
+  color: var(--nre-ink);
+  transition: background-color 0.15s ease;
+}
+.nre-blog-item:hover {
+  background: var(--nre-white);
+}
+.nre-blog-cover {
+  --nre-blog-cover-rule: #b9b8b5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  /* the covers are 1200 x 630 social cards and are shown whole */
+  aspect-ratio: 1200 / 630;
+  background: var(--nre-stone);
+}
+.nre-blog-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* covers never bring their own colour. They are drawn white and green on
+     black, so each one is turned into ink artwork on the stone tile. The
+     brightness step clips near-black grounds to the same stone as pure black. */
+  filter: grayscale(1) invert(1) contrast(1.15) brightness(1.12);
+  mix-blend-mode: multiply;
+}
+.nre-blog-cover__bolt {
+  width: 40px;
+  height: 40px;
+  color: var(--nre-ink);
+  opacity: 0.28;
+}
+.nre-blog-item__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.nre-blog-item__meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--nre-ink-muted);
+  font-size: 12px;
+  line-height: 20px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* tags are small stone chips, like the tag component */
+.nre-blog-item__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.nre .nre-blog-item__tags a {
+  position: relative;
+  z-index: 1;
+  padding: 0 6px;
+  background: var(--nre-stone);
+  color: var(--nre-ink);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.nre .nre-blog-item__tags a:hover {
+  background: var(--nre-black);
+  color: var(--nre-ink-inverse);
+}
+.nre-blog-item__meta time {
+  flex: none;
+  margin-left: auto;
+}
+/* the site's global article rules set heading weight with !important */
+.nre .nre-blog-item__title {
+  font-weight: 400 !important;
+}
+/* the title link covers the whole cell */
+.nre-blog-item__title a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.nre-blog-item__desc {
+  color: var(--nre-ink-muted);
+}
+.nre-blog-item__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  color: var(--nre-ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.nre-blog-item__author {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--nre-ink);
+}
+.nre-blog-item__author img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  object-fit: cover;
+  background: var(--nre-stone);
+}
+
+/* article card: cover on top, compact copy below */
+.nre-blog-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow: hidden;
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-blog-card {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -1px -1px 0;
+  border-right: 1px solid var(--nre-hairline);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-blog-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.nre-blog-featured__all {
+  margin-top: 20px;
+}
+.nre-blog-card .nre-blog-cover {
+  /* the page hairline disappears between two stone tiles, so each cover
+     closes its right edge with a darker rule */
+  border-right: 1px solid var(--nre-blog-cover-rule);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-blog-card .nre-blog-item__body {
+  gap: 12px;
+  padding: 20px 24px 20px;
+}
+.nre-blog-card .nre-blog-item__title {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 4px;
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: -0.4px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.nre-blog-card .nre-blog-item__desc {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-bottom: 8px;
+  font-size: 15px;
+  line-height: 22px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* author and reading time close the card on their own hairline */
+.nre-blog-card .nre-blog-item__foot {
+  padding-top: 16px;
+  border-top: 1px solid var(--nre-hairline);
+  font-size: 13px;
+}
+.nre-blog-card .nre-blog-item__foot > span:last-child {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* lead row: the cover beside a copy cell, like a feature row */
+.nre-blog-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-blog-lead .nre-blog-cover {
+  border-right: 1px solid var(--nre-hairline);
+}
+.nre-blog-lead .nre-blog-item__body {
+  gap: 20px;
+  padding: var(--nre-gutter) var(--nre-gutter) 40px;
+}
+.nre-blog-lead .nre-blog-item__meta {
+  font-size: 14px;
+  line-height: 20px;
+}
+.nre-blog-lead .nre-blog-item__title {
+  max-width: 560px;
+}
+.nre-blog-lead .nre-blog-item__desc {
+  max-width: 520px;
+  margin-top: auto;
+  padding-top: 24px;
+}
+.nre-blog-lead .nre-blog-item__foot {
+  margin-top: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--nre-hairline);
+}
+
+/* ---------- Pager ---------- */
+
+.nre-blog-pager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre .nre-blog-pager__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 28px var(--nre-gutter) 36px;
+  color: var(--nre-ink);
+}
+.nre-blog-pager__cell + .nre-blog-pager__cell {
+  border-left: 1px solid var(--nre-hairline);
+}
+.nre-blog-pager__cell--next {
+  align-items: flex-end;
+  text-align: right;
+}
+.nre a.nre-blog-pager__cell:hover {
+  background: var(--nre-stone);
+}
+
+/* ---------- Topics page ---------- */
+
+.nre-blog-topics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow: hidden;
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre .nre-blog-topics__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 -1px -1px 0;
+  padding: 28px var(--nre-gutter) 36px;
+  border-right: 1px solid var(--nre-hairline);
+  border-bottom: 1px solid var(--nre-hairline);
+  color: var(--nre-ink);
+}
+.nre a.nre-blog-topics__cell:hover {
+  background: var(--nre-stone);
+}
+.nre-blog-topics__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.nre .nre-blog-topics__row h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* a stone tag would vanish on the stone hover fill */
+.nre-blog-topics__cell:hover .nre-tag {
+  background: var(--nre-canvas);
+}
+
+/* ---------- Post header ---------- */
+
+.nre-blog-post__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--nre-blog-side);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-blog-post__headline {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: var(--nre-gutter) var(--nre-gutter) 48px;
+}
+.nre .nre-blog-back {
+  margin-bottom: var(--nre-bar-top);
+  color: var(--nre-ink-muted);
+}
+.nre .nre-blog-back:hover {
+  color: var(--nre-ink);
+}
+.nre-blog-post__kicker {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  margin-bottom: 28px;
+}
+.nre-blog-post__kicker a + a::before {
+  content: "/";
+  margin-right: 12px;
+  color: var(--nre-ink-muted);
+  opacity: 0.5;
+}
+.nre .nre-blog-post__kicker a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.nre-blog-post__date {
+  padding-left: 12px;
+  border-left: 1px solid var(--nre-hairline);
+  color: var(--nre-ink-muted);
+}
+/* the global article rules resize h1 with !important on small screens */
+.nre .nre-blog-post__title {
+  max-width: 900px;
+  font-size: 40px !important;
+  font-weight: 400 !important;
+  line-height: 48px !important;
+  letter-spacing: -0.8px;
+}
+.nre-blog-post__meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 20px;
+  min-width: 0;
+  padding: var(--nre-gutter) var(--nre-gutter) 48px;
+  border-left: 1px solid var(--nre-hairline);
+}
+.nre-blog-author {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.nre-blog-author__avatar {
+  flex: none;
+}
+.nre-blog-author__avatar img {
+  display: block;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  background: var(--nre-stone);
+}
+.nre .nre-blog-author__name:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.nre-blog-author__role {
+  color: var(--nre-ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.nre-blog-post__reading {
+  padding-top: 20px;
+  border-top: 1px solid var(--nre-hairline);
+}
+
+/* author page head: the same two cells, the portrait in the side cell */
+.nre-blog-author-head .nre-blog-post__headline > h1 + p {
+  margin-top: 12px;
+}
+.nre .nre-blog-author-head__handle {
+  margin-top: 8px;
+  text-decoration: underline;
+  text-decoration-color: var(--nre-hairline);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.nre .nre-blog-author-head__handle:hover {
+  text-decoration-color: var(--nre-ink);
+}
+.nre-blog-author-head__bio {
+  max-width: 640px;
+  margin-top: 20px;
+}
+.nre-blog-author-head__avatar {
+  display: block;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  background: var(--nre-stone);
+}
+
+/* ---------- Post body: article beside the side column ---------- */
+
+.nre-blog-post__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--nre-blog-side);
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-blog-post__main {
+  min-width: 0;
+  padding: 48px var(--nre-gutter) 72px;
+}
+.nre-blog-post__side {
+  min-width: 0;
+  border-left: 1px solid var(--nre-hairline);
+}
+/* sticks under the 60px nav and scrolls on its own when the list is long */
+.nre-blog-post__side-inner {
+  position: sticky;
+  top: 60px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 60px);
+}
+
+/* table of contents */
+.nre-blog-toc {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--nre-gutter) var(--nre-gutter) 24px;
+}
+.nre-blog-toc__title {
+  flex: none;
+  margin-bottom: 16px;
+}
+.nre-blog-toc > .nre-blog-toc__list {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--nre-hairline) transparent;
+}
+.nre .nre-blog-toc__link {
+  display: block;
+  padding: 5px 0 5px 14px;
+  border-left: 1px solid var(--nre-hairline);
+  color: var(--nre-ink-muted);
+  font-size: 14px;
+  line-height: 20px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.nre .nre-blog-toc__list--nested .nre-blog-toc__link {
+  padding-left: 28px;
+}
+.nre .nre-blog-toc__list--nested .nre-blog-toc__list--nested .nre-blog-toc__link {
+  padding-left: 42px;
+}
+.nre .nre-blog-toc__link:hover {
+  color: var(--nre-ink);
+}
+.nre .nre-blog-toc__link.is-active {
+  border-left-color: var(--nre-ink);
+  box-shadow: inset 1px 0 0 var(--nre-ink);
+  color: var(--nre-ink);
+}
+.nre-blog-toc__link code {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px;
+}
+
+/* the same list behind one row, shown where the side column is gone */
+.nre-blog-toc-m {
+  display: none;
+  margin: -48px calc(var(--nre-gutter) * -1) 40px;
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre-blog-toc-m summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px var(--nre-gutter);
+  list-style: none;
+  cursor: pointer;
+}
+.nre-blog-toc-m summary::-webkit-details-marker {
+  display: none;
+}
+.nre-blog-toc-m summary:hover {
+  background: var(--nre-stone);
+}
+.nre-blog-toc-m summary svg {
+  width: 24px;
+  height: 24px;
+}
+.nre-blog-toc-m__minus,
+.nre-blog-toc-m[open] .nre-blog-toc-m__plus {
+  display: none;
+}
+.nre-blog-toc-m[open] .nre-blog-toc-m__minus {
+  display: block;
+}
+.nre-blog-toc-m nav {
+  padding: 4px var(--nre-gutter) 24px;
+}
+
+/* share links: flush square cells */
+.nre-blog-share {
+  flex: none;
+  padding: 24px var(--nre-gutter) var(--nre-gutter);
+  border-top: 1px solid var(--nre-hairline);
+}
+.nre-blog-post__side-inner > .nre-blog-share:first-child {
+  border-top: 0;
+}
+.nre-blog-share__title {
+  margin-bottom: 12px;
+}
+.nre-blog-share__row {
+  display: flex;
+}
+.nre .nre-blog-share__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 48px;
+  height: 48px;
+  margin-right: -1px;
+  padding: 0 14px;
+  background: transparent;
+  border: 1px solid var(--nre-hairline);
+  border-radius: 0;
+  color: var(--nre-ink);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.nre .nre-blog-share__btn:hover {
+  background: var(--nre-stone);
+}
+.nre-blog-share__btn svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.nre-blog-share--inline {
+  display: none;
+  max-width: var(--nre-blog-measure);
+  margin-top: 48px;
+  padding: 24px 0 0;
+}
+
+/* ---------- Related posts ---------- */
+
+.nre-blog-related__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+  border-bottom: 1px solid var(--nre-hairline);
+}
+.nre .nre-blog-related__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 -1px -1px 0;
+  padding: 28px var(--nre-gutter) 36px;
+  border-right: 1px solid var(--nre-hairline);
+  border-bottom: 1px solid var(--nre-hairline);
+  color: var(--nre-ink);
+}
+.nre a.nre-blog-related__cell:hover {
+  background: var(--nre-stone);
+}
+.nre-blog-related__cell .nre-blog-item__meta {
+  margin-bottom: 14px;
+}
+.nre-blog-related__cell .nre-blog-item__meta time {
+  margin-left: 0;
+}
+
+/* ---------- Article body ---------- */
+
+/*
+ * The site runs Infima in dark mode. Inside the article the Infima variables
+ * are set back to light values, and the text elements written in markdown are
+ * styled one by one. Rules reach only real markdown blocks (paragraphs, lists,
+ * quotes, tables, admonitions, tabs), never the embedded widgets, which keep
+ * their own dark styling. The id is the feed container id; it is in the
+ * selectors because the global blog rules use it with !important.
+ */
+.nre #__blog-post-container {
+  --ifm-font-color-base: var(--nre-ink-muted);
+  --ifm-color-content: var(--nre-ink-muted);
+  --ifm-color-content-secondary: var(--nre-ink-muted);
+  --ifm-heading-color: var(--nre-ink);
+  --ifm-link-color: var(--nre-ink);
+  --ifm-link-hover-color: var(--nre-ink);
+  --ifm-color-primary: var(--nre-ink);
+  --ifm-background-color: var(--nre-canvas);
+  --ifm-background-surface-color: var(--nre-canvas);
+  --ifm-color-emphasis-0: #ffffff;
+  --ifm-color-emphasis-100: var(--nre-canvas);
+  --ifm-color-emphasis-200: var(--nre-hairline);
+  --ifm-color-emphasis-300: var(--nre-hairline);
+  --ifm-color-emphasis-400: #a9aaa7;
+  --ifm-color-emphasis-500: #8a8c89;
+  --ifm-color-emphasis-600: #6c6e6b;
+  --ifm-color-emphasis-700: var(--nre-ink-muted);
+  --ifm-color-emphasis-800: #343735;
+  --ifm-color-emphasis-900: var(--nre-ink);
+  --ifm-color-emphasis-1000: #000000;
+  --ifm-table-border-color: var(--nre-hairline);
+  --ifm-table-stripe-background: transparent;
+  --ifm-table-head-background: var(--nre-stone);
+  --ifm-table-head-color: var(--nre-ink);
+  --ifm-hr-background-color: var(--nre-hairline);
+  --ifm-blockquote-border-color: var(--nre-ink);
+  --ifm-toc-border-color: var(--nre-hairline);
+  --ifm-global-radius: 0;
+  --ifm-code-border-radius: 0;
+  --ifm-pre-border-radius: 0;
+  --ifm-alert-border-radius: 0;
+  --ifm-card-border-radius: 0;
+  --ifm-font-family-base: "Host Grotesk", "Inter", system-ui, sans-serif;
+  --ifm-heading-font-family: "Host Grotesk", "Inter", system-ui, sans-serif;
+  --ifm-font-family-monospace: "IBM Plex Mono", ui-monospace, monospace;
+  --docusaurus-highlighted-code-line-bg: rgba(10, 235, 157, 0.14);
+
+  max-width: var(--nre-blog-measure);
+  color: var(--nre-ink-muted);
+  font-size: 18px;
+  line-height: 30px;
+  overflow-wrap: break-word;
+}
+.nre #__blog-post-container > :first-child {
+  margin-top: 0;
+}
+.nre #__blog-post-container > :last-child {
+  margin-bottom: 0 !important;
+}
+
+/* headings: size and tracking carry the hierarchy, never weight */
+.nre #__blog-post-container > :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--nre-ink);
+  font-family: inherit;
+  font-weight: 400 !important;
+  /* anchors land below the sticky nav */
+  scroll-margin-top: 84px;
+}
+/* the global .markdown rules resize h1 to h3 and restyle links with !important */
+.nre #__blog-post-container > :is(h1, h2) {
+  margin: 56px 0 16px;
+  font-size: 26px !important;
+  line-height: 33.8px !important;
+  letter-spacing: -0.52px;
+}
+.nre #__blog-post-container > h3 {
+  margin: 40px 0 12px;
+  font-size: 22px !important;
+  line-height: 30.8px !important;
+  letter-spacing: -0.66px;
+}
+.nre #__blog-post-container > h4 {
+  margin: 32px 0 8px;
+  font-size: 19px;
+  line-height: 26.6px;
+  letter-spacing: 0;
+}
+.nre #__blog-post-container > :is(h5, h6) {
+  margin: 28px 0 8px;
+  color: var(--nre-ink-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  text-transform: uppercase;
+}
+.nre #__blog-post-container > :is(h1, h2, h3, h4, h5, h6) a {
+  padding-bottom: 0 !important;
+  border-bottom: 0 !important;
+  color: inherit !important;
+}
+.nre #__blog-post-container > :is(h1, h2, h3, h4, h5, h6) a.hash-link {
+  margin-left: 8px;
+  color: var(--nre-ink-muted) !important;
+}
+
+/* paragraphs and lists. The global blog rule colours them with an id and
+   !important, so this one carries one more class to win */
+.nre .nre-blog #__blog-post-container > :is(p, ul, ol),
+.nre
+  .nre-blog
+  #__blog-post-container
+  > :is(ul, ol, blockquote, table, details, .theme-admonition, .tabs-container)
+  :is(p, ul:not(.tabs), ol, li:not(.tabs__item)) {
+  color: var(--nre-ink-muted) !important;
+  font-size: inherit;
+  font-weight: 400;
+  line-height: inherit;
+}
+.nre #__blog-post-container > p {
+  margin: 0 0 24px;
+  font-size: 18px;
+  line-height: 30px;
+}
+.nre #__blog-post-container > :is(ul, ol) {
+  margin: 0 0 24px;
+  padding-left: 22px;
+}
+.nre
+  #__blog-post-container
+  > :is(ul, ol, blockquote, .theme-admonition, details, .tabs-container)
+  :is(ul:not(.tabs), ol) {
+  margin: 8px 0 0;
+  padding-left: 22px;
+}
+.nre #__blog-post-container > ul,
+.nre
+  #__blog-post-container
+  > :is(ul, ol, blockquote, .theme-admonition, details, .tabs-container)
+  ul:not(.tabs) {
+  list-style: square;
+}
+.nre #__blog-post-container > ol,
+.nre
+  #__blog-post-container
+  > :is(ul, ol, blockquote, .theme-admonition, details, .tabs-container)
+  ol {
+  list-style: decimal;
+}
+.nre #__blog-post-container > :is(ul, ol) li {
+  margin: 0;
+  padding-left: 4px;
+}
+.nre #__blog-post-container > :is(ul, ol) li + li {
+  margin-top: 8px;
+}
+.nre #__blog-post-container > :is(ul, ol) li > p {
+  margin: 0;
+}
+.nre #__blog-post-container > :is(ul, ol) li > p + p {
+  margin-top: 8px;
+}
+
+/* inline text. Emphasis is a step in tone, not in weight: body copy is muted
+   ink, strong text and links are full ink. The !important flags answer the
+   global .markdown rules, which set these with !important for the dark theme */
+.nre
+  #__blog-post-container
+  > :is(p, ul, ol, blockquote, table, details, .theme-admonition, .tabs-container)
+  :is(strong, b) {
+  color: var(--nre-ink) !important;
+  font-weight: 400 !important;
+}
+.nre
+  #__blog-post-container
+  > :is(p, ul, ol, blockquote, table, details, .theme-admonition, .tabs-container)
+  a {
+  padding-bottom: 0 !important;
+  border-bottom: 1px solid var(--nre-ink-muted) !important;
+  color: var(--nre-ink) !important;
+  font-weight: 400 !important;
+  text-decoration: none !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.nre
+  #__blog-post-container
+  > :is(p, ul, ol, blockquote, table, details, .theme-admonition, .tabs-container)
+  a:hover {
+  background: var(--nre-stone);
+  border-bottom-color: var(--nre-ink) !important;
+  opacity: 1;
+}
+.nre
+  #__blog-post-container
+  > :is(p, ul, ol, blockquote, table, details, .theme-admonition, .tabs-container, h1, h2, h3, h4, h5, h6)
+  :not(pre)
+  > code,
+.nre #__blog-post-container > :is(p, h1, h2, h3, h4, h5, h6) > code {
+  padding: 1px 6px;
+  background: var(--nre-stone);
+  border: 0;
+  border-radius: 0;
+  color: var(--nre-ink);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.82em;
+  line-height: inherit;
+  vertical-align: baseline;
+}
+
+/* images: whole, square, in a hairline frame */
+.nre #__blog-post-container > :is(p, ul, ol, blockquote, .theme-admonition, .tabs-container) img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 8px 0;
+  padding: 0 !important;
+  background-color: transparent !important;
+  border: 1px solid var(--nre-hairline) !important;
+  border-radius: 0 !important;
+  box-shadow: none;
+}
+.nre #__blog-post-container > :is(p, ul, ol, blockquote, .theme-admonition, .tabs-container) a:has(> img) {
+  border-bottom: 0 !important;
+}
+
+/* quotes, rules, tables */
+.nre #__blog-post-container > blockquote {
+  margin: 32px 0;
+  padding: 2px 0 2px 24px;
+  border-left: 2px solid var(--nre-ink);
+  box-shadow: none;
+  font-size: 19px;
+  line-height: 28px;
+}
+.nre #__blog-post-container > blockquote p {
+  margin: 0;
+}
+.nre #__blog-post-container > blockquote p + p {
+  margin-top: 12px;
+}
+.nre #__blog-post-container > hr {
+  height: 1px;
+  margin: 48px 0;
+  background: var(--nre-hairline);
+  border: 0;
+}
+.nre #__blog-post-container > table {
+  display: block;
+  width: 100%;
+  margin: 32px 0;
+  overflow-x: auto;
+  border: 0;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 22px;
+}
+.nre #__blog-post-container > table tr {
+  background: transparent;
+  border: 0;
+}
+.nre #__blog-post-container > table :is(th, td) {
+  padding: 12px 16px;
+  border: 1px solid var(--nre-hairline);
+  color: var(--nre-ink-muted);
+  text-align: left;
+  vertical-align: top;
+}
+.nre #__blog-post-container > table th {
+  background: var(--nre-stone);
+  color: var(--nre-ink);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  text-transform: uppercase;
+}
+
+/* code blocks: black panels, square, like the code panels of the site */
+.nre #__blog-post-container .theme-code-block {
+  margin: 32px 0;
+  background: var(--nre-black) !important;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--nre-ink-inverse);
+}
+.nre #__blog-post-container .theme-code-block pre {
+  margin: 0;
+  background: transparent !important;
+  border-radius: 0;
+}
+.nre #__blog-post-container .theme-code-block pre code {
+  padding: 20px 24px;
+  background: transparent;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 13px !important;
+  line-height: 21px;
+}
+.nre #__blog-post-container .theme-code-block [class*="codeBlockTitle"] {
+  display: block !important;
+  width: auto !important;
+  margin: 0 !important;
+  padding: 14px 24px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--nre-hairline-inverse) !important;
+  border-radius: 0 !important;
+  color: var(--nre-ink-inverse-muted) !important;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 16px;
+  letter-spacing: 0 !important;
+  text-transform: uppercase;
+}
+.nre #__blog-post-container .theme-code-block .theme-code-block-highlighted-line {
+  box-shadow: inset 2px 0 0 var(--nre-primary);
+}
+.nre #__blog-post-container .theme-code-block button {
+  background: var(--nre-ghost);
+  border-radius: 0;
+  color: var(--nre-ink-inverse-muted);
+}
+.nre #__blog-post-container :is(li, [role="tabpanel"], .theme-admonition) .theme-code-block {
+  margin: 16px 0;
+}
+
+/* mermaid diagrams (fenced blocks and the zoomable widget) are drawn by
+   src/css/mermaid-theme.css: a stone cell with canvas nodes and ink wires */
+
+/* admonitions: one stone block for every kind, the label names it */
+.nre .nre-blog .theme-admonition {
+  display: block !important;
+  margin: 32px 0 !important;
+  padding: 20px 24px 22px !important;
+  background: var(--nre-stone) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--nre-ink-muted) !important;
+  font-size: 16px;
+  line-height: 24px;
+}
+.nre .nre-blog .theme-admonition > :first-child {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px !important;
+  color: var(--nre-ink) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 16px;
+  letter-spacing: 0 !important;
+  text-transform: uppercase !important;
+}
+.nre .nre-blog .theme-admonition > :first-child span {
+  display: inline-flex;
+  margin: 0;
+}
+.nre .nre-blog .theme-admonition svg {
+  width: 16px !important;
+  height: 16px !important;
+  color: var(--nre-ink) !important;
+  fill: currentColor !important;
+}
+.nre .nre-blog .theme-admonition p {
+  margin: 0 !important;
+  font-size: 16px !important;
+  line-height: 24px !important;
+}
+.nre .nre-blog .theme-admonition p + p {
+  margin-top: 10px !important;
+}
+
+/* tabs: hairline cells, the selected one black, flush on the panel below */
+.nre #__blog-post-container .tabs-container {
+  margin: 32px 0;
+}
+.nre #__blog-post-container .tabs {
+  display: flex;
+  gap: 0;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  background: transparent;
+  border: 1px solid var(--nre-hairline);
+  border-bottom: 0;
+  border-radius: 0;
+  list-style: none;
+}
+.nre #__blog-post-container .tabs__item {
+  flex: none;
+  margin: 0;
+  padding: 12px 20px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--nre-ink) !important;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+.nre #__blog-post-container .tabs__item + .tabs__item {
+  border-left: 1px solid var(--nre-hairline);
+}
+.nre #__blog-post-container .tabs__item:hover {
+  background: var(--nre-stone);
+}
+.nre #__blog-post-container .tabs__item--active,
+.nre #__blog-post-container .tabs__item--active:hover {
+  background: var(--nre-black);
+  color: var(--nre-ink-inverse) !important;
+}
+.nre #__blog-post-container .tabs-container > .margin-top--md {
+  margin-top: 0 !important;
+  border-top: 1px solid var(--nre-hairline);
+}
+.nre #__blog-post-container [role="tabpanel"] > :first-child {
+  margin-top: 0;
+}
+.nre #__blog-post-container [role="tabpanel"] > p:first-child {
+  margin-top: 20px;
+}
+
+.nre #__blog-post-container > details {
+  margin: 32px 0;
+  padding: 16px 20px;
+  background: var(--nre-stone);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--nre-ink-muted);
+}
+
+/* ---------- Embedded widgets ---------- */
+
+/*
+ * Interactive widgets (src/components/blog-widgets) are embedded tools. They
+ * keep their own dark interface. Here they only get a black, square, flat
+ * frame so they sit in the article like a code panel. A direct child div of
+ * the article that is not a code block, admonition or tab set is a widget.
+ */
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container) {
+  margin: 32px 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  * {
+  border-radius: 0 !important;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  [class*="shadow"] {
+  box-shadow: none !important;
+}
+/* the dark tools: black ground and frame, and the dark Infima values back.
+   The zoomable mermaid diagram is not one of them: it is a stone cell
+   drawn by src/css/mermaid-theme.css */
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container):not([class^="container_"]) {
+  --ifm-font-color-base: #f2f2f2;
+  --ifm-color-content: #f2f2f2;
+  --ifm-heading-color: #ffffff;
+  --ifm-color-primary: #10b981;
+  --ifm-link-color: #10b981;
+  --ifm-link-hover-color: #10b981;
+  --ifm-background-color: #0a0a0a;
+
+  background-color: var(--nre-black) !important;
+  border-color: var(--nre-black) !important;
+  border-style: solid !important;
+  color: #f2f2f2;
+  font-size: 16px;
+  line-height: 24px;
+}
+/* tools that bring no panel of their own get the panel's inset */
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container):is([class="my-8"], [class="my-6"], :not([class])) {
+  padding: 24px;
+}
+/*
+ * The .nre reset clears margin, padding, list style and colour on headings,
+ * paragraphs and lists and the font on buttons, and it loads after the
+ * Tailwind utilities the widgets are written with. Inside a widget the old
+ * defaults and the utilities the widgets use on those elements are put back.
+ */
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4) {
+  margin: 0 0 0.5rem;
+  color: #ffffff;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  p {
+  margin: 0 0 1rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(ul, ol) {
+  margin: 0 0 1rem;
+  padding-left: 2rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  ul {
+  list-style: disc;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  ol {
+  list-style: decimal;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  button {
+  font-size: 100%;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  button:is(.text-xs, .\!text-xs) {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  button:is(.text-sm, .\!text-sm) {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  button.font-medium {
+  font-weight: 500;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  p.font-medium {
+  font-weight: 500;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  p.font-semibold {
+  font-weight: 600;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).mt-0 {
+  margin-top: 0;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).mt-1 {
+  margin-top: 0.25rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).mt-2 {
+  margin-top: 0.5rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).mt-3 {
+  margin-top: 0.75rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).mb-0 {
+  margin-bottom: 0;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).mb-1 {
+  margin-bottom: 0.25rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).mb-1\.5 {
+  margin-bottom: 0.375rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).mb-2 {
+  margin-bottom: 0.5rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).mb-3 {
+  margin-bottom: 0.75rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).mb-4 {
+  margin-bottom: 1rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).mb-5 {
+  margin-bottom: 1.25rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).mb-6 {
+  margin-bottom: 1.5rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).p-0 {
+  padding: 0;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).pb-2\.5 {
+  padding-bottom: 0.625rem;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).list-none {
+  list-style: none;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).list-disc {
+  list-style-type: disc;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).list-inside {
+  list-style-position: inside;
+  padding-left: 0;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).text-white {
+  color: #ffffff;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).text-gray-300 {
+  color: #d1d5db;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).text-emerald-300 {
+  color: #6ee7b7;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).text-emerald-400 {
+  color: #34d399;
+}
+.nre
+  #__blog-post-container
+  > div:not(.theme-code-block, .theme-admonition, .tabs-container, .docusaurus-mermaid-container)
+  :is(h1, h2, h3, h4, p, ul, ol).text-red-300 {
+  color: #fca5a5;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (min-width: 1920px) {
+  .nre .nre-blog-post__title {
+    font-size: 48px !important;
+    line-height: 56px !important;
+  }
+}
+
+@media (max-width: 1279px) {
+  .nre-blog {
+    --nre-blog-side: 300px;
+  }
+  .nre-blog-grid,
+  .nre-blog-topics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .nre-blog-lead {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 991px) {
+  .nre-blog-grid,
+  .nre-blog-topics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nre-blog-lead {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre-blog-lead .nre-blog-cover {
+    border-right: 0;
+    border-bottom: 1px solid var(--nre-hairline);
+  }
+  .nre-blog-lead .nre-blog-item__desc {
+    margin-top: 0;
+    padding-top: 0;
+  }
+  .nre-blog-post__head,
+  .nre-blog-post__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre-blog-post__meta {
+    padding-bottom: var(--nre-gutter);
+    border-left: 0;
+    border-top: 1px solid var(--nre-hairline);
+  }
+  .nre-blog-post__side {
+    display: none;
+  }
+  .nre-blog-toc-m {
+    display: block;
+  }
+  .nre-blog-share--inline {
+    display: block;
+  }
+  .nre-blog-related__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .nre-blog-grid,
+  .nre-blog-topics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre .nre-blog-tags__item {
+    padding: 0 16px;
+  }
+  .nre .nre-blog-post__title {
+    font-size: 30px !important;
+    line-height: 36px !important;
+  }
+  .nre-blog-post__main {
+    padding-bottom: 56px;
+  }
+  .nre-blog-pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre-blog-pager__cell + .nre-blog-pager__cell {
+    border-left: 0;
+    border-top: 1px solid var(--nre-hairline);
+  }
+  .nre-blog-pager__cell[aria-hidden="true"] {
+    display: none;
+  }
+  .nre #__blog-post-container {
+    font-size: 17px;
+    line-height: 28px;
+  }
+  .nre #__blog-post-container > p {
+    font-size: 17px;
+    line-height: 28px;
+  }
+  .nre #__blog-post-container .theme-code-block,
+  .nre #__blog-post-container .docusaurus-mermaid-container {
+    margin-right: calc(var(--nre-gutter) * -1);
+    margin-left: calc(var(--nre-gutter) * -1);
+  }
+}

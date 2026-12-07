@@ -19,7 +19,6 @@ When an external event occurs (like a new Slack message or Airtable record updat
 <br/>
 
 ```mermaid
-%%{init: {'theme':'dark', 'themeVariables': { 'primaryColor':'#10b981', 'primaryTextColor':'#fff', 'primaryBorderColor':'#10b981', 'lineColor':'#10b981', 'secondaryColor':'#1a1b1e', 'tertiaryColor':'#0f1011', 'background':'#0f1011', 'mainBkg':'#0f1011', 'nodeBorder':'#10b981', 'edgeLabelBackground':'#1a1b1e', 'labelColor':'#10b981'}}}%%
 flowchart LR
     A["External Event<br/><small>Slack, Gmail, GitHub, etc.</small>"]
     B["Trigger Fires<br/><small>Event detected</small>"]

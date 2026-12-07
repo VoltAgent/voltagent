@@ -2,6 +2,7 @@ import Head from "@docusaurus/Head";
 import Layout from "@theme/Layout";
 
 import { NreLanding } from "../components/nre-landing";
+import { NreHeadAssets } from "../components/nre-landing/Chrome";
 
 /**
  * Home page restyled from DESIGN.md (light hairline-grid system).
@@ -19,24 +20,8 @@ export default function Home(): JSX.Element {
         <meta property="og:title" content={title} />
         <meta name="description" content={description} />
         <meta property="og:description" content={description} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@300;400&display=swap"
-        />
-        <style>{`
-          html,
-          body,
-          #__docusaurus,
-          .main-wrapper {
-            background-color: #efeeea !important;
-          }
-          .main-wrapper {
-            max-width: 100% !important;
-          }
-        `}</style>
       </Head>
+      <NreHeadAssets />
       <Layout>
         <main className="flex-1">
           <NreLanding />

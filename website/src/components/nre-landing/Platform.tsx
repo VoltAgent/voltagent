@@ -82,7 +82,7 @@ export function Platform() {
         </div>
       </div>
 
-      <div className="nre-band">
+      <div className="nre-band nre-band--bleed">
         <div className="nre-showcase">
           <div className="nre-tabs nre-tabs--dark" role="tablist" aria-label="Platform features">
             {tabsData.map((t) => (

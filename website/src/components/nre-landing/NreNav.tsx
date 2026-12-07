@@ -23,7 +23,6 @@ import {
   RocketLaunchIcon,
   ScaleIcon,
   ShieldCheckIcon,
-  ShoppingCartIcon,
   UserGroupIcon,
   WrenchScrewdriverIcon,
 } from "@heroicons/react/24/outline";
@@ -118,13 +117,6 @@ const PRODUCTS: Menu = {
           desc: "Build AI agents with TypeScript",
           to: "/docs/",
           Icon: BoltIcon,
-        },
-        {
-          title: "Marketplace",
-          desc: "Discover and share AI agents",
-          to: "/ai-agent-marketplace/",
-          Icon: ShoppingCartIcon,
-          soon: true,
         },
         { title: "Agent Builder", desc: "Build no-code agents", Icon: PuzzlePieceIcon, soon: true },
       ],
