@@ -28,7 +28,9 @@ Keep these packages on the OpenTelemetry JS 2.x line so they share the `@opentel
 In your application (e.g., `src/index.ts`) import the observability class and the OpenTelemetry packages:
 
 ```typescript
-import { Agent, VoltAgent, VoltAgentObservability } from "@voltagent/core";
+import { Agent, VoltAgent, VoltAgentObservability, createTool } from "@voltagent/core";
+import { honoServer } from "@voltagent/server-hono";
+import { z } from "zod";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 ```
@@ -47,19 +49,30 @@ const observability = new VoltAgentObservability({
   spanProcessors: [new BatchSpanProcessor({ exporter: agnostExporter })],
 });
 
+const getWeather = createTool({
+  name: "get_weather",
+  description: "Get the current weather for a city",
+  parameters: z.object({
+    city: z.string().describe("The city to get the weather for"),
+  }),
+  execute: async ({ city }) => ({ city, temperature: 18, condition: "Cloudy" }),
+});
+
 const agent = new Agent({
   name: "my-voltagent-app",
   instructions: "A helpful assistant",
   model: "openai/gpt-4o-mini",
+  tools: [getWeather],
 });
 
 new VoltAgent({
   agents: { agent },
+  server: honoServer(),
   observability,
 });
 ```
 
-If you already use `VoltAgentObservability` with other exporters, add the Agnost AI `BatchSpanProcessor` to the existing `spanProcessors` array.
+If you already use `VoltAgentObservability` with other exporters, add the Agnost AI `BatchSpanProcessor` to the existing `spanProcessors` array. Keep the rest of your `VoltAgent` options, such as `server`, as they are.
 
 Add the required environment variables to your `.env` file:
 
