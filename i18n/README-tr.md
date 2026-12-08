@@ -254,7 +254,7 @@ Hazır gelen `expenseApprovalWorkflow`'u doğrudan VoltOps console üzerinden te
 Daha fazla örnek için [examples deposunu](https://github.com/VoltAgent/voltagent/tree/main/examples) ziyaret edin.
 
 - **[Airtable Agent](https://voltagent.dev/recipes-and-guides/airtable-agent)** - VoltOps action'larıyla yeni kayıtlara tepki verin ve güncellemeleri Airtable'a geri yazın.
-- **[Slack Agent](https://voltagent.dev/recipes-and-guides/slack-agent)** - Kanal mesajlarını karşılayın ve VoltOps Slack action'larıyla yanıt verin.
+- **[Slack Agent](https://voltagent.dev/recipes-and-guides/slack-agent)** - Kanal mesajlarına VoltOps Slack action'larıyla yanıt verin.
 - **[VoltAgent ile ChatGPT Uygulaması](https://voltagent.dev/examples/agents/chatgpt-app)** - VoltAgent'ı MCP üzerinden dağıtın ve ChatGPT Apps'e bağlayın.
 - **[WhatsApp Sipariş Agent'ı](https://voltagent.dev/examples/agents/whatsapp-ai-agent)** - Yemek siparişlerini doğal konuşmayla yöneten bir WhatsApp chatbot'u geliştirin. ([Kaynak](https://github.com/VoltAgent/voltagent/tree/main/examples/with-whatsapp))
 - **[YouTube'dan Blog'a Agent](https://voltagent.dev/examples/agents/youtube-blog-agent)** - MCP araçları kullanan bir supervisor agent ile YouTube videolarını Markdown blog yazılarına dönüştürün. ([Kaynak](https://github.com/VoltAgent/voltagent/tree/main/examples/with-youtube-to-blog))
