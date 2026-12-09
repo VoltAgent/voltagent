@@ -52,7 +52,35 @@ Each piece works on its own. For example, keep `LibSQLMemoryAdapter` for storage
 | Working memory (`conversation` or `user`)    | A private MIND entry per conversation or user                                          |
 | Conversation lists, steps and workflow state | A local cache adapter (`InMemoryStorageAdapter` by default; pass `cache` to change it) |
 
-Reads come from the local cache. When a conversation is not in the cache, for example after a restart, the adapter loads it from MIND once. If MIND cannot be reached, the agent keeps running on the cache and the error goes to `onError`; pass `strict: true` to throw instead.
+Reads come from the local cache. When a conversation is not in the cache, for example after a restart, the adapter loads it from MIND once.
+
+## When MIND is unreachable
+
+`onError` and `strict` are options of `MindStorageAdapter`, set where you create the adapter. They are not the agent's `hooks.onError`, which does not see these errors.
+
+```ts
+import { Memory } from "@voltagent/core";
+import { MindStorageAdapter } from "@astramindapp/voltagent";
+
+const storage = new MindStorageAdapter({
+  strict: false, // default: keep running on the local cache and queue failed writes
+  onError: (error, operation) => {
+    // called for each MIND error, e.g. operation "mirror to MIND"; defaults to console.warn
+  },
+  maxPendingPerConversation: 1000, // queued writes kept per conversation while MIND is down
+});
+
+const memory = new Memory({ storage });
+
+// before the process exits
+await storage.flush();
+```
+
+- **Default (`strict: false`):** the agent keeps answering from the local cache. A write that fails is queued in process memory and retried, in order, with the next write to the same conversation or working memory, or when you call `await storage.flush()`. `storage.pendingWrites` reports how many are waiting. Past `maxPendingPerConversation`, the oldest queued events are dropped and reported to `onError`.
+- **Queued writes are lost if the process exits before they reach MIND.** Call `await storage.flush()` on shutdown. After a restart the adapter can only restore what MIND received.
+- **`strict: true`:** MIND errors are thrown to the caller and nothing is queued, so the caller decides how to retry.
+
+Retrying writes needs `@astramindapp/voltagent` 0.1.1 or later.
 
 ## Learn more
 
