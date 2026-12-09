@@ -197,7 +197,7 @@ export const expenseApprovalWorkflow = createWorkflowChain({
           ...data,
           approved: resumeData.approved,
           approvedBy: resumeData.managerId,
-          finalAmount: resumeData.adjustedAmount || data.amount,
+          finalAmount: resumeData.adjustedAmount ?? data.amount,
         };
       }
 
@@ -276,7 +276,7 @@ VoltOps Console, VoltAgent'ın platform tarafıdır. Gözlemlenebilirlik, otomas
 
 Ayrıntılı izler ve performans metrikleriyle agent çalışma akışını derinlemesine inceleyin.
 
-<img alt="1" src="https://github.com/user-attachments/assets/21c6d05d-f333-4c61-9218-8862d16110fd" />
+<img alt="Gözlemlenebilirlik ve izleme ekranı" src="https://github.com/user-attachments/assets/21c6d05d-f333-4c61-9218-8862d16110fd" />
 
 ### Pano
 
