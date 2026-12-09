@@ -1,5 +1,6 @@
 import { safeStringify } from "@voltagent/internal";
 import type { EmbeddingModel, LanguageModel } from "ai";
+import { isRetiredGatewayTextModel, suggestedModels } from "./minimax-models.cjs";
 import {
   MODEL_PROVIDER_REGISTRY,
   type ModelProviderRegistryEntry,
@@ -115,14 +116,7 @@ const buildTypesContent = (providerModels: Record<string, string[]>): string => 
   const providerLines = Object.entries(providerModels)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([providerId, models]) => {
-      const sorted =
-        providerId === "minimax" || providerId === "minimax-cn"
-          ? [
-              "MiniMax-M3.1-Flash",
-              "MiniMax-M3",
-              ...models.filter((modelId) => !/^MiniMax-M\d/i.test(modelId)).sort(),
-            ]
-          : [...models].sort();
+      const sorted = suggestedModels(providerId, [...models].sort());
       const modelLines = sorted.map((modelId) => `    ${formatStringLiteral(modelId)},`);
       return `  readonly ${formatStringLiteral(providerId)}: readonly [\n${modelLines.join("\n")}\n  ];`;
     });
@@ -163,7 +157,7 @@ const EXTRA_PROVIDER_REGISTRY: ModelProviderRegistryEntry[] = [
     id: "minimax-cn",
     name: "MiniMax (China)",
     npm: "@ai-sdk/openai-compatible",
-    api: "https://api.minimaxi.com/v1",
+    api: "https://api.minimax.cn/v1",
     env: ["MINIMAX_API_KEY"],
     doc: "https://platform.minimaxi.com/docs/api-reference/api-overview",
   },
@@ -266,22 +260,6 @@ const buildRegistryEntryFromModelsDev = (
     env: normalizeEnvList(info.env),
     doc: normalizeOptionalString(info.doc),
   };
-};
-
-// Filter suggestions only; explicit model IDs remain valid in the router.
-const isRetiredGatewayTextModel = (
-  providerId: string,
-  modelId: string,
-  modelInfo: unknown,
-): boolean => {
-  if (providerId !== "openrouter" && providerId !== "opencode") return false;
-  if (!/^(?:minimax\/)?minimax-(?:m\d|01)/i.test(modelId)) return false;
-  const info = isRecord(modelInfo) ? modelInfo : {};
-  const output = isRecord(info.modalities) ? info.modalities.output : undefined;
-  const family = typeof info.family === "string" ? info.family : "";
-  if (/embed/i.test(modelId) || /embed/i.test(family)) return false;
-  if (Array.isArray(output) && !output.includes("text")) return false;
-  return !/^(?:minimax\/)?minimax-(?:m3\.1-flash|m3)(?::free|-free)?$/i.test(modelId);
 };
 
 const fetchModelsDevRegistry = async (): Promise<{
@@ -420,7 +398,7 @@ const buildRegistrySnapshot = (
     const normalizedModels = Array.from(
       new Set(modelsList.map((modelId) => modelId.trim()).filter((modelId) => modelId.length > 0)),
     ).sort();
-    models[normalizedId] = normalizedModels;
+    models[normalizedId] = suggestedModels(normalizedId, normalizedModels);
   }
 
   return {
@@ -477,7 +455,7 @@ const parseRegistrySnapshot = (raw: unknown): RegistrySnapshot | null => {
       ),
     ).sort();
     if (normalizedModels.length > 0) {
-      models[normalizedId] = normalizedModels;
+      models[normalizedId] = suggestedModels(normalizedId, normalizedModels);
     }
   }
 

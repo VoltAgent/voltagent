@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import { safeStringify } from "@voltagent/internal";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as minimaxModels from "./minimax-models.cjs";
 
 const { writes } = vi.hoisted(() => ({ writes: new Map<string, string>() }));
 vi.mock("node:fs/promises", () => ({
@@ -19,20 +20,25 @@ const fixture = {
     id: "minimax",
     npm: "@ai-sdk/openai-compatible",
     api: "https://api.minimax.io/v1",
-    models: { "MiniMax-M2.7": {}, "MiniMax-M3": {}, "speech-02-hd": {} },
+    models: { "MiniMax-M2.7": {}, "MiniMax-M3": {}, "MiniMax-M4": {}, "speech-02-hd": {} },
   },
   "minimax-cn": {
     id: "minimax-cn",
     npm: "@ai-sdk/openai-compatible",
-    api: "https://api.minimaxi.com/v1",
+    api: "https://api.minimax.cn/v1",
     models: { "MiniMax-M2.1": {}, "MiniMax-M3": {} },
   },
   openrouter: {
     id: "openrouter",
+    api: "https://openrouter.example/v1",
+    env: ["OPENROUTER_API_KEY"],
     npm: "@ai-sdk/openai-compatible",
     models: {
       "minimax/minimax-m3.1-flash:free": { modalities: { output: ["text"] } },
       "minimax/minimax-m3": {},
+      "minimax/minimax-m4": {},
+      "minimax-m4": {},
+      "minimax/minimax-m4:free": {},
       "minimax/minimax-m2.7": {},
       "minimax/minimax-01": {},
       "minimax/minimax-m2-her": {},
@@ -43,16 +49,24 @@ const fixture = {
   },
   opencode: {
     id: "opencode",
+    api: "https://opencode.example/v1",
+    env: ["OPENCODE_API_KEY"],
     npm: "@ai-sdk/openai-compatible",
     models: {
       "minimax-m3.1-flash-free": {},
       "minimax-m3": {},
+      "minimax/minimax-m4": {},
       "minimax-m3-free": { status: "deprecated" },
       "minimax-m2.1-free": {},
       "minimax-m2.5": {},
       "minimax-speech-02": { modalities: { output: ["audio"] } },
       "gpt-5-nano": {},
     },
+  },
+  "opencode-go": {
+    id: "opencode-go",
+    npm: "@ai-sdk/openai-compatible",
+    models: { "minimax-m4": {}, "other-model": {} },
   },
   gateway: {
     id: "gateway",
@@ -75,9 +89,9 @@ function modelsFor(content: string, provider: string): string[] {
 function catalogFixture(hasCurrentRoutes: boolean) {
   const data = structuredClone(fixture);
   if (!hasCurrentRoutes) {
-    for (const provider of [data.openrouter, data.opencode]) {
+    for (const provider of [data.openrouter, data.opencode, data["opencode-go"]]) {
       provider.models = Object.fromEntries(
-        Object.entries(provider.models).filter(([id]) => !id.includes("-m3")),
+        Object.entries(provider.models).filter(([id]) => !/-m[34]/.test(id)),
       ) as typeof provider.models;
     }
   }
@@ -87,14 +101,21 @@ function catalogFixture(hasCurrentRoutes: boolean) {
 function checkCatalog(content: string, hasCurrentRoutes = true) {
   expect(modelsFor(content, "minimax")).toEqual([
     "MiniMax-M3.1-Flash",
+    "MiniMax-M4",
     "MiniMax-M3",
     "speech-02-hd",
   ]);
-  expect(modelsFor(content, "minimax-cn")).toEqual(["MiniMax-M3.1-Flash", "MiniMax-M3"]);
+  expect(modelsFor(content, "minimax-cn")).toEqual([
+    "MiniMax-M3.1-Flash",
+    "MiniMax-M4",
+    "MiniMax-M3",
+  ]);
   expect(modelsFor(content, "openrouter")).toEqual([
     "minimax/minimax-m2-audio",
     "minimax/minimax-m2-embed",
-    ...(hasCurrentRoutes ? ["minimax/minimax-m3", "minimax/minimax-m3.1-flash:free"] : []),
+    ...(hasCurrentRoutes
+      ? ["minimax/minimax-m3", "minimax/minimax-m3.1-flash:free", "minimax/minimax-m4"]
+      : []),
     "other-text",
   ]);
   expect(modelsFor(content, "opencode")).toEqual([
@@ -102,6 +123,9 @@ function checkCatalog(content: string, hasCurrentRoutes = true) {
     ...(hasCurrentRoutes ? ["minimax-m3", "minimax-m3.1-flash-free"] : []),
     "minimax-speech-02",
   ]);
+  expect(modelsFor(content, "opencode-go")).toEqual(
+    hasCurrentRoutes ? ["minimax-m4", "other-model"] : ["other-model"],
+  );
   expect(modelsFor(content, "gateway")).toEqual([
     "minimax/minimax-m2.7",
     "other-embed",
@@ -111,6 +135,7 @@ function checkCatalog(content: string, hasCurrentRoutes = true) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   writes.clear();
   (globalThis as Record<string, unknown>).___voltagent_model_provider_registry = undefined;
 });
@@ -128,6 +153,7 @@ describe("MiniMax catalog suggestions", () => {
         console,
         fetch: async () => ({ ok: true, json: async () => catalogFixture(hasCurrentRoutes) }),
         require: (name: string) => {
+          if (name.endsWith("/minimax-models.cjs")) return minimaxModels;
           if (name === "node:path") return path;
           if (name === "node:fs")
             return {
@@ -170,7 +196,14 @@ describe("MiniMax catalog suggestions", () => {
       const snapshot = JSON.parse(
         [...writes.entries()].find(([name]) => name.endsWith(".json"))?.[1] ?? "{}",
       );
-      for (const provider of ["openrouter", "opencode", "gateway"]) {
+      for (const provider of [
+        "minimax",
+        "minimax-cn",
+        "openrouter",
+        "opencode",
+        "opencode-go",
+        "gateway",
+      ]) {
         expect(snapshot.models[provider]).toEqual(modelsFor(types, provider));
       }
     },
@@ -185,20 +218,24 @@ describe("MiniMax catalog suggestions", () => {
     const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
     const registry = ModelProviderRegistry.getInstance();
     await registry.refreshRegistry(true);
-    for (const provider of ["openrouter", "opencode", "custom-gateway"]) {
-      registry.registerProvider(
-        provider,
-        createOpenAICompatible({
-          name: provider,
-          baseURL: "https://example.invalid/v1",
-          apiKey: "test-key",
-        }),
-      );
-      for (const modelId of ["minimax/minimax-m2.7", "minimax-m2.1-free", "custom/model"]) {
-        const model = await registry.resolveLanguageModel(`${provider}/${modelId}`);
-        expect(model.modelId).toBe(modelId);
+    vi.stubEnv("OPENROUTER_API_KEY", "fixture-key");
+    vi.stubEnv("OPENCODE_API_KEY", "fixture-key");
+    for (const provider of ["openrouter", "opencode"]) {
+      for (const id of ["minimax/minimax-m2.7", "minimax-m2.1-free", "custom/model"]) {
+        expect((await registry.resolveLanguageModel(`${provider}/${id}`)).modelId).toBe(id);
       }
     }
+    registry.registerProvider(
+      "custom-gateway",
+      createOpenAICompatible({
+        name: "custom-gateway",
+        baseURL: "https://example.invalid/v1",
+        apiKey: "fixture-key",
+      }),
+    );
+    expect((await registry.resolveLanguageModel("custom-gateway/custom/model")).modelId).toBe(
+      "custom/model",
+    );
   });
 
   it("ships current native models and verified gateway routes", () => {
@@ -207,15 +244,19 @@ describe("MiniMax catalog suggestions", () => {
       "utf8",
     );
     for (const provider of ["minimax", "minimax-cn"]) {
-      expect(modelsFor(content, provider)).toEqual(["MiniMax-M3.1-Flash", "MiniMax-M3"]);
+      expect(modelsFor(content, provider)).toEqual([
+        "MiniMax-M3.1-Flash",
+        "MiniMax-M4",
+        "MiniMax-M3",
+      ]);
     }
     expect(modelsFor(content, "openrouter").filter((id) => id.startsWith("minimax/"))).toEqual([
       "minimax/minimax-m3",
-      "minimax/minimax-m3.1-flash:free",
+      "minimax/minimax-m3.1-flash",
+      "minimax/minimax-m4",
     ]);
     expect(modelsFor(content, "opencode").filter((id) => id.startsWith("minimax-"))).toEqual([
       "minimax-m3",
-      "minimax-m3.1-flash-free",
     ]);
   });
 });

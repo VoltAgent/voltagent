@@ -1103,8 +1103,8 @@ export type ProviderModelsMap = {
     "qwen/qwen3-coder-30b",
   ];
   readonly lucidquery: readonly ["lucidnova-rf1-100b", "lucidquery-nexus-coder"];
-  readonly minimax: readonly ["MiniMax-M3.1-Flash", "MiniMax-M3"];
-  readonly "minimax-cn": readonly ["MiniMax-M3.1-Flash", "MiniMax-M3"];
+  readonly minimax: readonly ["MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3"];
+  readonly "minimax-cn": readonly ["MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3"];
   readonly mistral: readonly [
     "codestral-latest",
     "devstral-2512",
@@ -1427,7 +1427,6 @@ export type ProviderModelsMap = {
     "kimi-k2",
     "kimi-k2-thinking",
     "minimax-m3",
-    "minimax-m3.1-flash-free",
     "qwen3-coder",
   ];
   readonly openrouter: readonly [
@@ -1476,7 +1475,8 @@ export type ProviderModelsMap = {
     "meta-llama/llama-4-scout:free",
     "microsoft/mai-ds-r1:free",
     "minimax/minimax-m3",
-    "minimax/minimax-m3.1-flash:free",
+    "minimax/minimax-m3.1-flash",
+    "minimax/minimax-m4",
     "mistralai/codestral-2508",
     "mistralai/devstral-2512",
     "mistralai/devstral-2512:free",

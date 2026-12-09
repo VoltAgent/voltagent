@@ -105,7 +105,7 @@ describe("MiniMax provider registry", () => {
       throw new Error("Expected minimax-cn provider call to be recorded");
     }
     const config = cnCall[0] as Record<string, unknown>;
-    expect(config.baseURL).toBe("https://api.minimaxi.com/v1");
+    expect(config.baseURL).toBe("https://api.minimax.cn/v1");
     expect(config.apiKey).toBe("test-key-minimax-cn");
   });
 
@@ -150,6 +150,7 @@ describe("MiniMax provider registry", () => {
 
     const modelIds = [
       "MiniMax-M3.1-Flash",
+      "MiniMax-M4",
       "MiniMax-M3",
       "custom-model",
       "MiniMax-M2.7",

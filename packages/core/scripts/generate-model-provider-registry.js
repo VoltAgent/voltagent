@@ -3,6 +3,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { safeStringify } = require("../../internal/dist/utils/index.js");
 
+const {
+  suggestedModels,
+  isRetiredGatewayTextModel,
+} = require("../src/registries/minimax-models.cjs");
+
 const API_URL = "https://models.dev/api.json";
 const OUTPUT_DIR = path.resolve(__dirname, "../src/registries");
 const REGISTRY_PATH = path.join(OUTPUT_DIR, "model-provider-registry.generated.ts");
@@ -30,24 +35,8 @@ const isEmbeddingModel = (modelId, modelInfo) => {
   return id.includes("embed") || id.includes("embedding") || family.includes("embed");
 };
 
-// Filter suggestions only; explicit model IDs remain valid in the router.
-const isRetiredGatewayTextModel = (providerId, modelId, modelInfo) => {
-  if (providerId !== "openrouter" && providerId !== "opencode") return false;
-  if (!/^(?:minimax\/)?minimax-(?:m\d|01)/i.test(modelId)) return false;
-  const output = modelInfo?.modalities?.output;
-  if (isEmbeddingModel(modelId, modelInfo) || (Array.isArray(output) && !output.includes("text"))) {
-    return false;
-  }
-  return !/^(?:minimax\/)?minimax-(?:m3\.1-flash|m3)(?::free|-free)?$/i.test(modelId);
-};
-
 const formatStringLiteral = (value) =>
   `'${String(value).replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
-
-const PROVIDER_MODEL_OVERRIDES = {
-  minimax: ["MiniMax-M3.1-Flash", "MiniMax-M3"],
-  "minimax-cn": ["MiniMax-M3.1-Flash", "MiniMax-M3"],
-};
 
 async function fetchProviders() {
   const response = await fetch(API_URL);
@@ -103,12 +92,8 @@ async function run() {
     }
   }
 
-  for (const [providerId, models] of Object.entries(PROVIDER_MODEL_OVERRIDES)) {
-    // Replace native text suggestions while retaining nontext catalog entries.
-    providerModels[providerId] = [
-      ...models,
-      ...(providerModels[providerId] || []).filter((modelId) => !/^MiniMax-M\d/i.test(modelId)),
-    ];
+  for (const providerId of ["minimax", "minimax-cn"]) {
+    providerModels[providerId] = suggestedModels(providerId, providerModels[providerId] || []);
   }
 
   const registryContent = `${HEADER}
