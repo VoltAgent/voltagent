@@ -66,6 +66,7 @@ const storage = new MindStorageAdapter({
   strict: false, // default: keep running on the local cache and queue failed writes
   onError: (error, operation) => {
     // called for each MIND error, e.g. operation "mirror to MIND"; defaults to console.warn
+    console.error(`MIND ${operation} failed:`, error);
   },
   maxPendingPerConversation: 1000, // queued writes kept per conversation while MIND is down
 });
@@ -73,14 +74,17 @@ const storage = new MindStorageAdapter({
 const memory = new Memory({ storage });
 
 // before the process exits
-await storage.flush();
+const pending = await storage.flush();
+if (pending > 0) {
+  console.error(`${pending} MIND write(s) still queued; they are lost if the process exits now`);
+}
 ```
 
-- **Default (`strict: false`):** the agent keeps answering from the local cache. A write that fails is queued in process memory and retried, in order, with the next write to the same conversation or working memory, or when you call `await storage.flush()`. `storage.pendingWrites` reports how many are waiting. Past `maxPendingPerConversation`, the oldest queued events are dropped and reported to `onError`.
-- **Queued writes are lost if the process exits before they reach MIND.** Call `await storage.flush()` on shutdown. After a restart the adapter can only restore what MIND received.
-- **`strict: true`:** MIND errors are thrown to the caller and nothing is queued, so the caller decides how to retry.
+- **Default (`strict: false`):** the agent keeps answering from the local cache. A write that fails is queued in process memory and retried with the next write to the same conversation or working memory, or when you call `await storage.flush()`. Conversation events are retried in order. For working memory only the newest version is kept: once a newer version reaches MIND, an older queued one is dropped and never written over it. `storage.pendingWrites` reports how many are waiting. Past `maxPendingPerConversation`, the oldest queued events are dropped and reported to `onError`.
+- **Queued writes are lost if the process exits before they reach MIND.** Call `await storage.flush()` on shutdown. It resolves to the number of writes still queued; if that is above 0, those writes did not reach MIND, so retry or report them instead of treating the shutdown as clean. After a restart the adapter can only restore what MIND received.
+- **`strict: true`:** MIND errors are thrown to the caller and nothing is queued. This applies when you call `Memory` or the adapter directly. Inside agent calls, VoltAgent's `MemoryManager.saveMessage` logs storage errors and does not rethrow them, so in strict mode a failed message write is neither queued nor retried, and the agent caller does not see the error. Use the default mode for agents.
 
-Retrying writes needs `@astramindapp/voltagent` 0.1.1 or later.
+Retrying writes needs `@astramindapp/voltagent` 0.1.1 or later. Use 0.1.2 or later: in 0.1.1 an older working-memory version that failed could stay queued after a newer one was saved, and a later `flush()` wrote the older one back.
 
 ## Learn more
 
