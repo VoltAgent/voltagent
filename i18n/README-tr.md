@@ -197,7 +197,7 @@ export const expenseApprovalWorkflow = createWorkflowChain({
           ...data,
           approved: resumeData.approved,
           approvedBy: resumeData.managerId,
-          finalAmount: resumeData.adjustedAmount ?? data.amount,
+          finalAmount: resumeData.adjustedAmount || data.amount,
         };
       }
 
