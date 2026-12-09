@@ -303,8 +303,9 @@ describe("Message Helpers", () => {
         .addFile("filedata2", "image/png")
         .buildAsArray();
       expect(content).toHaveLength(3);
-      expect(content[1]).toMatchObject({ type: "file", data: "filedata1", mimeType: "text/plain" });
-      expect(content[2]).toMatchObject({ type: "file", data: "filedata2", mimeType: "image/png" });
+      expect(content[1]).toMatchObject({ type: "file", data: "filedata1", mediaType: "text/plain" });
+      expect(content[2]).toMatchObject({ type: "file", data: "filedata2", mediaType: "image/png" });
+      expect(content[1]).not.toHaveProperty("mimeType");
     });
   });
 

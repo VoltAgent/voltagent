@@ -318,8 +318,8 @@ export class MessageContentBuilder {
   /**
    * Add a file part
    */
-  addFile(file: string | Uint8Array, mimeType?: string): this {
-    this.parts.push({ type: "file", data: file, mimeType });
+  addFile(file: string | Uint8Array, mediaType?: string): this {
+    this.parts.push({ type: "file", data: file, mediaType });
     return this;
   }
 
