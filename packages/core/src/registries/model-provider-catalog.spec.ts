@@ -65,8 +65,19 @@ const fixture = {
   },
   "opencode-go": {
     id: "opencode-go",
+    api: "https://go.opencode.example/v1",
+    env: ["OPENCODE_API_KEY"],
     npm: "@ai-sdk/openai-compatible",
-    models: { "minimax-m4": {}, "other-model": {} },
+    models: {
+      "minimax-m3": {},
+      "minimax-m3.1-flash": {},
+      "minimax-m4": {},
+      "minimax-m1": {},
+      "minimax-m2.7": {},
+      "minimax-m3.1-flash-free": {},
+      "minimax-m2-audio": { modalities: { output: ["audio"] } },
+      "other-model": {},
+    },
   },
   gateway: {
     id: "gateway",
@@ -123,9 +134,11 @@ function checkCatalog(content: string, hasCurrentRoutes = true) {
     ...(hasCurrentRoutes ? ["minimax-m3", "minimax-m3.1-flash-free"] : []),
     "minimax-speech-02",
   ]);
-  expect(modelsFor(content, "opencode-go")).toEqual(
-    hasCurrentRoutes ? ["minimax-m4", "other-model"] : ["other-model"],
-  );
+  expect(modelsFor(content, "opencode-go")).toEqual([
+    "minimax-m2-audio",
+    ...(hasCurrentRoutes ? ["minimax-m3", "minimax-m3.1-flash", "minimax-m4"] : []),
+    "other-model",
+  ]);
   expect(modelsFor(content, "gateway")).toEqual([
     "minimax/minimax-m2.7",
     "other-embed",
@@ -220,7 +233,7 @@ describe("MiniMax catalog suggestions", () => {
     await registry.refreshRegistry(true);
     vi.stubEnv("OPENROUTER_API_KEY", "fixture-key");
     vi.stubEnv("OPENCODE_API_KEY", "fixture-key");
-    for (const provider of ["openrouter", "opencode"]) {
+    for (const provider of ["openrouter", "opencode", "opencode-go"]) {
       for (const id of ["minimax/minimax-m2.7", "minimax-m2.1-free", "custom/model"]) {
         expect((await registry.resolveLanguageModel(`${provider}/${id}`)).modelId).toBe(id);
       }

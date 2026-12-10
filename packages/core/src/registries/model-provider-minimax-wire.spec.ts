@@ -18,6 +18,7 @@ describe("MiniMax compatible SDK defaults", () => {
         vi.stubEnv("NODE_ENV", "production");
         vi.stubEnv("MINIMAX_API_KEY", "test-key");
         vi.stubEnv("MINIMAX_BASE_URL", "");
+        vi.stubEnv("MINIMAX_CN_BASE_URL", "");
         vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) => {
           expect(String(url)).toBe(`${baseURL}/chat/completions`);
           expect(new Headers(init?.headers).get("authorization")).toBe("Bearer test-key");

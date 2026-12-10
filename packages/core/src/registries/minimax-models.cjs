@@ -8,6 +8,7 @@ const gatewayRoutes = {
     "minimax/minimax-m4",
   ],
   opencode: ["minimax-m3", "minimax-m3.1-flash-free", "minimax-m4"],
+  "opencode-go": ["minimax-m3", "minimax-m3.1-flash", "minimax-m4"],
 };
 
 function suggestedModels(providerId, models) {

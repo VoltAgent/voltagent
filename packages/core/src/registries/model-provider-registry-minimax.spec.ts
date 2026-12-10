@@ -47,7 +47,7 @@ describe("MiniMax provider registry", () => {
     createOpenAICompatibleCalls = [];
     createAnthropicCalls = [];
     (globalThis as Record<string, unknown>).___voltagent_model_provider_registry = undefined;
-    process.env = { ...originalEnv };
+    process.env = { ...originalEnv, MINIMAX_BASE_URL: "", MINIMAX_CN_BASE_URL: "" };
   });
 
   afterEach(() => {
