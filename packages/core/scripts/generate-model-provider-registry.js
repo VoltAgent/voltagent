@@ -3,6 +3,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { safeStringify } = require("../../internal/dist/utils/index.js");
 
+const {
+  suggestedModels,
+  isRetiredGatewayTextModel,
+} = require("../src/registries/minimax-models.cjs");
+
 const API_URL = "https://models.dev/api.json";
 const OUTPUT_DIR = path.resolve(__dirname, "../src/registries");
 const REGISTRY_PATH = path.join(OUTPUT_DIR, "model-provider-registry.generated.ts");
@@ -64,7 +69,11 @@ async function run() {
     };
 
     const models = Object.entries(info.models)
-      .filter(([, modelInfo]) => !isDeprecatedModel(modelInfo))
+      .filter(
+        ([modelId, modelInfo]) =>
+          !isDeprecatedModel(modelInfo) &&
+          !isRetiredGatewayTextModel(normalizedId, normalizeModelId(modelId), modelInfo),
+      )
       .map(([modelId]) => normalizeModelId(modelId))
       .sort();
 
@@ -81,6 +90,10 @@ async function run() {
     if (embeddingModels.length) {
       providerEmbeddingModels[normalizedId] = embeddingModels;
     }
+  }
+
+  for (const providerId of ["minimax", "minimax-cn"]) {
+    providerModels[providerId] = suggestedModels(providerId, providerModels[providerId] || []);
   }
 
   const registryContent = `${HEADER}

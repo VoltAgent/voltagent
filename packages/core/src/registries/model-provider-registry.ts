@@ -1,5 +1,6 @@
 import { safeStringify } from "@voltagent/internal";
 import type { EmbeddingModel, LanguageModel } from "ai";
+import { isRetiredGatewayTextModel, suggestedModels } from "./minimax-models.cjs";
 import {
   MODEL_PROVIDER_REGISTRY,
   type ModelProviderRegistryEntry,
@@ -115,7 +116,7 @@ const buildTypesContent = (providerModels: Record<string, string[]>): string => 
   const providerLines = Object.entries(providerModels)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([providerId, models]) => {
-      const sorted = [...models].sort();
+      const sorted = suggestedModels(providerId, [...models].sort());
       const modelLines = sorted.map((modelId) => `    ${formatStringLiteral(modelId)},`);
       return `  readonly ${formatStringLiteral(providerId)}: readonly [\n${modelLines.join("\n")}\n  ];`;
     });
@@ -156,7 +157,7 @@ const EXTRA_PROVIDER_REGISTRY: ModelProviderRegistryEntry[] = [
     id: "minimax-cn",
     name: "MiniMax (China)",
     npm: "@ai-sdk/openai-compatible",
-    api: "https://api.minimaxi.com/v1",
+    api: "https://api.minimax.cn/v1",
     env: ["MINIMAX_API_KEY"],
     doc: "https://platform.minimaxi.com/docs/api-reference/api-overview",
   },
@@ -300,7 +301,11 @@ const fetchModelsDevRegistry = async (): Promise<{
     const modelsValue = value.models;
     const modelsObject = isRecord(modelsValue) ? modelsValue : {};
     const models = Object.entries(modelsObject)
-      .filter(([, modelInfo]) => !isDeprecatedModel(modelInfo))
+      .filter(
+        ([modelId, modelInfo]) =>
+          !isDeprecatedModel(modelInfo) &&
+          !isRetiredGatewayTextModel(entry.id, normalizeModelId(modelId), modelInfo),
+      )
       .map(([modelId]) => normalizeModelId(modelId))
       .filter((modelId) => modelId.length > 0)
       .sort();
@@ -393,7 +398,7 @@ const buildRegistrySnapshot = (
     const normalizedModels = Array.from(
       new Set(modelsList.map((modelId) => modelId.trim()).filter((modelId) => modelId.length > 0)),
     ).sort();
-    models[normalizedId] = normalizedModels;
+    models[normalizedId] = suggestedModels(normalizedId, normalizedModels);
   }
 
   return {
@@ -450,7 +455,7 @@ const parseRegistrySnapshot = (raw: unknown): RegistrySnapshot | null => {
       ),
     ).sort();
     if (normalizedModels.length > 0) {
-      models[normalizedId] = normalizedModels;
+      models[normalizedId] = suggestedModels(normalizedId, normalizedModels);
     }
   }
 
