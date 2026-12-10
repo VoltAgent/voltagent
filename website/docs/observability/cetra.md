@@ -6,7 +6,7 @@ sidebar_label: cetra
 
 VoltAgent ships with an OpenTelemetry-based observability layer. You can export VoltAgent spans directly to [cetra](https://cetra.sh), an open-source (MIT core), OpenTelemetry-native LLM and agent observability platform that runs as a single Rust binary (local disk or S3) or on cetra Cloud.
 
-cetra natively recognizes VoltAgent's `voltagent.*` span convention, capturing agent runs, model calls (with tokens and automatic cost calculation), tool executions, `userId`, and `conversationId` (session).
+cetra recognizes VoltAgent's spans and records agent runs, model calls (with token counts and cost), tool executions, and the user and conversation of each run. VoltAgent writes the `userId` and `conversationId` options of a call as the `user.id` and `conversation.id` span attributes, which cetra shows as the trace's user and session.
 
 ## Prerequisites
 
@@ -16,19 +16,19 @@ cetra natively recognizes VoltAgent's `voltagent.*` span convention, capturing a
 ```bash
 OPENAI_API_KEY=your-openai-api-key
 CETRA_API_KEY=sk-cetra-...
-# Optional: set when self-hosting (defaults to cetra Cloud)
-# CETRA_BASE_URL=http://localhost:8080
+# cetra Cloud. When self-hosting, use http://localhost:8080 (the default when unset).
+CETRA_BASE_URL=https://eu1.cetra.sh
 ```
 
 ## Option 1: Using `@cetra-ai/sdk`
 
-Install the cetra TypeScript SDK alongside VoltAgent:
+The cetra TypeScript SDK requires Node.js 22.12 or newer. Install it alongside VoltAgent:
 
 ```bash npm2yarn
 npm install @cetra-ai/sdk
 ```
 
-Initialize cetra with `useGlobalProvider: true` so VoltAgent's default observability uses cetra's tracer provider:
+Initialize cetra with `useGlobalProvider: true` so VoltAgent's default observability uses cetra's tracer provider. In this mode cetra exports only the spans that its default filter recognizes as LLM spans, and VoltAgent's tool spans are not among them, so pass an `exportFilter` that also keeps the spans of VoltAgent's tracer (`@voltagent/core`):
 
 ```typescript
 import { createOpenAI } from "@ai-sdk/openai";
@@ -36,7 +36,15 @@ import { flush, init } from "@cetra-ai/sdk";
 import { Agent, VoltAgent, createTool } from "@voltagent/core";
 import { z } from "zod";
 
-init({ apiKey: process.env.CETRA_API_KEY, useGlobalProvider: true });
+init({
+  apiKey: process.env.CETRA_API_KEY,
+  useGlobalProvider: true,
+  // Keep VoltAgent's spans, the AI SDK's spans and cetra's own spans.
+  exportFilter: (span) => {
+    const scope = span.instrumentationScope.name;
+    return scope.startsWith("@voltagent/") || scope === "ai" || scope === "cetra";
+  },
+});
 
 const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY });
 const weather = createTool({
@@ -62,9 +70,11 @@ await agent.generateText("What's the weather in Paris?", {
 });
 
 await flush();
+// VoltAgent keeps the process alive after the run, so exit explicitly.
+process.exit(0);
 ```
 
-`userId` maps to the trace user and `conversationId` maps to the trace session.
+`userId` becomes the trace's user and `conversationId` its session.
 
 ## Option 2: Plain OTLP/HTTP Exporter (No cetra SDK)
 
@@ -79,7 +89,7 @@ import { Agent, VoltAgent, VoltAgentObservability } from "@voltagent/core";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 
-const baseUrl = process.env.CETRA_BASE_URL ?? "https://eu1.cetra.sh";
+const baseUrl = process.env.CETRA_BASE_URL ?? "http://localhost:8080";
 
 const cetraExporter = new OTLPTraceExporter({
   url: `${baseUrl}/v1/traces`,
@@ -107,6 +117,8 @@ new VoltAgent({
 ## View Traces
 
 Open your cetra project to inspect agent waterfalls, model token counts, tool inputs/outputs, and session timelines.
+
+The model call span records only the token counts of the run's last step. When a run calls tools, the earlier steps are not counted, so the cost shown for multi-step runs is lower than the actual cost.
 
 ![cetra trace timeline waterfall](https://raw.githubusercontent.com/cetra-ai/cetra/main/assets/readme/hero-trace.png)
 
