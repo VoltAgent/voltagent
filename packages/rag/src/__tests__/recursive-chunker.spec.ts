@@ -23,4 +23,41 @@ describe("RecursiveChunker", () => {
     const overlap = chunks.filter((c) => c.label?.includes("overlap"));
     expect(overlap.length).toBeGreaterThan(0);
   });
+
+  it("uses token-based overlap for paragraph chunks", () => {
+    const tokenizer = {
+      tokenize: (text: string) => {
+        const tokens: { value: string; start: number; end: number }[] = [];
+        const regex = /\S+/g;
+
+        for (
+          let match = regex.exec(text);
+          match !== null;
+          match = regex.exec(text)
+        ) {
+          tokens.push({
+            value: match[0],
+            start: match.index,
+            end: match.index + match[0].length,
+          });
+        }
+
+        return tokens;
+      },
+      countTokens: (text: string) => text.match(/\S+/g)?.length ?? 0,
+    };
+
+    const chunker = new RecursiveChunker(tokenizer);
+
+    const chunks = chunker.chunk(
+      "Alpha beta gamma\n\nDelta epsilon zeta",
+      { maxTokens: 10, overlapTokens: 3 },
+    );
+
+    const overlap = chunks.find(
+      (chunk) => chunk.label === "recursive-overlap",
+    );
+
+    expect(overlap?.content).toBe("Delta epsilon zeta");
+  });
 });

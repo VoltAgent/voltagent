@@ -128,7 +128,10 @@ export class RecursiveChunker implements Chunker<RecursiveChunkerOptions> {
         if (i === chunks.length - 1) break;
         const next = chunks[i + 1];
         if (!next) continue;
-        const overlapContent = next.content.slice(0, overlapTokens);
+        const overlapTokenList = tokenizer.tokenize(next.content);
+        const overlapTokenCount = Math.min(overlapTokens, overlapTokenList.length);
+        const overlapEnd = overlapTokenList[overlapTokenCount - 1]?.end ?? 0;
+        const overlapContent = next.content.slice(0, overlapEnd);
         if (overlapContent) {
           smoothed.push({
             id: `${label}-overlap-${i}`,
