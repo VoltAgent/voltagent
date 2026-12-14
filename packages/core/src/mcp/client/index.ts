@@ -350,7 +350,7 @@ export class MCPClient extends SimpleEventEmitter {
     await this.ensureConnected(); // Use original connection check name
 
     try {
-      const { tools } = await this.client.listTools();
+      const tools = await this.listAllToolPages();
 
       const toolDefinitions: Record<string, unknown> = {};
       for (const tool of tools) {
@@ -365,6 +365,22 @@ export class MCPClient extends SimpleEventEmitter {
       this.emitError(error);
       throw error;
     }
+  }
+
+  /** Follows `nextCursor` so a server that paginates `tools/list` returns every tool, not just the first page. */
+  private async listAllToolPages() {
+    const tools: Awaited<ReturnType<Client["listTools"]>>["tools"] = [];
+    const seenCursors = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const page = await this.client.listTools(cursor === undefined ? undefined : { cursor });
+      tools.push(...page.tools);
+      cursor = page.nextCursor;
+      // A server that repeats a cursor would otherwise keep this loop running forever.
+      if (cursor !== undefined && seenCursors.has(cursor)) break;
+      if (cursor !== undefined) seenCursors.add(cursor);
+    } while (cursor !== undefined);
+    return tools;
   }
 
   /**

@@ -432,6 +432,35 @@ describe("MCPClient", () => {
       await expect(client.listTools()).rejects.toThrow("Failed to list tools");
       expect(errorSpy).toHaveBeenCalledWith("error", error);
     });
+
+    it("should follow nextCursor to list tools from every page", async () => {
+      const tool = (name: string) => ({ name, description: "", inputSchema: { type: "object" } });
+      mockListTools
+        .mockReset()
+        .mockResolvedValueOnce({ tools: [tool("tool1")], nextCursor: "page-2" })
+        .mockResolvedValueOnce({ tools: [tool("tool2")], nextCursor: "page-3" })
+        .mockResolvedValueOnce({ tools: [tool("tool3")] });
+
+      const tools = await client.listTools();
+
+      expect(Object.keys(tools)).toEqual(["tool1", "tool2", "tool3"]);
+      expect(mockListTools).toHaveBeenNthCalledWith(1, undefined);
+      expect(mockListTools).toHaveBeenNthCalledWith(2, { cursor: "page-2" });
+      expect(mockListTools).toHaveBeenNthCalledWith(3, { cursor: "page-3" });
+    });
+
+    it("should stop paging when the server repeats a cursor", async () => {
+      const tool = (name: string) => ({ name, description: "", inputSchema: { type: "object" } });
+      mockListTools
+        .mockReset()
+        .mockResolvedValueOnce({ tools: [tool("tool1")], nextCursor: "page-2" })
+        .mockResolvedValue({ tools: [tool("tool2")], nextCursor: "page-2" });
+
+      const tools = await client.listTools();
+
+      expect(Object.keys(tools)).toEqual(["tool1", "tool2"]);
+      expect(mockListTools).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe("getAgentTools", () => {
