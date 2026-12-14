@@ -21,6 +21,14 @@ npm install @opentelemetry/sdk-trace@^2.12 @opentelemetry/exporter-trace-otlp-pr
 
 Keep these packages on the OpenTelemetry JS 2.x line so they share the `@opentelemetry/api` version that VoltAgent uses.
 
+The complete example below also uses `zod` for the tool schema and the Hono server provider. Install them if your application does not have them yet:
+
+```bash npm2yarn
+npm install zod @voltagent/server-hono
+```
+
+If your application uses another server provider, such as `@voltagent/server-elysia`, keep your existing server import and `server` option in place of `honoServer()`.
+
 ## Setup
 
 ### Configure VoltAgent
