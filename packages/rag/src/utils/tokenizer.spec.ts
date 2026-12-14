@@ -50,6 +50,15 @@ describe("createTikTokenizer", () => {
       expect(
         tokens.map(({ start, end }) => source.slice(start, end)).join(""),
       ).toBe(source);
+      expect(
+        tokens.every(
+          ({ start, end }) =>
+            !(/[\uD800-\uDBFF]/.test(source[start - 1] ?? "") &&
+              /[\uDC00-\uDFFF]/.test(source[start] ?? "")) &&
+            !(/[\uD800-\uDBFF]/.test(source[end - 1] ?? "") &&
+              /[\uDC00-\uDFFF]/.test(source[end] ?? "")),
+        ),
+      ).toBe(true);
     }
   });
 });
