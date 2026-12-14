@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { splitIntoParagraphs, splitIntoSentences } from "../utils/text";
-import { createTikTokenizer, sliceByTokenRange, tokenizeWithPositions } from "../utils/tokenizer";
+import { createTikTokenizer, defaultTokenizer, sliceByTokenRange, tokenizeWithPositions } from "../utils/tokenizer";
 
 describe("Tokenizer utils", () => {
   it("tokenizes with positions and slices by range", () => {
@@ -30,5 +30,35 @@ describe("createTikTokenizer", () => {
   it("creates tokenizer with tiktoken encoding", () => {
     const tokenizer = createTikTokenizer();
     expect(tokenizer.countTokens("hello")).toBeGreaterThan(0);
+  });
+
+  it("maps normalized lone-surrogate bytes across the original source", () => {
+    const source = "hello\uD800 world";
+    const tokens = defaultTokenizer.tokenize(source);
+
+    expect(
+      tokens.map(({ start, end }) => source.slice(start, end)).join(""),
+    ).toBe(source);
+    expect(
+      tokens.every(
+        ({ start, end }, index) =>
+          start <= end &&
+          end <= source.length &&
+          (index === 0 || start >= (tokens[index - 1]?.end ?? 0)) &&
+          !(/[\uD800-\uDBFF]/.test(source[start - 1] ?? "") &&
+            /[\uDC00-\uDFFF]/.test(source[start] ?? "")) &&
+          !(/[\uD800-\uDBFF]/.test(source[end - 1] ?? "") &&
+            /[\uDC00-\uDFFF]/.test(source[end] ?? "")),
+      ),
+    ).toBe(true);
+  });
+
+  it("maps emoji and CJK token boundaries back to the source", () => {
+    for (const source of ["🚀hello world", "汉hello world"]) {
+      const tokens = defaultTokenizer.tokenize(source);
+      expect(
+        tokens.map(({ start, end }) => source.slice(start, end)).join(""),
+      ).toBe(source);
+    }
   });
 });

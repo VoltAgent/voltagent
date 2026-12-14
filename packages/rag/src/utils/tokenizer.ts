@@ -43,25 +43,59 @@ export function createTikTokenizer(config?: {
 
   const encode = (text: string): number[] => Array.from(encoding.encode(text));
   const decode = (tokens: number[]): string => encoding.decode(tokens);
+  // js-tiktoken exposes token bytes internally, though they are absent from its public typings.
+  const tokenBytes = (
+    encoding as unknown as {
+      textMap?: Map<number, Uint8Array>;
+      inverseSpecialTokens?: Record<number, Uint8Array>;
+    }
+  );
+
+  const mapUtf8OffsetsToUtf16 = (text: string): number[] => {
+    const byteToSource = new Array<number>(
+      new TextEncoder().encode(text).length + 1,
+    );
+    byteToSource[0] = 0;
+    let byteOffset = 0;
+
+    for (let sourceOffset = 0; sourceOffset < text.length; ) {
+      const codePoint = text.codePointAt(sourceOffset) ?? 0;
+      const sourceLength = codePoint > 0xffff ? 2 : 1;
+      const byteLength =
+        codePoint <= 0x7f
+          ? 1
+          : codePoint <= 0x7ff
+            ? 2
+            : codePoint > 0xffff
+              ? 4
+              : 3;
+
+      for (let i = 0; i < byteLength; i += 1) {
+        byteToSource[byteOffset + i] = sourceOffset;
+      }
+      byteOffset += byteLength;
+      sourceOffset += sourceLength;
+      byteToSource[byteOffset] = sourceOffset;
+    }
+
+    return byteToSource;
+  };
 
   return {
     tokenize: (text: string) => {
       const ids = encode(text);
       const tokens: Token[] = [];
+      const byteToSource = mapUtf8OffsetsToUtf16(text);
+      let byteOffset = 0;
       let previousEnd = 0;
 
-      ids.forEach((id, index) => {
-        const prefix = decode(ids.slice(0, index + 1));
-        let end = 0;
-        while (end < prefix.length && end < text.length && prefix[end] === text[end]) {
-          end += 1;
-        }
-        // Never expose an offset between the two UTF-16 code units of a surrogate pair.
-        if (end > 0 && end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1] ?? "")) {
-          end -= 1;
-        }
-        end = Math.max(previousEnd, end);
-        tokens.push({ value: decode([id]), start: previousEnd, end });
+      ids.forEach((id) => {
+        const bytes =
+          tokenBytes.textMap?.get(id) ?? tokenBytes.inverseSpecialTokens?.[id] ?? [];
+        const start = Math.max(previousEnd, byteToSource[byteOffset] ?? previousEnd);
+        byteOffset += bytes.length;
+        const end = Math.max(start, byteToSource[byteOffset] ?? text.length);
+        tokens.push({ value: decode([id]), start, end });
         previousEnd = end;
       });
 

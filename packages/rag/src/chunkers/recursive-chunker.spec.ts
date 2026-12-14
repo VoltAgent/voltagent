@@ -98,6 +98,15 @@ describe("RecursiveChunker", () => {
     expect(overlap).toBeUndefined();
   });
 
+  it("preserves lone-surrogate source text", () => {
+    const source = "hello\uD800 world";
+    const chunks = new RecursiveChunker(defaultTokenizer).chunk(source, {
+      maxTokens: 1,
+    });
+
+    expect(chunks.map((chunk) => chunk.content).join("")).toBe(source);
+  });
+
   it("floors fractional overlap token counts", () => {
     const chunker = new RecursiveChunker(defaultTokenizer);
 

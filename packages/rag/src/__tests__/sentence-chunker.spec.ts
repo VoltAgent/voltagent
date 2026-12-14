@@ -27,4 +27,11 @@ describe("SentenceChunker", () => {
     const chunker = new SentenceChunker();
     expect(chunker.chunk("   ", { maxTokens: 5 })).toEqual([]);
   });
+
+  it("preserves lone-surrogate source text", () => {
+    const source = "hello\uD800 world.";
+    const chunks = new SentenceChunker().chunk(source, { maxTokens: 1 });
+
+    expect(chunks.map((chunk) => chunk.content).join("")).toBe(source);
+  });
 });
