@@ -133,16 +133,16 @@ export class RecursiveChunker implements Chunker<RecursiveChunkerOptions> {
         const overlapContent = tokenizer.slicePrefixByTokens
           ? tokenizer.slicePrefixByTokens(next.content, overlapTokens)
           : (() => {
-            const overlapTokenList = tokenizer.tokenize(next.content);
-            const overlapTokenCount = Math.min(
-              overlapTokens,
-              overlapTokenList.length,
-           );
-           const overlapEnd =
-            overlapTokenList[overlapTokenCount - 1]?.end ?? 0;
+              const overlapTokenList = tokenizer.tokenize(next.content);
+              const overlapTokenCount = Math.min(
+                overlapTokens,
+                overlapTokenList.length,
+              );
+              const overlapEnd =
+                overlapTokenList[overlapTokenCount - 1]?.end ?? 0;
 
-           return next.content.slice(0, overlapEnd);
-        })();
+              return next.content.slice(0, overlapEnd);
+            })();
         if (overlapContent) {
           smoothed.push({
             id: `${label}-overlap-${i}`,

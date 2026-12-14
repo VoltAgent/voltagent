@@ -32,6 +32,21 @@ describe("RecursiveChunker", () => {
     expect(overlap?.content).toBe("hello \u{1F680}");
   });
 
+  it("avoids invalid overlap for non-round-tripping UTF-16 text", () => {
+    const chunker = new RecursiveChunker(defaultTokenizer);
+
+    const chunks = chunker.chunk("Intro\n\n\uD800hello world", {
+      maxTokens: 100,
+      overlapTokens: 1,
+    });
+
+    const overlap = chunks.find(
+      (chunk) => chunk.label === "recursive-overlap",
+    );
+
+    expect(overlap).toBeUndefined();
+  });
+
   it("floors fractional overlap token counts", () => {
     const chunker = new RecursiveChunker(defaultTokenizer);
 

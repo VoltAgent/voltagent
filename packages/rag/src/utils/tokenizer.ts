@@ -44,7 +44,7 @@ export function createTikTokenizer(config?: {
   const encode = (text: string): number[] => Array.from(encoding.encode(text));
   const decode = (tokens: number[]): string => encoding.decode(tokens);
 
-   return {
+  return {
     tokenize: (text: string) => {
       const ids = encode(text);
       const tokens: Token[] = [];
@@ -69,8 +69,9 @@ export function createTikTokenizer(config?: {
         Math.max(0, Math.floor(count)),
         ids.length,
       );
+      const maxEnd = Math.min(ids.length, requestedCount + 4);
 
-      for (let end = requestedCount; end <= ids.length; end++) {
+      for (let end = requestedCount; end <= maxEnd; end++) {
         const prefix = decode(ids.slice(0, end));
 
         if (text.startsWith(prefix)) {
@@ -78,7 +79,7 @@ export function createTikTokenizer(config?: {
         }
       }
 
-      return text;
+      return "";
     },
   };
 }
