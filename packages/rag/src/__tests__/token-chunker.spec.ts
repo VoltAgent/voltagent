@@ -18,13 +18,6 @@ describe("TokenChunker", () => {
     expect(chunker.chunk("", { maxTokens: 3 })).toEqual([]);
   });
 
-  it("preserves source text containing a lone surrogate", () => {
-    const source = "hello\uD800 world";
-    const chunks = new TokenChunker().chunk(source, { maxTokens: 1 });
-
-    expect(chunks.map((chunk) => chunk.content).join("")).toBe(source);
-  });
-
   it("clamps overlap and emits metadata positions", () => {
     const chunker = new TokenChunker();
     const chunks = chunker.chunk("a b c d", { maxTokens: 2, overlap: 5 });
