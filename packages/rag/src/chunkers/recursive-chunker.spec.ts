@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { RecursiveChunker } from "../chunkers/recursive-chunker";
+import { RecursiveChunker } from "./recursive-chunker";
+import { defaultTokenizer } from "../utils/tokenizer";
 
 describe("RecursiveChunker", () => {
   it("splits long paragraphs then falls back to sentence/token chunking", () => {
@@ -14,6 +15,36 @@ describe("RecursiveChunker", () => {
     expect(chunks.length).toBeGreaterThanOrEqual(2);
     expect(chunks[0]?.content).toContain("Paragraph one short");
     expect(chunks.some((c) => c.content.includes("Paragraph two"))).toBe(true);
+  });
+
+  it("preserves Unicode characters when calculating token overlap", () => {
+    const chunker = new RecursiveChunker(defaultTokenizer);
+
+    const chunks = chunker.chunk("Intro\n\nhello \u{1F680} world", {
+      maxTokens: 100,
+      overlapTokens: 2,
+    });
+
+    const overlap = chunks.find(
+      (chunk) => chunk.label === "recursive-overlap",
+    );
+
+    expect(overlap?.content).toBe("hello \u{1F680}");
+  });
+
+  it("floors fractional overlap token counts", () => {
+    const chunker = new RecursiveChunker(defaultTokenizer);
+
+    const chunks = chunker.chunk("Intro\n\nDelta epsilon zeta", {
+      maxTokens: 100,
+      overlapTokens: 1.5,
+    });
+
+    const overlap = chunks.find(
+      (chunk) => chunk.label === "recursive-overlap",
+    );
+
+    expect(overlap?.content).toBe("Delta");
   });
 
   it("applies overlap tokens between chunks when configured", () => {
