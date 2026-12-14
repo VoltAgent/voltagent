@@ -48,14 +48,21 @@ export function createTikTokenizer(config?: {
     tokenize: (text: string) => {
       const ids = encode(text);
       const tokens: Token[] = [];
-      let cursor = 0;
+      let previousEnd = 0;
 
-      ids.forEach((id) => {
-        const piece = decode([id]);
-        const start = cursor;
-        const end = start + piece.length;
-        tokens.push({ value: piece, start, end });
-        cursor = end;
+      ids.forEach((id, index) => {
+        const prefix = decode(ids.slice(0, index + 1));
+        let end = 0;
+        while (end < prefix.length && end < text.length && prefix[end] === text[end]) {
+          end += 1;
+        }
+        // Never expose an offset between the two UTF-16 code units of a surrogate pair.
+        if (end > 0 && end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1] ?? "")) {
+          end -= 1;
+        }
+        end = Math.max(previousEnd, end);
+        tokens.push({ value: decode([id]), start: previousEnd, end });
+        previousEnd = end;
       });
 
       return tokens;

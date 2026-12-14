@@ -32,6 +32,57 @@ describe("RecursiveChunker", () => {
     expect(overlap?.content).toBe("hello \u{1F680}");
   });
 
+  it("preserves the reported rocket overlap input", () => {
+    const chunks = new RecursiveChunker(defaultTokenizer).chunk(
+      "Intro\n\nhello \u{1F680} world",
+      { maxTokens: 100, overlapTokens: 2 },
+    );
+
+    expect(
+      chunks.find((chunk) => chunk.label === "recursive-overlap")?.content,
+    ).toBe("hello \u{1F680}");
+  });
+
+  it("returns exactly the requested number of Chinese text overlap tokens", () => {
+    const chunks = new RecursiveChunker(defaultTokenizer).chunk(
+      "Intro\n\n汉hello world",
+      { maxTokens: 100, overlapTokens: 3 },
+    );
+    const overlap = chunks.find(
+      (chunk) => chunk.label === "recursive-overlap",
+    );
+
+    expect(overlap?.content).toBeTruthy();
+    expect(defaultTokenizer.countTokens(overlap?.content ?? "")).toBe(3);
+  });
+
+  it("keeps default tokenizer offsets aligned for adjacent Unicode text", () => {
+    const text = "Intro\n\n\u{1F680}hello world";
+    const source = "\u{1F680}hello world";
+    const tokens = defaultTokenizer.tokenize(source);
+    const chunks = new RecursiveChunker(defaultTokenizer).chunk(text, {
+      maxTokens: 100,
+      overlapTokens: defaultTokenizer.countTokens(source),
+    });
+
+    expect(tokens.every((token) => token.end <= source.length)).toBe(true);
+    expect(
+      tokens.map((token) => source.slice(token.start, token.end)).join(""),
+    ).toBe(source);
+    expect(
+      tokens.every(
+        ({ start, end }) =>
+          !(/[\uD800-\uDBFF]/.test(source[start - 1] ?? "") &&
+            /[\uDC00-\uDFFF]/.test(source[start] ?? "")) &&
+          !(/[\uD800-\uDBFF]/.test(source[end - 1] ?? "") &&
+            /[\uDC00-\uDFFF]/.test(source[end] ?? "")),
+      ),
+    ).toBe(true);
+    expect(chunks.find((chunk) => chunk.label === "recursive-overlap")?.content).toBe(
+      "\u{1F680}hello world",
+    );
+  });
+
   it("avoids invalid overlap for non-round-tripping UTF-16 text", () => {
     const chunker = new RecursiveChunker(defaultTokenizer);
 
