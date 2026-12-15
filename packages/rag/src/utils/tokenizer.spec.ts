@@ -45,8 +45,35 @@ describe("createTikTokenizer", () => {
   });
 
   it("maps emoji and CJK token boundaries back to the source", () => {
-    for (const source of ["🚀hello world", "汉hello world"]) {
+    const fixtures = [
+      {
+        source: "🚀hello world",
+        tokenCount: 5,
+        boundaries: [
+          [0, 0],
+          [0, 0],
+          [0, 2],
+          [2, 7],
+          [7, 13],
+        ],
+      },
+      {
+        source: "汉hello world",
+        tokenCount: 4,
+        boundaries: [
+          [0, 0],
+          [0, 1],
+          [1, 6],
+          [6, 12],
+        ],
+      },
+    ];
+
+    for (const { source, tokenCount, boundaries } of fixtures) {
       const tokens = defaultTokenizer.tokenize(source);
+      expect(tokens).toHaveLength(tokenCount);
+      expect(defaultTokenizer.countTokens(source)).toBe(tokenCount);
+      expect(tokens.map(({ start, end }) => [start, end])).toEqual(boundaries);
       expect(
         tokens.map(({ start, end }) => source.slice(start, end)).join(""),
       ).toBe(source);
