@@ -801,6 +801,113 @@ describe("VoltOpsPromptManagerImpl", () => {
     });
   });
 
+  describe("cache key scoping", () => {
+    it("should isolate labelled, unlabelled, and versioned lookups", async () => {
+      mockApiClient.fetchPrompt.mockImplementation(async (ref: PromptReference) => {
+        if (ref.version !== undefined) {
+          return {
+            prompt: { type: "text", text: `Version ${ref.version}` },
+            type: "text",
+            name: ref.promptName,
+            version: ref.version,
+          };
+        }
+        if (ref.label) {
+          return {
+            prompt: { type: "text", text: `Label ${ref.label}` },
+            type: "text",
+            name: ref.promptName,
+            version: 1,
+            labels: [ref.label],
+          };
+        }
+        return {
+          prompt: { type: "text", text: "Latest prompt" },
+          type: "text",
+          name: ref.promptName,
+          version: 2,
+          labels: ["latest"],
+        };
+      });
+
+      const prod = await manager.getPrompt({ promptName: "greeting", label: "production" });
+      const staging = await manager.getPrompt({ promptName: "greeting", label: "staging" });
+      const latest = await manager.getPrompt({ promptName: "greeting" });
+      const v1 = await manager.getPrompt({ promptName: "greeting", version: 1 });
+
+      expect(prod.text).toBe("Label production");
+      expect(staging.text).toBe("Label staging");
+      expect(latest.text).toBe("Latest prompt");
+      expect(v1.text).toBe("Version 1");
+      expect(mockApiClient.fetchPrompt).toHaveBeenCalledTimes(4);
+
+      // Repeating each selector should hit the cache
+      await expect(
+        manager.getPrompt({ promptName: "greeting", label: "production" }),
+      ).resolves.toMatchObject({ text: "Label production" });
+      await expect(
+        manager.getPrompt({ promptName: "greeting", label: "staging" }),
+      ).resolves.toMatchObject({ text: "Label staging" });
+      await expect(manager.getPrompt({ promptName: "greeting" })).resolves.toMatchObject({
+        text: "Latest prompt",
+      });
+      await expect(
+        manager.getPrompt({ promptName: "greeting", version: 1 }),
+      ).resolves.toMatchObject({
+        text: "Version 1",
+      });
+      expect(mockApiClient.fetchPrompt).toHaveBeenCalledTimes(4);
+
+      const stats = manager.getCacheStats();
+      expect(stats.size).toBe(4);
+      expect(stats.entries).toEqual([
+        "greeting:label:production",
+        "greeting:label:staging",
+        "greeting:latest",
+        "greeting:version:1",
+      ]);
+    });
+
+    it("should give version precedence over label and treat empty label as latest", async () => {
+      mockApiClient.fetchPrompt.mockResolvedValue({
+        prompt: { type: "text", text: "Prompt content" },
+        type: "text",
+        name: "greeting",
+        version: 3,
+      });
+
+      await manager.getPrompt({ promptName: "greeting", version: 3, label: "production" });
+      await manager.getPrompt({ promptName: "greeting", version: 3 });
+      expect(mockApiClient.fetchPrompt).toHaveBeenCalledTimes(1);
+
+      await manager.getPrompt({ promptName: "greeting", label: "" });
+      await manager.getPrompt({ promptName: "greeting" });
+      expect(mockApiClient.fetchPrompt).toHaveBeenCalledTimes(2);
+
+      const stats = manager.getCacheStats();
+      expect(stats.entries).toEqual(["greeting:version:3", "greeting:latest"]);
+    });
+
+    it("should avoid cache key collisions when names or labels contain colons or backslashes", async () => {
+      mockApiClient.fetchPrompt.mockImplementation(async (ref: PromptReference) => ({
+        prompt: { type: "text", text: `${ref.promptName}|${ref.label ?? ""}` },
+        type: "text",
+        name: ref.promptName,
+        version: 1,
+      }));
+
+      const first = await manager.getPrompt({ promptName: "a:label", label: "b" });
+      const second = await manager.getPrompt({ promptName: "a", label: "label:b" });
+      const third = await manager.getPrompt({ promptName: "a\\", label: "b" });
+
+      expect(first.text).toBe("a:label|b");
+      expect(second.text).toBe("a|label:b");
+      expect(third.text).toBe("a\\|b");
+      expect(mockApiClient.fetchPrompt).toHaveBeenCalledTimes(3);
+      expect(manager.getCacheStats().size).toBe(3);
+    });
+  });
+
   describe("cache expiration", () => {
     it("should expire cached items after TTL", async () => {
       mockApiClient.fetchPrompt.mockResolvedValue({

@@ -200,11 +200,29 @@ export class VoltOpsPromptManagerImpl implements VoltOpsPromptManager {
   };
 
   /**
+   * Escape delimiter characters in cache key segments to avoid key collisions
+   */
+  private escapeCacheKeyPart = (value: string): string => {
+    return value.replaceAll("\\", "\\\\").replaceAll(":", "\\:");
+  };
+
+  /**
    * Generate cache key for prompt reference
    */
   private getCacheKey = (reference: PromptReference): string => {
-    const { promptName, version = "latest" } = reference;
-    return `${promptName}:${version}`;
+    const { promptName, version, label } = reference;
+    const escapedName = this.escapeCacheKeyPart(promptName);
+
+    // Version takes precedence over label per PromptReference contract
+    if (version !== undefined) {
+      return `${escapedName}:version:${version}`;
+    }
+
+    if (label) {
+      return `${escapedName}:label:${this.escapeCacheKeyPart(label)}`;
+    }
+
+    return `${escapedName}:latest`;
   };
 
   /**
