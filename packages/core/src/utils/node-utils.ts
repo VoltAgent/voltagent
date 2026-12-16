@@ -51,16 +51,14 @@ export const createNodeId = (type: NodeType, name: string, ownerId?: string): st
  * @returns NodeType or null (if type cannot be found)
  */
 export const getNodeTypeFromNodeId = (nodeId: string): NodeType | null => {
-  const parts = nodeId.split("_");
-  if (parts.length >= 1) {
-    const typePart = parts[0].toLowerCase();
-    for (const type of Object.values(NodeType)) {
-      if (typePart === type) {
-        return type as NodeType;
-      }
+  const id = nodeId.toLowerCase();
+  let match: NodeType | null = null;
+  for (const type of Object.values(NodeType)) {
+    if ((id === type || id.startsWith(`${type}_`)) && (!match || type.length > match.length)) {
+      match = type;
     }
   }
-  return null;
+  return match;
 };
 
 /**
@@ -178,15 +176,15 @@ export const extractWorkflowStepInfo = (
   parallelIndex?: number;
   stepName?: string;
 } | null => {
-  const parts = nodeId.split("_");
+  const nodeType = getNodeTypeFromNodeId(nodeId);
+  if (!nodeType?.startsWith("workflow")) return null;
+
+  const parts = nodeId.slice(nodeType.length + 1).split("_");
 
   // Basic validation
-  if (parts.length < 4) return null;
+  if (parts.length < 3) return null;
 
-  const [nodeType, stepType, stepIndex, workflowId, ...rest] = parts;
-
-  // Validate node type is workflow-related
-  if (!nodeType.startsWith("workflow")) return null;
+  const [stepType, stepIndex, workflowId, ...rest] = parts;
 
   const parsedStepIndex = Number.parseInt(stepIndex);
   if (Number.isNaN(parsedStepIndex)) return null;
