@@ -7,6 +7,8 @@ const MAGIC_HOUR_MCP_URL =
   process.env.MAGIC_HOUR_MCP_URL ?? "https://mcp.magichour.ai/?profile=core";
 
 async function main() {
+  let mcpConfig: MCPConfiguration<"magic-hour"> | undefined;
+
   try {
     const logger = createPinoLogger({
       name: "with-magic-hour-mcp",
@@ -19,7 +21,7 @@ async function main() {
       );
     }
 
-    const mcpConfig = new MCPConfiguration({
+    mcpConfig = new MCPConfiguration({
       servers: {
         "magic-hour": {
           url: MAGIC_HOUR_MCP_URL,
@@ -65,6 +67,7 @@ async function main() {
       server: honoServer({ port: 3141, hostname: "127.0.0.1" }),
     });
   } catch (error) {
+    await mcpConfig?.disconnect();
     console.error("Failed to initialize VoltAgent:", error);
     process.exitCode = 1;
   }
