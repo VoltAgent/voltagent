@@ -123,5 +123,23 @@ describe("Template Engine", () => {
       expect(result).toBe("value-1/value-1");
       expect(conversions).toBe(1);
     });
+
+    it("should treat dots in variable names literally", () => {
+      const result = engine.process("{{a.b}} and {{axb}}", { "a.b": "X" });
+
+      expect(result).toBe("X and {{axb}}");
+    });
+
+    it("should handle variable names with unbalanced parentheses", () => {
+      const result = engine.process("{{a(b}}", { "a(b": "Y" });
+
+      expect(result).toBe("Y");
+    });
+
+    it("should treat quantifiers in variable names literally", () => {
+      const result = engine.process("{{a+b}} and {{aab}}", { "a+b": "Z" });
+
+      expect(result).toBe("Z and {{aab}}");
+    });
   });
 });
