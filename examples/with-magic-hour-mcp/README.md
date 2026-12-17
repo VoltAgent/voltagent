@@ -12,13 +12,14 @@ npm create voltagent-app@latest -- --example with-magic-hour-mcp
 
 - **Hosted Streamable HTTP MCP:** Connects directly to `https://mcp.magichour.ai/?profile=core` (a compact core toolset; omit `?profile=core` for the full tool catalog) with zero local server setup.
 - **Multimodal Media Workflows:** Generate images, animate product photos into videos, create lip-synced avatars, and generate voice/SFX/music from natural-language prompts.
-- **Bearer API Key Auth:** Authenticates via your `MAGIC_HOUR_API_KEY` header.
+- **Bearer API Key Auth:** Reads `MAGIC_HOUR_API_KEY` from your environment and sends it in the `Authorization: Bearer` header.
+- **Local Loopback Server:** Binds the local Hono server to `127.0.0.1:3141` so unauthenticated requests are restricted to localhost.
 
 ## Prerequisites
 
-- Node.js (v20 or later recommended)
+- Node.js 24+ (matches the linked [Magic Hour VoltAgent guide](https://docs.magichour.ai/integration/voltagent))
 - pnpm (or npm/yarn)
-- An OpenAI API key (or another supported LLM provider)
+- An OpenAI API key (`OPENAI_API_KEY`) for the default `openai/gpt-4o-mini` model in `src/index.ts` (update `model` in `src/index.ts` and the corresponding provider API key if you prefer another provider)
 - A [Magic Hour](https://magichour.ai) account and API key (create one at [https://magichour.ai/developer?tab=api-keys](https://magichour.ai/developer?tab=api-keys))
 
 ## Setup

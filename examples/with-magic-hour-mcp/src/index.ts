@@ -33,6 +33,13 @@ async function main() {
       },
     });
 
+    const tools = await mcpConfig.getTools();
+    if (tools.length === 0) {
+      throw new Error(
+        `No tools discovered from Magic Hour MCP server at ${MAGIC_HOUR_MCP_URL}. Verify MAGIC_HOUR_API_KEY and endpoint connectivity.`,
+      );
+    }
+
     const agent = new Agent({
       name: "Magic Hour MCP Agent",
       instructions: [
@@ -41,7 +48,7 @@ async function main() {
         "Omit resolution unless the user explicitly asks for one so each tool uses its default.",
         "Retain the returned project ID, poll with the matching wait_for_*_project tool until terminal state, and return the exact signed download URL.",
       ].join(" "),
-      tools: await mcpConfig.getTools(),
+      tools,
       model: "openai/gpt-4o-mini",
       memory: new Memory({
         storage: new LibSQLMemoryAdapter({
@@ -55,10 +62,11 @@ async function main() {
         agent,
       },
       logger,
-      server: honoServer({ port: 3141 }),
+      server: honoServer({ port: 3141, hostname: "127.0.0.1" }),
     });
   } catch (error) {
     console.error("Failed to initialize VoltAgent:", error);
+    process.exitCode = 1;
   }
 }
 
