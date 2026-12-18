@@ -30,7 +30,7 @@ async function main() {
               Authorization: `Bearer ${process.env.MAGIC_HOUR_API_KEY}`,
             },
           },
-          type: "http",
+          type: "streamable-http",
         },
       },
     });
