@@ -80,6 +80,8 @@ export const experiment = createExperiment({
 });
 ```
 
+Set `dataset.limit` to run a subset. For example, `limit: 10` reads at most ten items from a generator, even if the next item starts a new page. A limit of zero leaves the iterator untouched.
+
 Then run it with `runExperiment`:
 
 ```typescript
