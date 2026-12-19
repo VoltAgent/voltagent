@@ -8,7 +8,8 @@ import {
 import { safeStringify } from "@voltagent/internal/utils";
 import { z } from "zod";
 
-const CONTEXT_RECALL_EXTRACT_PROMPT = `Given the context and ground truth (expected output), extract all factual statements from the ground truth.
+function buildExtractionPrompt(context: string, expected: string): string {
+  return `Given the context and ground truth (expected output), extract all factual statements from the ground truth.
 
 Examples:
 
@@ -22,18 +23,21 @@ Statements:
 
 Your task:
 
-Context: {{context}}
-Ground Truth: {{expected}}
+Context: ${context}
+Ground Truth: ${expected}
 
 Extract all factual statements from the ground truth:`;
+}
 
-const CONTEXT_RECALL_VERIFY_PROMPT = `For each statement, determine if it can be attributed to the given context. Answer with "1" if the statement is supported by the context, "0" if not.
+function buildVerificationPrompt(context: string, statement: string): string {
+  return `For each statement, determine if it can be attributed to the given context. Answer with "1" if the statement is supported by the context, "0" if not.
 
-Context: {{context}}
+Context: ${context}
 
-Statement: {{statement}}
+Statement: ${statement}
 
 Analyze if this statement can be attributed to the context and provide your verdict:`;
+}
 
 const EXTRACT_SCHEMA = z.object({
   statements: z
@@ -129,10 +133,7 @@ export function createContextRecallScorer<
         : payload.context;
 
       // Extract statements from expected output
-      const extractPrompt = CONTEXT_RECALL_EXTRACT_PROMPT.replace(
-        "{{context}}",
-        contextText,
-      ).replace("{{expected}}", payload.expected);
+      const extractPrompt = buildExtractionPrompt(contextText, payload.expected);
 
       const extractResponse = await agent.generateObject(extractPrompt, EXTRACT_SCHEMA);
       const statements = extractResponse.object.statements;
@@ -147,10 +148,7 @@ export function createContextRecallScorer<
       const verdicts: Array<{ statement: string; verdict: number; reasoning: string }> = [];
 
       for (const statement of statements) {
-        const verifyPrompt = CONTEXT_RECALL_VERIFY_PROMPT.replace(
-          "{{context}}",
-          contextText,
-        ).replace("{{statement}}", statement);
+        const verifyPrompt = buildVerificationPrompt(contextText, statement);
 
         const verifyResponse = await agent.generateObject(verifyPrompt, VERIFY_SCHEMA);
         verdicts.push({

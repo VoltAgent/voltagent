@@ -9,3 +9,5 @@ import {
   createToolCallAccuracyScorerCode,
 } from "@voltagent/scorers";
 ```
+
+When using the LLM answer and context scorers, pass evaluation text as written. For example, an answer containing `$$x^2$$` or a question about a `{{context}}` template reaches the judge without any extra escaping.

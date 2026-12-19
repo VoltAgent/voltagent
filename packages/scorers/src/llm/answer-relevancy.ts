@@ -9,7 +9,8 @@ import {
 import { safeStringify } from "@voltagent/internal/utils";
 import { z } from "zod";
 
-const QUESTION_GEN_PROMPT = `Generate a question for the given answer and Identify if answer is noncommittal. Give noncommittal as 1 if the answer is noncommittal and 0 if the answer is committal. A noncommittal answer is one that is evasive, vague, or ambiguous. For example, "I don't know" or "I'm not sure" are noncommittal answers
+function buildQuestionPrompt(answer: string, context: string): string {
+  return `Generate a question for the given answer and Identify if answer is noncommittal. Give noncommittal as 1 if the answer is noncommittal and 0 if the answer is committal. A noncommittal answer is one that is evasive, vague, or ambiguous. For example, "I don't know" or "I'm not sure" are noncommittal answers
 
 Examples:
 
@@ -31,8 +32,9 @@ output: {"question": "What was the groundbreaking feature of the smartphone inve
 
 Your actual task:
 
-answer: {{answer}}
-context: {{context}}`;
+answer: ${answer}
+context: ${context}`;
+}
 
 const QUESTION_SCHEMA = z.object({
   question: z.string(),
@@ -126,10 +128,7 @@ export function createAnswerRelevancyScorer<
     const questions: GeneratedQuestion[] = [];
 
     for (let i = 0; i < mergedOptions.strictness; i++) {
-      const prompt = QUESTION_GEN_PROMPT.replace("{{answer}}", payload.output).replace(
-        "{{context}}",
-        payload.context,
-      );
+      const prompt = buildQuestionPrompt(payload.output, payload.context);
 
       const response = await agent.generateObject(prompt, QUESTION_SCHEMA);
       questions.push({
