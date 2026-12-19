@@ -899,12 +899,20 @@ describe("VoltOpsPromptManagerImpl", () => {
       const first = await manager.getPrompt({ promptName: "a:label", label: "b" });
       const second = await manager.getPrompt({ promptName: "a", label: "label:b" });
       const third = await manager.getPrompt({ promptName: "a\\", label: "b" });
+      const fourth = await manager.getPrompt({ promptName: "a:", label: "b" });
 
       expect(first.text).toBe("a:label|b");
       expect(second.text).toBe("a|label:b");
       expect(third.text).toBe("a\\|b");
-      expect(mockApiClient.fetchPrompt).toHaveBeenCalledTimes(3);
-      expect(manager.getCacheStats().size).toBe(3);
+      expect(fourth.text).toBe("a:|b");
+      expect(mockApiClient.fetchPrompt).toHaveBeenCalledTimes(4);
+      expect(manager.getCacheStats().size).toBe(4);
+      expect(manager.getCacheStats().entries).toEqual([
+        "a\\:label:label:b",
+        "a:label:label\\:b",
+        "a\\\\:label:b",
+        "a\\::label:b",
+      ]);
     });
   });
 
