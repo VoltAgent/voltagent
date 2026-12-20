@@ -74,6 +74,16 @@ describe("EmbeddingCache", () => {
     cache.cleanup();
     expect(cache.getStats().size).toBe(0);
   });
+
+  it("does not store entries when maxSize is zero or negative", () => {
+    for (const maxSize of [0, -1]) {
+      const cache = new EmbeddingCache(maxSize);
+      cache.set("hello", [1, 2, 3]);
+      expect(cache.get("hello")).toBeNull();
+      expect(cache.has("hello")).toBe(false);
+      expect(cache.getStats().size).toBe(0);
+    }
+  });
 });
 
 describe("BatchEmbeddingCache", () => {

@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 /**
  * Simple LRU cache for embeddings to avoid redundant API calls
  */
@@ -17,7 +19,8 @@ export class EmbeddingCache {
    * Get embedding from cache
    */
   get(text: string): number[] | null {
-    const entry = this.cache.get(text);
+    const key = this.hash(text);
+    const entry = this.cache.get(key);
 
     if (!entry) {
       return null;
@@ -25,13 +28,13 @@ export class EmbeddingCache {
 
     // Check if entry has expired
     if (Date.now() - entry.timestamp > this.ttl) {
-      this.cache.delete(text);
+      this.cache.delete(key);
       return null;
     }
 
     // Move to end (most recently used)
-    this.cache.delete(text);
-    this.cache.set(text, entry);
+    this.cache.delete(key);
+    this.cache.set(key, entry);
 
     return entry.embedding;
   }
@@ -44,8 +47,10 @@ export class EmbeddingCache {
       return;
     }
 
-    if (this.cache.has(text)) {
-      this.cache.delete(text);
+    const key = this.hash(text);
+
+    if (this.cache.has(key)) {
+      this.cache.delete(key);
     } else if (this.cache.size >= this.maxSize) {
       // Remove oldest entry if at capacity
       const firstKey = this.cache.keys().next().value;
@@ -54,7 +59,7 @@ export class EmbeddingCache {
       }
     }
 
-    this.cache.set(text, {
+    this.cache.set(key, {
       embedding: [...embedding], // Clone to prevent external modifications
       timestamp: Date.now(),
       text: text.substring(0, 100), // Store first 100 chars for debugging
@@ -113,6 +118,13 @@ export class EmbeddingCache {
     for (const key of keysToDelete) {
       this.cache.delete(key);
     }
+  }
+
+  /**
+   * Compute a fixed-size SHA-256 digest key so long inputs are not retained in memory
+   */
+  private hash(text: string): string {
+    return createHash("sha256").update(text).digest("hex");
   }
 }
 
