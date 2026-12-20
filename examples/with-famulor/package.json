@@ -1,0 +1,43 @@
+{
+  "name": "voltagent-example-with-famulor",
+  "description": "VoltAgent example integrating Famulor AgentOS via MCP (all 14 toolsets) and typed Platform API v1 tools.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "keywords": [
+    "agent",
+    "ai",
+    "famulor",
+    "mcp",
+    "voice-ai",
+    "voltagent"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/VoltAgent/voltagent.git",
+    "directory": "examples/with-famulor"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch --env-file=.env ./src",
+    "start": "node dist/index.js",
+    "test": "tsx --test src/tools.test.ts",
+    "volt": "volt"
+  },
+  "dependencies": {
+    "@voltagent/cli": "^0.1.21",
+    "@voltagent/core": "^2.11.1",
+    "@voltagent/libsql": "^2.1.2",
+    "@voltagent/logger": "^2.0.2",
+    "@voltagent/server-hono": "^2.0.14",
+    "ai": "^6.0.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.2.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.8.2"
+  }
+}
