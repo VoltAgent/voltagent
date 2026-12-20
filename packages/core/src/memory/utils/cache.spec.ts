@@ -84,6 +84,14 @@ describe("EmbeddingCache", () => {
       expect(cache.getStats().size).toBe(0);
     }
   });
+
+  it("distinguishes strings with different unpaired UTF-16 surrogates", () => {
+    const cache = new EmbeddingCache();
+    cache.set("\ud800", [1]);
+
+    expect(cache.get("\ud801")).toBeNull();
+    expect(cache.get("\ud800")).toEqual([1]);
+  });
 });
 
 describe("BatchEmbeddingCache", () => {

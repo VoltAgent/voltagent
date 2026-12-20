@@ -124,7 +124,7 @@ export class EmbeddingCache {
    * Compute a fixed-size SHA-256 digest key so long inputs are not retained in memory
    */
   private hash(text: string): string {
-    return createHash("sha256").update(text).digest("hex");
+    return createHash("sha256").update(text, "utf16le").digest("hex");
   }
 }
 
