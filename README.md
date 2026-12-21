@@ -1,6 +1,6 @@
 <div align="center">
 <a href="https://voltagent.dev/">
-<img width="1500" height="276" alt="voltagent" src="https://github.com/user-attachments/assets/d9ad69bd-b905-42a3-81af-99a0581348c0" />
+<img width="1500" alt="VoltAgent — Build multi-agent systems in TypeScript" src=".github/assets/voltagent.png" />
 </a>
 
 <h3 align="center">
