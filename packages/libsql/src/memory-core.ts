@@ -606,9 +606,10 @@ export class LibSQLMemoryCore implements StorageAdapter {
     const messagesTable = `${this.tablePrefix}_messages`;
     const { limit, before, after, roles } = options || {};
 
+    // addMessages writes one timestamp per batch. Keep insertion order within each batch.
     let sql = `
       SELECT * FROM (
-        SELECT *
+        SELECT *, rowid AS message_rowid
         FROM ${messagesTable}
         WHERE conversation_id = ? AND user_id = ?
     `;
@@ -630,13 +631,13 @@ export class LibSQLMemoryCore implements StorageAdapter {
       args.push(after.toISOString());
     }
 
-    sql += " ORDER BY created_at DESC";
+    sql += " ORDER BY created_at DESC, message_rowid DESC";
     if (limit && limit > 0) {
       sql += " LIMIT ?";
       args.push(limit);
     }
 
-    sql += " ) AS subq ORDER BY created_at ASC";
+    sql += " ) AS subq ORDER BY created_at ASC, message_rowid ASC";
 
     const result = await this.client.execute({ sql, args });
 
