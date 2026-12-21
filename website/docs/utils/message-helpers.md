@@ -156,7 +156,7 @@ import { hasImagePart, hasFilePart } from "@voltagent/core/utils";
 const content = [
   { type: "text", text: "Check this image:" },
   { type: "image", image: "data:image/png;base64..." },
-  { type: "file", data: "file content", mimeType: "text/plain" },
+  { type: "file", data: "file content", mediaType: "text/plain" },
 ];
 
 console.log(hasImagePart(content)); // true
@@ -260,7 +260,7 @@ import { extractImageParts, extractFileParts } from "@voltagent/core/utils";
 const content = [
   { type: "text", text: "Files:" },
   { type: "image", image: "image1.png" },
-  { type: "file", data: "doc.pdf", mimeType: "application/pdf" },
+  { type: "file", data: "doc.pdf", mediaType: "application/pdf" },
   { type: "image", image: "image2.jpg" },
 ];
 
@@ -270,7 +270,7 @@ console.log(images[0]); // { type: "image", image: "image1.png" }
 
 const files = extractFileParts(content);
 console.log(files.length); // 1
-console.log(files[0]); // { type: "file", data: "doc.pdf", mimeType: "application/pdf" }
+console.log(files[0]); // { type: "file", data: "doc.pdf", mediaType: "application/pdf" }
 ```
 
 ## Transformers
@@ -653,7 +653,7 @@ function normalizeContent(content: MessageContent): MessageContent;
 class MessageContentBuilder {
   addText(text: string): this;
   addImage(image: string | Uint8Array): this;
-  addFile(file: string | Uint8Array, mimeType?: string): this;
+  addFile(file: string | Uint8Array, mediaType?: string): this;
   addPart(part: any): this;
   build(): MessageContent;
   buildAsArray(): Array<any>;

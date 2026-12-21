@@ -316,10 +316,11 @@ export class MessageContentBuilder {
   }
 
   /**
-   * Add a file part
+   * Add a file part. `mediaType` is the IANA media type (for example "application/pdf").
+   * The key is left out when no type is given, rather than set to undefined.
    */
-  addFile(file: string | Uint8Array, mimeType?: string): this {
-    this.parts.push({ type: "file", data: file, mimeType });
+  addFile(file: string | Uint8Array, mediaType?: string): this {
+    this.parts.push({ type: "file", data: file, ...(mediaType !== undefined && { mediaType }) });
     return this;
   }
 
