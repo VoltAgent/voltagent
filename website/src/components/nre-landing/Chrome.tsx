@@ -76,11 +76,21 @@ export function CtaBand() {
 
 const FOOTER_GROUPS: Array<{ heading: string; links: Array<[string, string]> }> = [
   {
+    heading: "Product",
+    links: [
+      ["VoltAgent", "/docs/"],
+      ["VoltOps", "/voltops-llm-observability/"],
+      ["Deployment", "/voltops/deployment/"],
+      ["Pricing", "/pricing/"],
+      ["Releases", "https://github.com/voltagent/voltagent/releases"],
+    ],
+  },
+  {
     heading: "Resources",
     links: [
       ["Getting Started", "/docs/quick-start/"],
       ["Blog", "/blog/"],
-      ["Changelog", "https://github.com/voltagent/voltagent/blob/main/CHANGELOG.md"],
+      ["Changelog", "https://github.com/voltagent/voltagent/blob/main/packages/core/CHANGELOG.md"],
       ["Docs", "/docs/"],
       ["Tutorial", "https://voltagent.dev/tutorial/introduction/"],
       ["llms.txt", "https://voltagent.dev/llms.txt"],

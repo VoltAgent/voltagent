@@ -28,7 +28,13 @@ import { SupabaseLogo } from "@site/static/img/logos/supabase";
 import CodeBlock from "@theme/CodeBlock";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
-import { type DiagramEdge, type DiagramNode, type DiagramStep, FlowDiagram } from "./FlowDiagram";
+import {
+  type DiagramEdge,
+  type DiagramLayout,
+  type DiagramNode,
+  type DiagramStep,
+  FlowDiagram,
+} from "./FlowDiagram";
 import { SectionHead } from "./SectionHead";
 import {
   API_CODE,
@@ -39,12 +45,6 @@ import {
   TOOLS_CODE,
   WORKFLOW_CODE,
 } from "./code-samples";
-
-/*
- * The framework sections of the previous landing page (agent toolkit,
- * supervisor orchestration, workflow chain API, RAG) with the same copy,
- * code and interactions, laid out with the DESIGN.md cells and panels.
- */
 
 type IconType = React.ComponentType<React.SVGProps<SVGSVGElement>>;
 
@@ -113,28 +113,28 @@ const TOOLKIT = [
   {
     id: "tools",
     title: "Tool calling",
-    body: "Enable agents to invoke functions and interact with systems.",
+    body: "Call your own functions with validated inputs.",
     file: "tools.ts",
     code: TOOLS_CODE,
   },
   {
     id: "api",
     title: "Unified API",
-    body: "Seamlessly switch between different AI providers with a simple code update.",
+    body: "Switch model providers without rewriting your agent.",
     file: "providers.ts",
     code: API_CODE,
   },
   {
     id: "prompt",
     title: "Dynamic Prompting",
-    body: "Experiment, fine-tune, and iterate your AI prompts in an integrated environment.",
+    body: "Build prompts from the current request and context.",
     file: "prompts.ts",
     code: PROMPT_CODE,
   },
   {
     id: "memory",
     title: "Persistent Memory",
-    body: "Store and recall interactions to enhance your agents intelligence and context.",
+    body: "Keep context across conversations.",
     file: "memory.ts",
     code: MEMORY_CODE,
   },
@@ -147,8 +147,9 @@ export function AgentsToolkit() {
     <section className="nre-section">
       <SectionHead
         kicker="Enterprise-level AI agents"
-        title="Complete toolkit for enterprise level AI agents"
-        sub="Design production-ready agents with unified APIs, tools, and memory."
+        title="Build agents in TypeScript"
+        sub="Connect models, tools, and memory in one framework."
+        doc="/docs/agents/overview/"
       />
       <div className="nre-toolkit">
         <div className="nre-options" role="tablist" aria-label="Agent toolkit">
@@ -177,7 +178,7 @@ export function AgentsToolkit() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Supervisor agent orchestration                                      */
+/* Delegate work to specialist agents                                      */
 /* ------------------------------------------------------------------ */
 
 const SUPERVISOR_NODES: DiagramNode[] = [
@@ -277,6 +278,53 @@ const SUPERVISOR_EDGES: DiagramEdge[] = [
   },
 ];
 
+const SMALL_SUPERVISOR: DiagramLayout = {
+  width: 400,
+  height: 330,
+  boxes: {
+    user: [140, 0, 120, 44],
+    supervisor: [110, 78, 180, 64],
+    mem1: [0, 176, 188, 44],
+    mem2: [212, 176, 188, 44],
+    agentA: [0, 274, 124, 48],
+    agentB: [138, 274, 124, 48],
+    agentC: [276, 274, 124, 48],
+  },
+  paths: {
+    "u-s": [
+      [200, 44],
+      [200, 78],
+    ],
+    "s-m1": [
+      [148, 142],
+      [148, 160],
+      [94, 160],
+      [94, 176],
+    ],
+    "s-m2": [
+      [252, 142],
+      [252, 160],
+      [306, 160],
+      [306, 176],
+    ],
+    "s-a": [
+      [200, 142],
+      [200, 248],
+      [62, 248],
+      [62, 274],
+    ],
+    "s-b": [
+      [200, 142],
+      [200, 274],
+    ],
+    "s-c": [
+      [200, 142],
+      [200, 248],
+      [338, 248],
+      [338, 274],
+    ],
+  },
+};
 const SUPERVISOR_STEPS: DiagramStep[] = [
   { dur: 1.1, run: ["u-s"], lit: ["user"] },
   { dur: 0.5, lit: ["supervisor"] },
@@ -305,25 +353,25 @@ const SUPERVISOR_FEATURES = [
   {
     id: "centralized",
     title: "Centralized Coordination",
-    body: "Supervisor Agent manages the workflow, delegates tasks to specialized agents, and maintains context across the entire process.",
+    body: "The supervisor assigns work and combines the results.",
     lines: SUPERVISOR_LINES.centralized,
   },
   {
     id: "specialized",
     title: "Specialized Agent Roles",
-    body: "Each agent in the workflow can be optimized for specific tasks, with custom tools, knowledge, and capabilities.",
+    body: "Give each agent its own instructions, tools, and model.",
     lines: SUPERVISOR_LINES.specialized,
   },
   {
     id: "memory",
     title: "Shared Memory System",
-    body: "Maintain context and state across multiple agent interactions, enabling complex reasoning and multi-step problem solving.",
+    body: "Share context across steps and conversations.",
     lines: SUPERVISOR_LINES.memory,
   },
   {
     id: "dynamic",
     title: "Dynamic Agent Selection",
-    body: "Supervisor intelligently routes tasks to the most appropriate agents based on the current context and requirements.",
+    body: "Route each request to the right specialist.",
     lines: SUPERVISOR_LINES.dynamic,
   },
 ];
@@ -336,7 +384,8 @@ export function Supervisor() {
       <SectionHead
         kicker="Intelligent coordination"
         title="Supervisor agent orchestration"
-        sub="Build powerful multi-agent systems with a central Supervisor Agent that coordinates specialized agents."
+        sub="A supervisor coordinates the team and returns one answer."
+        doc="/docs/agents/sub-agents/"
       />
       <div className="nre-band nre-band--bleed">
         <div className="nre-supervisor">
@@ -345,6 +394,7 @@ export function Supervisor() {
               <FlowDiagram
                 width={760}
                 height={414}
+                compact={SMALL_SUPERVISOR}
                 nodes={SUPERVISOR_NODES}
                 edges={SUPERVISOR_EDGES}
                 steps={SUPERVISOR_STEPS}
@@ -447,6 +497,34 @@ const WORKFLOW_EDGES: DiagramEdge[] = [
   },
 ];
 
+const SMALL_WORKFLOW: DiagramLayout = {
+  width: 400,
+  height: 226,
+  boxes: {
+    user: [140, 0, 120, 44],
+    workflow: [115, 74, 170, 60],
+    content: [0, 174, 186, 46],
+    analysis: [214, 174, 186, 46],
+  },
+  paths: {
+    "u-w": [
+      [200, 44],
+      [200, 74],
+    ],
+    "w-c": [
+      [200, 134],
+      [200, 154],
+      [93, 154],
+      [93, 174],
+    ],
+    "w-a": [
+      [200, 134],
+      [200, 154],
+      [307, 154],
+      [307, 174],
+    ],
+  },
+};
 const WORKFLOW_STEPS: DiagramStep[] = [
   { dur: 1.0, run: ["u-w"], lit: ["user"] },
   { dur: 0.5, lit: ["workflow"] },
@@ -463,22 +541,22 @@ const WORKFLOW_FEATURES = [
   {
     Icon: LinkIcon,
     title: "Workflows with Chain API",
-    body: "Build sophisticated multi agent workflows with our intuitive Chain API. Compose, branch, and orchestrate with ease.",
+    body: "Chain steps, branch on results, or run tasks in parallel.",
   },
   {
     Icon: ShieldCheckIcon,
     title: "Typed with Zod schemas",
-    body: "Workflow steps are fully typed with Zod schemas. Compile time safety and runtime validation for agent inputs and outputs.",
+    body: "Validate inputs and outputs at each step.",
   },
   {
     Icon: PauseCircleIcon,
-    title: "Pause/Resume workflows",
-    body: "Pause long running workflows, save state, and seamlessly resume with human intervention when needed.",
+    title: "Pause and resume",
+    body: "Save progress while you wait for human approval.",
   },
   {
     Icon: EyeIcon,
-    title: "Real time observability",
-    body: "Monitor agent execution, debug workflows, and get real time insights with VoltOps observability platform.",
+    title: "Real-time observability",
+    body: "Inspect the timing and output of every step in VoltOps.",
   },
 ];
 
@@ -487,8 +565,9 @@ export function Workflows() {
     <section className="nre-section">
       <SectionHead
         kicker="Workflow Chain API"
-        title="Orchestrate your agents"
-        sub="Build complex agent workflows with a simple, declarative API"
+        title="Run tasks in parallel"
+        sub="Define the order of execution with the Workflow Chain API."
+        doc="/docs/workflows/overview/"
       />
       <div className="nre-workflow">
         <CodePanel file="workflow.ts" code={WORKFLOW_CODE} centered />
@@ -496,6 +575,7 @@ export function Workflows() {
           <FlowDiagram
             width={600}
             height={170}
+            compact={SMALL_WORKFLOW}
             nodes={WORKFLOW_NODES}
             edges={WORKFLOW_EDGES}
             steps={WORKFLOW_STEPS}
@@ -659,6 +739,55 @@ const RAG_EDGES: DiagramEdge[] = [
 ];
 
 // The indexing lane and the query lane move together, then meet at retrieval.
+const SMALL_RAG: DiagramLayout = {
+  width: 410,
+  height: 366,
+  boxes: {
+    input: [0, 0, 185, 44],
+    kb: [225, 0, 185, 44],
+    embed1: [0, 78, 185, 44],
+    embed2: [225, 78, 185, 44],
+    retrieval: [0, 156, 185, 44],
+    stores: [225, 156, 185, 44],
+    llm: [0, 234, 185, 44],
+    "t-rerank": [255, 236, 125, 40],
+    output: [0, 312, 185, 44],
+  },
+  paths: {
+    "kb-e": [
+      [317.5, 44],
+      [317.5, 78],
+    ],
+    "in-e": [
+      [92.5, 44],
+      [92.5, 78],
+    ],
+    "e-r": [
+      [92.5, 122],
+      [92.5, 156],
+    ],
+    "e-s": [
+      [317.5, 122],
+      [317.5, 156],
+    ],
+    "s-r": [
+      [225, 178],
+      [185, 178],
+    ],
+    "r-l": [
+      [92.5, 200],
+      [92.5, 234],
+    ],
+    "l-c": [
+      [185, 256],
+      [255, 256],
+    ],
+    "l-o": [
+      [92.5, 278],
+      [92.5, 312],
+    ],
+  },
+};
 const RAG_STEPS: DiagramStep[] = [
   { dur: 0.9, run: ["kb-e", "in-e"], lit: ["kb", "input"] },
   { dur: 0.6, lit: ["embed2", "embed1", "c-embed", "t-embed"] },
@@ -678,22 +807,22 @@ const RAG_FEATURES = [
   {
     Icon: CircleStackIcon,
     title: "Integrated Vector Database",
-    body: "Seamlessly manage and query your vector data with a unified API, compatible with various providers.",
+    body: "Store and query embeddings across providers.",
   },
   {
     Icon: FunnelIcon,
     title: "Precise Data Filtering",
-    body: "Refine search results by filtering vectors based on metadata like source, date, or custom attributes.",
+    body: "Filter by source, date, or document metadata.",
   },
   {
     Icon: CpuChipIcon,
     title: "AI Agent Integration",
-    body: "Empower AI agents to access and utilize your knowledge base through dedicated vector search tools.",
+    body: "Let agents search your knowledge base with a tool.",
   },
   {
     Icon: MagnifyingGlassIcon,
     title: "Hybrid Search",
-    body: "Combine keyword and vector search techniques for enhanced accuracy and relevance in information retrieval.",
+    body: "Combine keyword matching with vector similarity.",
   },
 ];
 
@@ -702,14 +831,16 @@ export function Rag() {
     <section className="nre-section">
       <SectionHead
         kicker="RAG"
-        title="Accurate and context-aware responses"
-        sub="For advanced querying and dynamic analysis, integrate data into a knowledge base by syncing from diverse sources"
+        title="Ground answers in your data"
+        sub="Retrieve relevant passages before the model generates a response."
+        doc="/docs/rag/overview/"
       />
       <div className="nre-band nre-band--bleed">
         <div className="nre-rag">
           <FlowDiagram
             width={1100}
             height={300}
+            compact={SMALL_RAG}
             nodes={RAG_NODES}
             edges={RAG_EDGES}
             steps={RAG_STEPS}

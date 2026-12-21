@@ -1,5 +1,5 @@
 import Link from "@docusaurus/Link";
-import { ArrowRightIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { CheckIcon, ClipboardDocumentIcon } from "@heroicons/react/24/outline";
 import {
   AccentureLogo,
   AdobeLogo,
@@ -18,7 +18,7 @@ import { useState } from "react";
 import usecases from "../usecases/usecases.json";
 import { AgentFlow } from "./AgentFlow";
 import { CtaBand, Footer } from "./Chrome";
-import { Community, Integrations, Sponsors, Testimonials } from "./CommunitySections";
+import { Community, Integrations, Resources, Sponsors, Testimonials } from "./CommunitySections";
 import { AgentsToolkit, Rag, Supervisor, Workflows } from "./FrameworkSections";
 import { GlyphField } from "./GlyphField";
 import { NreNav } from "./NreNav";
@@ -32,15 +32,15 @@ const INSTALL_COMMAND = "npm create voltagent-app@latest";
 /* ------------------------------------------------------------------ */
 
 function CopyCommandButton() {
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
   const onClick = async () => {
     try {
       await navigator.clipboard.writeText(INSTALL_COMMAND);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
+      setStatus("copied");
     } catch {
-      /* clipboard unavailable, nothing to do */
+      setStatus("error");
     }
+    setTimeout(() => setStatus("idle"), 2000);
   };
   return (
     <button
@@ -48,8 +48,10 @@ function CopyCommandButton() {
       onClick={onClick}
       className="nre-btn nre-btn--outline-inverse nre-btn--mono"
       aria-label="Copy install command"
+      aria-live="polite"
     >
-      {copied ? "Copied!" : "$ npm create voltagent-app"}
+      {status === "copied" ? <CheckIcon width={16} /> : <ClipboardDocumentIcon width={16} />}
+      {status === "copied" ? "Copied!" : status === "error" ? "Copy failed" : INSTALL_COMMAND}
     </button>
   );
 }
@@ -67,7 +69,7 @@ function Hero() {
             one platform.
           </p>
           <div className="nre-btn-row">
-            <Link to="/docs/" className="nre-btn nre-btn--primary">
+            <Link to="/docs/quick-start/" className="nre-btn nre-btn--primary">
               Get started
             </Link>
             <CopyCommandButton />
@@ -80,43 +82,6 @@ function Hero() {
     </section>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Problem split                                                       */
-/* ------------------------------------------------------------------ */
-
-function Problem() {
-  return (
-    <section className="nre-split">
-      <div className="nre-cell nre-problem">
-        <span className="nre-icon-circle">
-          <XMarkIcon strokeWidth={1} />
-        </span>
-        <h2 className="nre-heading-lg">Most agent stacks are a black box once they ship</h2>
-        <p className="nre-body-md nre-muted nre-problem__body">
-          Prompts, tool calls and memory reads disappear into logs. When an agent loops, stalls or
-          hallucinates, teams are left guessing which step went wrong.
-        </p>
-      </div>
-      <div className="nre-cell nre-problem">
-        <span className="nre-icon-circle">
-          <ArrowRightIcon strokeWidth={1} />
-        </span>
-        <h2 className="nre-heading-lg">
-          We solve this with a framework and an observability layer
-        </h2>
-        <p className="nre-body-md nre-muted nre-problem__body">
-          VoltAgent gives you typed primitives for agents, tools, memory and workflows. VoltOps
-          records every run as a trace you can debug, evaluate and deploy from.
-        </p>
-      </div>
-    </section>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Manifesto                                                           */
-/* ------------------------------------------------------------------ */
 
 const LOGOS: Array<{ key: string; C: React.ComponentType<{ className?: string }>; w: number }> = [
   { key: "samsung", C: SamsungLogo, w: 120 },
@@ -247,16 +212,16 @@ export function NreLanding() {
       <div className="nre-page">
         <Platform />
         <Manifesto />
-        <Problem />
         <AgentsToolkit />
         <Supervisor />
         <Workflows />
         <Rag />
         <Integrations />
         <UseCases />
-        <Testimonials />
-        <Sponsors />
         <Community />
+        <Testimonials />
+        <Resources />
+        <Sponsors />
         <CtaBand />
         <Footer />
       </div>

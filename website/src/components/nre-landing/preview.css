@@ -1,0 +1,105 @@
+.nre-showcase__media {
+  min-width: 0;
+}
+.nre .nre-preview {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2880 / 2048;
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+  background: #101113;
+}
+.nre-preview:disabled {
+  cursor: progress;
+}
+.nre-preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center top;
+  background: #101113;
+}
+.nre-preview__error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--nre-graphite);
+  color: white;
+  cursor: default;
+}
+.nre-preview__expand,
+.nre-preview-dialog button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 6px;
+  width: 34px;
+  height: 34px;
+  background: #212628;
+  border: 1px solid #494f51;
+  color: white;
+}
+.nre-preview__expand {
+  opacity: 0;
+}
+.nre-preview:is(:hover, :focus-visible) .nre-preview__expand {
+  opacity: 1;
+}
+.nre-preview-dialog button:hover {
+  color: var(--nre-primary);
+}
+.nre-preview-dialog {
+  position: fixed;
+  margin: auto;
+  width: min(94vw, 125vh, 1550px);
+  max-height: 96dvh;
+  background: transparent;
+  padding: 50px 0 0;
+  border: 0;
+}
+.nre-preview-dialog button {
+  right: 0;
+  cursor: pointer;
+}
+.nre-preview-dialog::backdrop {
+  background: rgba(9, 12, 14, 0.86);
+}
+html:has(.nre-preview-dialog[open]) {
+  overflow: hidden;
+}
+.nre-preview-dialog__scroll {
+  overflow: auto;
+}
+.nre-preview-dialog img {
+  display: block;
+  width: 100%;
+  min-width: min(800px, 112vh);
+  height: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nre-preview img + img {
+    animation: nre-preview-fade 260ms ease-out;
+  }
+  .nre-preview__expand {
+    transition: opacity 160ms ease-out;
+  }
+  .nre-showcase__side-inner {
+    animation: nre-showcase-enter 220ms ease-out;
+  }
+}
+@keyframes nre-preview-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes nre-showcase-enter {
+  from {
+    opacity: 0.65;
+    transform: translateY(3px);
+  }
+}

@@ -47,7 +47,15 @@ export type DiagramStep = {
   lit?: string[];
 };
 
+export type DiagramLayout = {
+  width: number;
+  height: number;
+  boxes: Record<string, [x: number, y: number, w: number, h: number]>;
+  paths: Record<string, Pt[]>;
+};
+
 type Props = {
+  compact?: DiagramLayout;
   width: number;
   height: number;
   nodes: DiagramNode[];
@@ -78,7 +86,33 @@ function pointAt(pts: Pt[], f: number): Pt {
 
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
-export function FlowDiagram({ width, height, nodes, edges, steps, theme = "light", label }: Props) {
+// Render both layouts in the initial HTML so a small screen never flashes the wide graph.
+export function FlowDiagram({ compact, ...props }: Props) {
+  if (!compact) return <DiagramCanvas {...props} />;
+  return (
+    <>
+      <div className="nre-graph-wide">
+        <DiagramCanvas {...props} />
+      </div>
+      <div className="nre-graph-compact">
+        <DiagramCanvas
+          {...props}
+          width={compact.width}
+          height={compact.height}
+          nodes={props.nodes
+            .filter((n) => compact.boxes[n.id])
+            .map((n) => {
+              const [x, y, w, h] = compact.boxes[n.id];
+              return { ...n, x, y, w, h, sub: n.kind === "core" ? n.sub : undefined };
+            })}
+          edges={props.edges.map((e) => ({ ...e, pts: compact.paths[e.id] }))}
+        />
+      </div>
+    </>
+  );
+}
+
+function DiagramCanvas({ width, height, nodes, edges, steps, theme = "light", label }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const maxParticles = Math.max(1, ...steps.map((s) => s.run?.length ?? 0));
 
@@ -92,9 +126,9 @@ export function FlowDiagram({ width, height, nodes, edges, steps, theme = "light
     const total = steps.reduce((sum, s) => sum + s.dur, 0);
 
     let raf = 0;
-    let visible = true;
+    let visible = false;
     let start = performance.now();
-    let pausedAt = 0;
+    let pausedAt = start;
     let current = -1;
 
     const enter = (index: number) => {
@@ -131,23 +165,26 @@ export function FlowDiagram({ width, height, nodes, edges, steps, theme = "light
     };
 
     const loop = (now: number) => {
+      render((now - start) / 1000);
       raf = requestAnimationFrame(loop);
-      if (visible) render((now - start) / 1000);
     };
 
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      enter(0);
+      return;
+    }
     const io = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting && !visible) start += performance.now() - pausedAt;
-      if (!entry.isIntersecting && visible) pausedAt = performance.now();
+      if (entry.isIntersecting === visible) return;
       visible = entry.isIntersecting;
+      if (visible) {
+        start += performance.now() - pausedAt;
+        raf = requestAnimationFrame(loop);
+      } else {
+        pausedAt = performance.now();
+        cancelAnimationFrame(raf);
+      }
     });
     io.observe(root);
-
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      render(0);
-      for (const el of particles) el.style.opacity = "0";
-    } else {
-      raf = requestAnimationFrame(loop);
-    }
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();

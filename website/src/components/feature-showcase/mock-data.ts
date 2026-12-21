@@ -173,7 +173,7 @@ import { Agent, VoltAgent } from "@voltagent/core";
 import { VoltAgentRagRetriever } from "@voltagent/core";
 
 const retriever = new VoltAgentRagRetriever({
-  knowledgeBaseName: "My Document",
+  knowledgeBaseName: "Research reports",
   topK: 8,
   includeSources: true,
 });
@@ -226,7 +226,7 @@ await voltOps.alerts.create({
   severity: "critical",
 });`,
     footerText: "Set up alerts for latency spikes, errors, and anomalies in agent behavior",
-    docLink: "/docs/quick-start",
+    docLink: "/observability-docs/alerts/",
   },
   {
     id: "prompts",
@@ -242,11 +242,11 @@ const voltOpsClient = new VoltOpsClient({
 });
 
 const agent = new Agent({
-  name: "MyAgent",
+  name: "Support Agent",
   model: openai("gpt-6.2-sol"),
   instructions: async ({ prompts }) => {
     return await prompts.getPrompt({
-      promptName: "test",
+      promptName: "customer-support",
     });
   },
 });
