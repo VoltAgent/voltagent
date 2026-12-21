@@ -8,7 +8,7 @@ AIエージェントエンジニアリングプラットフォーム
 </h3>
 
 <div align="center">
-<a href="../README.md">English</a> | <a href="README-cn-traditional.md">繁體中文</a> | <a href="README-cn-bsc.md">简体中文</a> | 日本語 | <a href="README-kr.md">한국어</a>
+<a href="../README.md">English</a> | <a href="README-cn-traditional.md">繁體中文</a> | <a href="README-cn-bsc.md">简体中文</a> | 日本語 | <a href="README-kr.md">한국어</a> | <a href="README-tr.md">Türkçe</a>
 </div>
 
 <br/>
