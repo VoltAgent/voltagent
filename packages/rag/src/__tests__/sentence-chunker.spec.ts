@@ -27,4 +27,25 @@ describe("SentenceChunker", () => {
     const chunker = new SentenceChunker();
     expect(chunker.chunk("   ", { maxTokens: 5 })).toEqual([]);
   });
+
+  it("returns content that matches the reported source range", () => {
+    const chunker = new SentenceChunker();
+    const text = "foo.bar baz.qux end.";
+    const chunks = chunker.chunk(text, { maxTokens: 3 });
+
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const chunk of chunks) {
+      expect(text.slice(chunk.start, chunk.end)).toBe(chunk.content);
+    }
+  });
+
+  it("does not pull paragraph newlines into a chunk whose range excludes them", () => {
+    const chunker = new SentenceChunker();
+    const text = "First sentence.\n\nSecond sentence! Last one?";
+    const chunks = chunker.chunk(text, { maxTokens: 3 });
+
+    for (const chunk of chunks) {
+      expect(text.slice(chunk.start, chunk.end)).toBe(chunk.content);
+    }
+  });
 });
