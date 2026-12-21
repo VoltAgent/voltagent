@@ -9,7 +9,7 @@ slug: /workspaces/sandbox
 The Workspace API is experimental. Expect iteration and possible breaking changes as we refine the API.
 :::
 
-A sandbox is an isolated environment where an agent can run shell commands without touching the host. Usually a container, a remote VM, or an OS-level jail. VoltAgent reaches them through the `WorkspaceSandbox` interface. First-party providers exist for [Blaxel](#blaxel), [Daytona](#daytona), and [E2B](#e2b), plus `LocalSandbox` for running things locally.
+A sandbox is an isolated environment where an agent can run shell commands without touching the host. Usually a container, a remote VM, or an OS-level jail. VoltAgent reaches them through the `WorkspaceSandbox` interface. First-party providers exist for [Blaxel](#blaxel), [Daytona](#daytona), [E2B](#e2b), and [boxd](#boxd), plus `LocalSandbox` for running things locally.
 
 Agents interact with the sandbox through a tool called `execute_command`. They pass a command (plus optional env vars, working directory, and timeout), and the workspace runs it in the sandbox and returns the result. Large stdout or stderr gets truncated so the model doesn't drown in logs.
 
@@ -128,6 +128,7 @@ Every provider implements `WorkspaceSandbox`, so the workspace toolkit drives th
 | Blaxel   | `@voltagent/sandbox-blaxel`  | [docs.blaxel.ai](https://docs.blaxel.ai)       |
 | Daytona  | `@voltagent/sandbox-daytona` | [daytona.io/docs](https://www.daytona.io/docs) |
 | E2B      | `@voltagent/sandbox-e2b`     | [e2b.dev/docs](https://e2b.dev/docs)           |
+| boxd     | `@voltagent/sandbox-boxd`    | [docs.boxd.sh](https://docs.boxd.sh)           |
 
 ### Blaxel
 
@@ -425,6 +426,104 @@ class TenantE2BSandboxRouter implements WorkspaceSandbox {
 
 const workspace = new Workspace({
   sandbox: new TenantE2BSandboxRouter(),
+});
+```
+
+### boxd
+
+Full Ubuntu VMs with their own disk, so files and installed packages stay between commands. Machines can be hibernated, forked and snapshotted. Built on [`@boxd-sh/sdk`](https://www.npmjs.com/package/@boxd-sh/sdk). See [boxd](https://boxd.sh?ref=voltagent).
+
+Install:
+
+```bash
+pnpm add @voltagent/sandbox-boxd
+```
+
+_Pulls in `@boxd-sh/sdk` automatically. No separate install._
+
+Configure it on a workspace:
+
+```ts
+import { Workspace } from "@voltagent/core";
+import { BoxdSandbox } from "@voltagent/sandbox-boxd";
+
+const workspace = new Workspace({
+  sandbox: new BoxdSandbox({
+    apiKey: process.env.BOXD_API_KEY,
+    region: "fra",
+  }),
+});
+```
+
+The machine is created isolated on the first command: it can't reach your other boxd machines and holds no boxd credentials. `destroy()` deletes it. Set `onDestroy: "hibernate"` to keep its memory and disk instead, and pass `machineId` to run commands in an existing machine.
+
+For boxd-specific APIs (files, forks, snapshots), grab the client and the machine:
+
+```ts
+import { BoxdSandbox } from "@voltagent/sandbox-boxd";
+
+const sandbox = new BoxdSandbox({
+  apiKey: process.env.BOXD_API_KEY,
+});
+
+const workspace = new Workspace({ sandbox });
+
+const { client, machine } = await sandbox.getSandbox();
+const bytes = await client.machines.files.download(machine.id, "/home/boxd/report.csv");
+```
+
+Multi-tenant routing: one boxd machine per tenant, keyed on `operationContext`.
+
+```ts
+import type {
+  WorkspaceSandbox,
+  WorkspaceSandboxExecuteOptions,
+  WorkspaceSandboxResult,
+} from "@voltagent/core";
+import { Workspace } from "@voltagent/core";
+import { BoxdSandbox } from "@voltagent/sandbox-boxd";
+
+class TenantBoxdSandboxRouter implements WorkspaceSandbox {
+  name = "tenant-boxd-router";
+  status = "ready" as const;
+  // In production, add LRU/TTL eviction here and dispose evicted sandboxes
+  // (for example via stop/destroy) to avoid unbounded per-tenant growth.
+  private readonly sandboxes = new Map<string, BoxdSandbox>();
+
+  getInfo() {
+    return {
+      provider: "tenant-boxd-router",
+      status: this.status,
+      sandboxCount: this.sandboxes.size,
+    };
+  }
+
+  private getSandboxForTenant(tenantId: string): BoxdSandbox {
+    let sandbox = this.sandboxes.get(tenantId);
+    if (!sandbox) {
+      sandbox = new BoxdSandbox({
+        apiKey: process.env.BOXD_API_KEY,
+        createParams: { labels: { tenant: tenantId } },
+      });
+      this.sandboxes.set(tenantId, sandbox);
+    }
+    return sandbox;
+  }
+
+  async execute(options: WorkspaceSandboxExecuteOptions): Promise<WorkspaceSandboxResult> {
+    const tenantId = String(options.operationContext?.context.get("tenantId") ?? "default");
+    return this.getSandboxForTenant(tenantId).execute(options);
+  }
+
+  async destroy(): Promise<void> {
+    const pending = Array.from(this.sandboxes.values()).map((s) => s.destroy());
+    this.sandboxes.clear();
+    await Promise.allSettled(pending);
+  }
+}
+
+const workspace = new Workspace({
+  sandbox: new TenantBoxdSandboxRouter(),
 });
 ```
 
