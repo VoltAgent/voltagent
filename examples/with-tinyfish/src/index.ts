@@ -2,7 +2,7 @@ import { Agent, Memory, VoltAgent } from "@voltagent/core";
 import { LibSQLMemoryAdapter } from "@voltagent/libsql";
 import { createPinoLogger } from "@voltagent/logger";
 import { honoServer } from "@voltagent/server-hono";
-import { tinyfishFetchTool, tinyfishSearchTool } from "./tools";
+import { tinyfishFetchTool, tinyfishSearchTool } from "./tools.js";
 
 const logger = createPinoLogger({
   name: "tinyfish-agent",
