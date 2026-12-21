@@ -24,7 +24,7 @@ export const tinyfishSearchTool = createTool({
   description:
     "Search the web with TinyFish Search. Returns results with title, URL, snippet and date when known. Use it for current information or to find pages to read with tinyfishFetch.",
   parameters: z.object({
-    query: z.string().min(1).describe("Search query, e.g. 'latest TypeScript release'"),
+    query: z.string().min(1).max(2000).describe("Search query, e.g. 'latest TypeScript release'"),
     location: z
       .string()
       .optional()
