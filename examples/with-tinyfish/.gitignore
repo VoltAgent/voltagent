@@ -1,0 +1,4 @@
+.env
+.voltagent
+node_modules
+dist

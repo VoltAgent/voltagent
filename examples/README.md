@@ -136,6 +136,7 @@ Create a multi-agent research workflow where different AI agents collaborate to 
 - [Tavily Search](./with-tavily-search) — Augment answers with web results from Tavily.
 - [Xquik Tools](./with-xquik-tools) — Research public X/Twitter posts, users, and trends with Xquik tools.
 - [Thinking Tool](./with-thinking-tool) — Structured reasoning via a dedicated “thinking” tool and schema.
+- [TinyFish](./with-tinyfish) — Search the web and read pages as Markdown with TinyFish tools.
 - [Tool Routing](./with-tool-routing) — Route large tool pools through a small set of router tools.
 - [Tools](./with-tools) — Author Zod‑typed tools with cancellation and streaming support.
 - [VoltOps Actions + Airtable](./with-voltagent-actions) — Call VoltOps Actions as tools to create and list Airtable records.
