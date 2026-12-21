@@ -1,6 +1,7 @@
 import type { ServerProviderDeps } from "@voltagent/core";
 import type { Logger } from "@voltagent/internal";
 import {
+  createSSEResponse,
   createWorkflowControlRequestBody,
   handleAttachWorkflowStream,
   handleCancelWorkflow,
@@ -205,7 +206,7 @@ export function registerWorkflowRoutes(
   // POST /workflows/:id/stream - Stream workflow execution
   app.post(
     "/workflows/:id/stream",
-    async ({ params, body, set }) => {
+    async ({ params, body }) => {
       const response = await handleStreamWorkflow(params.id, body, deps, logger);
 
       // Check if it's an error response
@@ -213,11 +214,7 @@ export function registerWorkflowRoutes(
         throw new Error("Failed to stream workflow");
       }
 
-      // Return the ReadableStream with proper headers
-      set.headers["Content-Type"] = "text/event-stream";
-      set.headers["Cache-Control"] = "no-cache";
-      set.headers.Connection = "keep-alive";
-      return response;
+      return createSSEResponse(response);
     },
     {
       params: WorkflowIdParam,
@@ -255,11 +252,7 @@ export function registerWorkflowRoutes(
         return response;
       }
 
-      set.headers["Content-Type"] = "text/event-stream";
-      set.headers["Cache-Control"] = "no-cache";
-      set.headers.Connection = "keep-alive";
-      set.status = 200;
-      return response;
+      return createSSEResponse(response);
     },
     {
       params: WorkflowExecutionParams,
@@ -364,7 +357,7 @@ export function registerWorkflowRoutes(
   // POST /workflows/:id/executions/:executionId/resume - Resume workflow execution
   app.post(
     "/workflows/:id/executions/:executionId/resume",
-    async ({ params, body }) => {
+    async ({ params, body, set }) => {
       const response = await handleResumeWorkflow(
         params.id,
         params.executionId,
@@ -373,6 +366,10 @@ export function registerWorkflowRoutes(
         logger,
       );
       if (!response.success) {
+        if (response.httpStatus === 409) {
+          set.status = 409;
+          return { success: response.success, error: response.error };
+        }
         throw new Error("Failed to resume workflow");
       }
       return response;
@@ -383,6 +380,7 @@ export function registerWorkflowRoutes(
       response: {
         200: WorkflowResumeResponseSchema,
         404: ErrorSchema,
+        409: ErrorSchema,
         500: ErrorSchema,
       },
       detail: {

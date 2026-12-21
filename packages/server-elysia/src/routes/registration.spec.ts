@@ -1,10 +1,52 @@
+import type { ServerProviderDeps } from "@voltagent/core";
+import type { Logger } from "@voltagent/internal";
+import { handleAttachWorkflowStream, handleStreamWorkflow } from "@voltagent/server-core";
 import { Elysia } from "elysia";
 import { describe, expect, it, vi } from "vitest";
 import { registerA2ARoutes } from "./a2a.routes";
 import { registerObservabilityRoutes } from "./observability";
 import { registerTriggerRoutes } from "./trigger.routes";
+import { registerWorkflowRoutes } from "./workflow.routes";
+
+vi.mock("@voltagent/server-core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@voltagent/server-core")>()),
+  handleAttachWorkflowStream: vi.fn(),
+  handleStreamWorkflow: vi.fn(),
+}));
 
 describe("Route Registration", () => {
+  it.each([
+    ["POST", "/workflows/wf/stream", handleStreamWorkflow],
+    ["GET", "/workflows/wf/executions/run/stream?fromSequence=0", handleAttachWorkflowStream],
+  ] as const)("preserves the workflow SSE frame on %s %s", async (method, path, handler) => {
+    const frame = 'id: 1\ndata: {"type":"workflow-result","status":"completed"}\n\n';
+    vi.mocked(handler).mockResolvedValueOnce(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(frame));
+          controller.close();
+        },
+      }),
+    );
+    const app = new Elysia();
+    registerWorkflowRoutes(app, {} as ServerProviderDeps, console as unknown as Logger);
+    const response = await app.handle(
+      new Request(`http://localhost${path}`, {
+        method,
+        ...(method === "POST"
+          ? {
+              headers: { "Content-Type": "application/json" },
+              body: '{"input":{}}',
+            }
+          : {}),
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("text/event-stream");
+    expect(await response.text()).toBe(frame);
+  });
+
   it("should register trigger routes", () => {
     const app = new Elysia();
     const deps = {
