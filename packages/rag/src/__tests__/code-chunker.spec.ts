@@ -64,4 +64,30 @@ Some trailing notes.`;
     const method = chunks.find((c) => c.metadata?.blockKind === "method");
     expect(method?.metadata?.blockPath).toEqual(["A", "methodB"]);
   });
+
+  it.each(["c++", "c#", "shell-session"])(
+    "keeps the %s fence language intact instead of truncating it",
+    (language) => {
+      const text = `\`\`\`${language}\nint value = 1;\n\`\`\``;
+      const chunker = new CodeChunker();
+      const chunks = chunker.chunk(text, { maxTokens: 100 });
+      const code = chunks.find((c) => c.metadata?.type === "code");
+
+      expect(code?.metadata?.language).toBe(language);
+      expect(code?.content.trim()).toBe("int value = 1;");
+    },
+  );
+
+  it("resolves parser aliases for punctuated fence languages", () => {
+    let parserCalls = 0;
+    registerCodeParser("cpp", () => {
+      parserCalls += 1;
+      return [];
+    });
+
+    const chunker = new CodeChunker();
+    chunker.chunk("```c++\nint value = 1;\n```", { maxTokens: 100 });
+
+    expect(parserCalls).toBe(1);
+  });
 });
