@@ -68,8 +68,10 @@ function CodePanel({
     const body = bodyRef.current;
     const line = body?.querySelector<HTMLElement>(".theme-code-block-highlighted-line");
     if (!body || !line) return;
-    const offset = line.getBoundingClientRect().top - body.getBoundingClientRect().top;
-    body.scrollTo({ top: body.scrollTop + offset - 48, behavior: "smooth" });
+    const lineTop =
+      body.scrollTop + line.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    // Keep the import and copy controls visible when the first block is selected.
+    body.scrollTo({ top: lineTop < 100 ? 0 : lineTop - 48, behavior: "smooth" });
   }, [highlight]);
 
   return (

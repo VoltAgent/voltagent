@@ -4,12 +4,6 @@ import CodeBlock from "@theme/CodeBlock";
 import { useEffect, useState } from "react";
 import { tabsData } from "../feature-showcase/mock-data";
 
-/*
- * "The Platform": the framework + VoltOps pair on light hairline cells, then
- * the product showcase as one inset black panel that owns its own tab bar, so
- * the two halves read as separate blocks. The active tab is the mint fill.
- */
-
 const FRAMEWORK_FEATURES = ["Memory", "RAG", "Guardrails", "Tools", "MCP", "Voice", "Workflow"];
 const VOLTOPS_FEATURES = [
   "Observability",
@@ -82,9 +76,9 @@ export function Platform() {
         </div>
       </div>
 
-      <div className="nre-band nre-band--bleed">
+      <div className="nre-band">
         <div className="nre-showcase">
-          <div className="nre-tabs nre-tabs--dark" role="tablist" aria-label="Platform features">
+          <div className="nre-tabs" role="tablist" aria-label="Platform features">
             {tabsData.map((t) => (
               <button
                 key={t.id}
@@ -92,7 +86,8 @@ export function Platform() {
                 role="tab"
                 aria-selected={t.id === activeId}
                 className={`nre-tab${t.id === activeId ? " is-active" : ""}`}
-                onClick={() => {
+                onClick={(event) => {
+                  event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
                   setActiveId(t.id);
                   setCodeTab("trigger");
                 }}
@@ -106,14 +101,17 @@ export function Platform() {
             <div className={`nre-showcase__side${code ? "" : " nre-showcase__side--solo"}`}>
               <div className="nre-showcase__side-inner">
                 <div className="nre-showcase__intro">
-                  <p className="nre-label nre-inverse-muted">{tab.label}</p>
+                  <div className="nre-showcase__header">
+                    <p className="nre-label nre-inverse-muted">{tab.label}</p>
+                    <Link
+                      to={tab.docLink ?? "/docs/"}
+                      className="nre-showcase__docs"
+                      aria-label={`${tab.label} docs`}
+                    >
+                      Docs <ArrowUpRightIcon width={14} height={14} aria-hidden="true" />
+                    </Link>
+                  </div>
                   <p className={code ? "nre-heading-sm" : "nre-heading-md"}>{tab.footerText}</p>
-                  <Link
-                    to={tab.docLink ?? "/docs/"}
-                    className="nre-btn nre-btn--sm nre-btn--outline-inverse"
-                  >
-                    Docs <ArrowUpRightIcon width={14} height={14} />
-                  </Link>
                 </div>
                 {code && hasCodeTabs && (
                   <div className="nre-showcase__code-tabs">
@@ -130,7 +128,10 @@ export function Platform() {
                   </div>
                 )}
                 {code && (
-                  <div className="nre-showcase__code-body nre-codeblock">
+                  <div
+                    key={`${tab.id}-${codeTab}`}
+                    className="nre-showcase__code-body nre-codeblock"
+                  >
                     <CodeBlock language="typescript">{code}</CodeBlock>
                   </div>
                 )}

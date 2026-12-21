@@ -15,27 +15,16 @@ const GITHUB_URL = "https://github.com/voltagent/voltagent";
 const DISCORD_URL = "https://s.voltagent.dev/discord";
 const X_URL = "https://x.com/voltagent_dev";
 
-/** Loads Host Grotesk and paints the Docusaurus wrappers in the canvas colour. */
+/** Docusaurus emits html attributes during SSR, but skips inline Head styles. */
 export function NreHeadAssets() {
   return (
-    <Head>
+    <Head htmlAttributes={{ "data-nre-canvas": "light" }}>
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link
         rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@300;400&display=swap"
       />
-      <style>{`
-        html,
-        body,
-        #__docusaurus,
-        .main-wrapper {
-          background-color: #efeeea !important;
-        }
-        .main-wrapper {
-          max-width: 100% !important;
-        }
-      `}</style>
     </Head>
   );
 }

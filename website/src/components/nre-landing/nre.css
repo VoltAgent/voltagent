@@ -1,13 +1,26 @@
 /*
  * Landing page styles, following the design system in DESIGN.md.
- * Everything is scoped under .nre so the docs and other pages keep their theme.
+ * Scope the page canvas to routes using NreHeadAssets, including the first paint.
  */
+
+:root[data-nre-canvas="light"],
+.nre {
+  --nre-canvas: #efeeea;
+}
+:root[data-nre-canvas="light"],
+:root[data-nre-canvas="light"] body,
+:root[data-nre-canvas="light"] #__docusaurus,
+:root[data-nre-canvas="light"] .main-wrapper {
+  background-color: var(--nre-canvas) !important;
+}
+:root[data-nre-canvas="light"] .main-wrapper {
+  max-width: 100%;
+}
 
 .nre {
   --nre-primary: #0aeb9d;
   --nre-on-primary: #0d110f;
   --nre-primary-hairline: rgba(0, 0, 0, 0.15);
-  --nre-canvas: #efeeea;
   --nre-stone: #d7d6d3;
   --nre-black: #000000;
   --nre-ghost: #1a1a1a;
@@ -50,6 +63,21 @@
   font-size: 16px;
   line-height: 20.8px;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Keep black for small marks and controls. Large surfaces use two graphite tones. */
+.nre-landing {
+  --nre-graphite: #171a1c;
+  --nre-graphite-raised: #212628;
+  --nre-ink-inverse-muted: #b3babc;
+  --nre-hairline-inverse: #383e40;
+}
+.nre-landing :is(.nre-hero-card, .nre-panel, .nre-community, .nre-showcase, .nre-codepanel) {
+  --nre-black: var(--nre-graphite);
+  --nre-ghost: #2b3133;
+}
+.nre-landing .nre-codepanel__bar {
+  background: var(--nre-graphite-raised);
 }
 
 .nre *,
@@ -733,39 +761,40 @@
   background: var(--nre-black);
   color: var(--nre-ink-inverse);
 }
-/* Tab bar that lives on a black panel: quiet labels, mint fill for the active one */
-.nre .nre-tabs--dark {
-  border-bottom-color: var(--nre-hairline-inverse);
-}
-.nre .nre-tabs--dark .nre-tab {
-  background: transparent;
-  border-left-color: var(--nre-hairline-inverse);
-  color: var(--nre-ink-inverse-muted);
-}
-.nre .nre-tabs--dark .nre-tab:hover {
-  background: var(--nre-ghost);
-  color: var(--nre-ink-inverse);
-}
-.nre .nre-tabs--dark .nre-tab.is-active {
-  background: var(--nre-primary);
-  color: var(--nre-on-primary);
-}
 .nre-platform .nre-band {
   border-bottom: 0;
 }
 .nre-showcase {
-  background: var(--nre-black);
-  color: var(--nre-ink-inverse);
+  --showcase-gap: clamp(12px, 1vw, 16px);
+}
+.nre-showcase .nre-tabs {
+  border: 1px solid var(--nre-hairline);
+  margin-bottom: var(--showcase-gap);
+}
+.nre-showcase .nre-tab {
+  height: 48px;
+  padding: 0 16px;
+  font-family: inherit;
+}
+.nre-showcase .nre-tab.is-active {
+  border-left-color: var(--nre-graphite);
+  box-shadow: inset 0 -3px var(--nre-primary);
+}
+.nre-showcase .nre-tab:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
 }
 .nre-showcase__grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--showcase-gap);
+  color: var(--nre-ink-inverse);
 }
 /* The screenshot sets the row height; the side column fills it and scrolls its code. */
 .nre-showcase__side {
   position: relative;
   min-width: 0;
-  border-right: 1px solid var(--nre-hairline-inverse);
+  background: var(--nre-graphite);
 }
 .nre-showcase__side-inner {
   position: absolute;
@@ -774,22 +803,35 @@
   flex-direction: column;
 }
 .nre-showcase__intro {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 28px var(--nre-gutter);
+  padding: 12px 20px 20px;
+  background: var(--nre-graphite-raised);
   border-bottom: 1px solid var(--nre-hairline-inverse);
 }
-.nre-showcase__intro .nre-btn {
-  margin-top: 4px;
+.nre-showcase__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.nre a.nre-showcase__docs {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nre-ink-inverse-soft);
+}
+.nre-showcase__docs svg,
+.nre a.nre-showcase__docs:hover,
+.nre a.nre-showcase__docs:focus-visible {
+  color: var(--nre-primary);
 }
 .nre-showcase__side--solo .nre-showcase__intro {
   flex: 1;
+  padding: var(--nre-gutter);
   border-bottom: 0;
-}
-.nre-showcase__side--solo .nre-showcase__intro .nre-btn {
-  margin-top: auto;
 }
 .nre-showcase__code-tabs {
   display: flex;
@@ -814,6 +856,25 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  container-type: inline-size;
+}
+.nre-showcase__code-body pre code {
+  padding-inline: 20px;
+}
+.nre-landing .nre-codeblock .theme-code-block button.clean-btn {
+  background: transparent;
+  color: var(--nre-ink-inverse-muted);
+}
+/* Keep the copy and wrap controls clear of long imports in narrow panes. */
+@container (max-width: 580px) {
+  .nre-showcase__code-body [class*="codeBlockContent"]::before {
+    content: "TypeScript";
+    display: block;
+    padding: 14px 20px 0;
+    color: var(--nre-ink-inverse-muted);
+    font-size: 12px;
+    line-height: 18px;
+  }
 }
 .nre-showcase__media {
   min-width: 0;
@@ -846,6 +907,23 @@
 }
 .nre-codeblock .theme-code-block-highlighted-line {
   box-shadow: inset 2px 0 0 var(--nre-primary);
+}
+.nre-landing .nre-codeblock {
+  --docusaurus-highlighted-code-line-bg: #292f35;
+}
+.nre-landing .nre-codeblock .theme-code-block-highlighted-line {
+  box-shadow: inset 2px 0 0 #9caebb;
+}
+.nre-landing .nre-codeblock .theme-code-block-highlighted-line .token.comment {
+  color: #b3bfc9 !important;
+}
+.nre-landing .nre-codepanel__body {
+  container-type: inline-size;
+}
+@container (max-width: 440px) {
+  .nre-landing .nre-codepanel__body pre code {
+    padding-top: 44px;
+  }
 }
 
 /* ---------- Generic grid cells ---------- */
@@ -1163,6 +1241,12 @@
 }
 .nre-toolkit .nre-codepanel {
   min-height: 560px;
+}
+/* Reserve the longest sample plus the mobile copy controls. Longer code scrolls
+   inside the panel without resizing the four options or moving the next section. */
+.nre-landing .nre-toolkit .nre-codepanel {
+  contain: size;
+  min-height: 608px;
 }
 
 /* Supervisor */
@@ -2050,6 +2134,18 @@
     max-width: none;
   }
 }
+@media (max-width: 1099px) {
+  .nre-showcase__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nre-showcase__side-inner {
+    position: static;
+  }
+  .nre-showcase__code-body {
+    max-height: 400px;
+  }
+}
+
 @media (max-width: 991px) {
   .nre-frow,
   .nre-frow--flip {
@@ -2225,22 +2321,6 @@
   }
   .nre-drawer__row .nre-nav__link + .nre-nav__link {
     border-left: 1px solid var(--nre-hairline);
-  }
-  .nre-showcase__grid {
-    grid-template-columns: 1fr;
-  }
-  .nre-showcase__side {
-    border-right: 0;
-    border-bottom: 1px solid var(--nre-hairline-inverse);
-  }
-  .nre-showcase__side-inner {
-    position: static;
-  }
-  .nre-showcase__code-body {
-    max-height: 360px;
-  }
-  .nre-showcase__side--solo .nre-showcase__intro .nre-btn {
-    margin-top: 4px;
   }
   .nre-hero__inner,
   .nre-split,

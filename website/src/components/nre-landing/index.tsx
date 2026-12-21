@@ -240,7 +240,7 @@ function UseCases() {
 
 export function NreLanding() {
   return (
-    <div className="nre">
+    <div className="nre nre-landing">
       <NreNav />
       {/* the hero spans the viewport like the nav; the sheet below is capped */}
       <Hero />

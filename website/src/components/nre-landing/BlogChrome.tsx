@@ -34,15 +34,6 @@ export function BlogShell({
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@500;600;700&display=swap"
         />
-        {/* the site paints blog routes dark through these html classes; the doubled
-            class outranks those rules and puts the canvas back */}
-        <style>{`
-          html.blog-wrapper.blog-wrapper,
-          html.blog-wrapper.blog-wrapper body,
-          html.blog-wrapper.blog-wrapper #__docusaurus {
-            background-color: #efeeea !important;
-          }
-        `}</style>
       </Head>
       <Layout {...layoutProps}>
         <main className="flex-1" itemScope itemType="https://schema.org/Blog">
