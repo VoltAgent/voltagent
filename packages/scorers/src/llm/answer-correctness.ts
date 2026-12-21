@@ -8,7 +8,12 @@ import {
 import { safeStringify } from "@voltagent/internal/utils";
 import { z } from "zod";
 
-const ANSWER_CORRECTNESS_PROMPT = `Given a ground truth and an answer, analyze each statement in the answer and classify them in one of the following categories:
+function buildAnswerCorrectnessPrompt(
+  question: string,
+  answer: string,
+  groundTruth: string,
+): string {
+  return `Given a ground truth and an answer, analyze each statement in the answer and classify them in one of the following categories:
 
 - TP (true positive): statements that are present in both the answer and the ground truth,
 - FP (false positive): statements present in the answer but not found in the ground truth,
@@ -18,9 +23,10 @@ A single statement you must classify in exactly one category. Do not try to inte
 
 Your actual task:
 
-question: {{question}}
-answer: {{answer}}
-ground_truth: {{ground_truth}}`;
+question: ${question}
+answer: ${answer}
+ground_truth: ${groundTruth}`;
+}
 
 const CLASSIFICATION_SCHEMA = z.object({
   TP: z.array(z.string()),
@@ -88,9 +94,7 @@ export function createAnswerCorrectnessScorer<
     });
 
     const payload = resolvePayload(context, buildPayload);
-    const prompt = ANSWER_CORRECTNESS_PROMPT.replace("{{question}}", payload.input)
-      .replace("{{answer}}", payload.output)
-      .replace("{{ground_truth}}", payload.expected);
+    const prompt = buildAnswerCorrectnessPrompt(payload.input, payload.output, payload.expected);
 
     const response = await agent.generateObject(prompt, CLASSIFICATION_SCHEMA);
     const normalized = normalizeClassification(response.object);

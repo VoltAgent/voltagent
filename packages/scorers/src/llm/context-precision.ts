@@ -8,7 +8,8 @@ import {
 import { safeStringify } from "@voltagent/internal/utils";
 import { z } from "zod";
 
-const CONTEXT_PRECISION_PROMPT = `Given question, answer and context verify if the context was useful in arriving at the given answer. Give verdict as "1" if useful and "0" if not with json output.
+function buildContextPrecisionPrompt(question: string, context: string, answer: string): string {
+  return `Given question, answer and context verify if the context was useful in arriving at the given answer. Give verdict as "1" if useful and "0" if not with json output.
 
 Examples:
 
@@ -29,9 +30,10 @@ verification: {"reason": "the provided context discusses the Andes mountain rang
 
 Your actual task:
 
-question: {{question}}
-context: {{context}}
-answer: {{answer}}`;
+question: ${question}
+context: ${context}
+answer: ${answer}`;
+}
 
 const CONTEXT_PRECISION_SCHEMA = z.object({
   reason: z.string().describe("Reason for verification"),
@@ -117,9 +119,7 @@ export function createContextPrecisionScorer<
         ? payload.context.join("\n")
         : payload.context;
 
-      const prompt = CONTEXT_PRECISION_PROMPT.replace("{{question}}", payload.input)
-        .replace("{{context}}", contextText)
-        .replace("{{answer}}", payload.output);
+      const prompt = buildContextPrecisionPrompt(payload.input, contextText, payload.output);
 
       const response = await agent.generateObject(prompt, CONTEXT_PRECISION_SCHEMA);
 

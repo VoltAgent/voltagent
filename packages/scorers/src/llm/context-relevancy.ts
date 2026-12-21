@@ -8,7 +8,8 @@ import {
 import { safeStringify } from "@voltagent/internal/utils";
 import { z } from "zod";
 
-const CONTEXT_RELEVANCY_PROMPT = `Analyze the provided context and identify which parts are relevant to answering the given question. For each context sentence or passage, determine its relevance level.
+function buildContextRelevancyPrompt(question: string, context: string): string {
+  return `Analyze the provided context and identify which parts are relevant to answering the given question. For each context sentence or passage, determine its relevance level.
 
 Examples:
 
@@ -22,10 +23,11 @@ Analysis:
 
 Your task:
 
-Question: {{question}}
-Context: {{context}}
+Question: ${question}
+Context: ${context}
 
 Analyze each part of the context:`;
+}
 
 const CONTEXT_RELEVANCY_SCHEMA = z.object({
   evaluations: z
@@ -152,10 +154,7 @@ export function createContextRelevancyScorer<
         ? payload.context.join("\n")
         : payload.context;
 
-      const prompt = CONTEXT_RELEVANCY_PROMPT.replace("{{question}}", payload.input).replace(
-        "{{context}}",
-        contextText,
-      );
+      const prompt = buildContextRelevancyPrompt(payload.input, contextText);
 
       const response = await agent.generateObject(prompt, CONTEXT_RELEVANCY_SCHEMA);
       const evaluations = response.object.evaluations;
