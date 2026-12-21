@@ -323,7 +323,99 @@ describe("workflow stream attach handler", () => {
 
     const attachedFinal = await readSSEEvent(attachedReader);
     expect(attachedFinal.data.type).toBe("workflow-result");
+    expect(deps.workflowRegistry.activeExecutions?.has(executionId)).toBe(false);
   });
+
+  it.each(["completion", "failure"])(
+    "keeps replacement execution controls after the older stream's %s",
+    async (terminal) => {
+      const logger = createLogger();
+      const executionId = `exec-replaced-${terminal}`;
+      let finishOlder!: () => void;
+      let finishReplacement!: () => void;
+      const olderGate = new Promise<void>((resolve) => {
+        finishOlder = resolve;
+      });
+      const replacementGate = new Promise<void>((resolve) => {
+        finishReplacement = resolve;
+      });
+      const createStream = (gate: Promise<void>, fails: boolean) => ({
+        executionId,
+        async *[Symbol.asyncIterator]() {
+          yield { type: "workflow-start", executionId };
+          await gate;
+          if (fails) {
+            throw new Error("Older stream failed");
+          }
+        },
+        result: Promise.resolve({ ok: true }),
+        status: Promise.resolve("completed"),
+        endAt: Promise.resolve(new Date("2026-01-01T00:00:00.000Z")),
+      });
+      const streamFactory = vi
+        .fn()
+        .mockImplementationOnce(() => createStream(olderGate, terminal === "failure"))
+        .mockImplementationOnce(() => createStream(replacementGate, false));
+      const { deps } = createDeps({
+        streamFactory,
+        workflowState: {
+          id: executionId,
+          workflowId: "wf-1",
+          workflowName: "Workflow 1",
+          status: "running",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      });
+      const active = deps.workflowRegistry.activeExecutions;
+      const start = async () => {
+        const response = await handleStreamWorkflow(
+          "wf-1",
+          { input: {}, options: { executionId } },
+          deps,
+          logger,
+        );
+        if (isErrorResponse(response)) {
+          throw new Error(response.error);
+        }
+        const reader = response.getReader();
+        await readSSEEvent(reader);
+        return reader;
+      };
+
+      try {
+        const older = await start();
+        const olderController = active.get(executionId);
+        const replacement = await start();
+        const replacementController = active.get(executionId);
+        expect(replacementController).toBeDefined();
+        expect(replacementController).not.toBe(olderController);
+        expect((await older.read()).done).toBe(true);
+
+        finishOlder();
+        await new Promise<void>((resolve) => setImmediate(resolve));
+
+        expect(active.get(executionId)).toBe(replacementController);
+        const result = await handleCancelWorkflow(
+          executionId,
+          { __workflowId: "wf-1", reason: "Cancel replacement" },
+          deps,
+          logger,
+        );
+        expect(result).toMatchObject({ success: true });
+        expect(replacementController?.cancel).toHaveBeenCalledWith("Cancel replacement");
+        expect(olderController?.cancel).not.toHaveBeenCalled();
+
+        finishReplacement();
+        expect((await readSSEEvent(replacement)).data.type).toBe("workflow-result");
+        expect((await replacement.read()).done).toBe(true);
+      } finally {
+        finishOlder();
+        finishReplacement();
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+    },
+  );
 
   it.each([
     {
