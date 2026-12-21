@@ -51,16 +51,14 @@ export const createNodeId = (type: NodeType, name: string, ownerId?: string): st
  * @returns NodeType or null (if type cannot be found)
  */
 export const getNodeTypeFromNodeId = (nodeId: string): NodeType | null => {
-  const parts = nodeId.split("_");
-  if (parts.length >= 1) {
-    const typePart = parts[0].toLowerCase();
-    for (const type of Object.values(NodeType)) {
-      if (typePart === type) {
-        return type as NodeType;
-      }
+  const id = nodeId.toLowerCase();
+  let match: NodeType | null = null;
+  for (const type of Object.values(NodeType)) {
+    if ((id === type || id.startsWith(`${type}_`)) && (!match || type.length > match.length)) {
+      match = type;
     }
   }
-  return null;
+  return match;
 };
 
 /**
@@ -103,8 +101,11 @@ export const createWorkflowStepNodeId = (
   // Create base node type based on step type
   const nodeType = getWorkflowStepNodeType(stepType);
 
-  // Create base identifier: stepType_stepIndex_workflowId
-  const baseIdentifier = `${stepType}_${stepIndex}_${workflowId}`;
+  // Mark escaped IDs before the step type, outside the user-controlled fields.
+  // Existing IDs (including literal percent escapes) retain their original format.
+  const escaped = workflowId.includes("_");
+  const workflowPart = escaped ? workflowId.replace(/%/g, "%25").replace(/_/g, "%5F") : workflowId;
+  const baseIdentifier = `${escaped ? "v2_" : ""}${stepType}_${stepIndex}_${workflowPart}`;
 
   // Add specific identifiers based on step type and options
   if (stepType === "agent" && options?.agentId) {
@@ -178,15 +179,18 @@ export const extractWorkflowStepInfo = (
   parallelIndex?: number;
   stepName?: string;
 } | null => {
-  const parts = nodeId.split("_");
+  const nodeType = getNodeTypeFromNodeId(nodeId);
+  if (!nodeType?.startsWith("workflow")) return null;
+
+  const parts = nodeId.slice(nodeType.length + 1).split("_");
+
+  const escaped = parts[0] === "v2";
+  if (escaped) parts.shift();
 
   // Basic validation
-  if (parts.length < 4) return null;
+  if (parts.length < 3) return null;
 
-  const [nodeType, stepType, stepIndex, workflowId, ...rest] = parts;
-
-  // Validate node type is workflow-related
-  if (!nodeType.startsWith("workflow")) return null;
+  const [stepType, stepIndex, workflowId, ...rest] = parts;
 
   const parsedStepIndex = Number.parseInt(stepIndex);
   if (Number.isNaN(parsedStepIndex)) return null;
@@ -194,7 +198,7 @@ export const extractWorkflowStepInfo = (
   const result = {
     stepType: stepType as WorkflowStepType,
     stepIndex: parsedStepIndex,
-    workflowId,
+    workflowId: escaped ? workflowId.replace(/%5F/g, "_").replace(/%25/g, "%") : workflowId,
   };
 
   // Extract additional identifiers
