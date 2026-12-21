@@ -743,6 +743,12 @@ const buildOllamaProvider: ProviderAdapter = (config, moduleExports) => {
     throw new Error(`Missing Ollama provider export in "${config.npm}".`);
   }
 
+  const host = getEnvValue("OLLAMA_HOST")?.replace(/\/+$/, "");
+  if (host) {
+    const baseURL = host.endsWith("/api") ? host : `${host}/api`;
+    return (createFn?.({ baseURL }) ?? providerExport) as ModelProviderEntry;
+  }
+
   return (createFn?.() ?? providerExport) as ModelProviderEntry;
 };
 
