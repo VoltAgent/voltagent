@@ -46,8 +46,9 @@ export class TableChunker implements Chunker<TableChunkerOptions> {
 
     const chunks: Chunk[] = [];
     let buffer: string[] = [];
+    let bufferStart = 0;
 
-    const flushText = (raw: string) => {
+    const flushText = (raw: string, startChar: number) => {
       if (!raw.trim()) return;
       const sentenceChunks = this.sentenceChunker.chunk(raw, {
         maxTokens,
@@ -58,6 +59,8 @@ export class TableChunker implements Chunker<TableChunkerOptions> {
         ...sentenceChunks.map((chunk, idx) => ({
           ...chunk,
           id: `${label}-text-${chunks.length + idx}`,
+          start: startChar + (chunk.start ?? 0),
+          end: startChar + (chunk.end ?? 0),
           metadata: {
             ...buildMetadata({
               format: "table",
@@ -102,6 +105,8 @@ export class TableChunker implements Chunker<TableChunkerOptions> {
         ...rowChunks.map((chunk, idx) => ({
           ...chunk,
           id: `${label}-${chunks.length + idx}`,
+          start: startChar + (chunk.start ?? 0),
+          end: startChar + (chunk.end ?? 0),
           metadata: buildMetadata({
             format: "table",
             sourceType: "table",
@@ -117,7 +122,7 @@ export class TableChunker implements Chunker<TableChunkerOptions> {
       if (line === undefined) break;
       if (isTableLine(line)) {
         if (buffer.length) {
-          flushText(buffer.join("\n"));
+          flushText(buffer.join("\n"), bufferStart);
           buffer = [];
         }
         const tableLines: string[] = [];
@@ -132,12 +137,15 @@ export class TableChunker implements Chunker<TableChunkerOptions> {
         flushTable(tableLines, startPos);
         i = j - 1;
       } else {
+        if (buffer.length === 0) {
+          bufferStart = lineStarts[i] ?? 0;
+        }
         buffer.push(line);
       }
     }
 
     if (buffer.length) {
-      flushText(buffer.join("\n"));
+      flushText(buffer.join("\n"), bufferStart);
     }
 
     return chunks;
