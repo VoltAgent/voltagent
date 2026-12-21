@@ -5,6 +5,7 @@ import type {
   ServerProviderDeps,
 } from "@voltagent/core";
 import type { Logger } from "@voltagent/internal";
+import type { RedisClientType } from "redis";
 import type {
   ResumableStreamActiveStore,
   ResumableStreamAdapterConfig,
@@ -18,6 +19,12 @@ import type {
 } from "./types";
 
 const DEFAULT_KEY_PREFIX = "resumable-stream";
+const REDIS_COMPARE_AND_DELETE = `
+  if redis.call("GET", KEYS[1]) == ARGV[1] then
+    return redis.call("DEL", KEYS[1])
+  end
+  return 0
+`;
 const RESUMABLE_STREAM_DOCS_URL = "https://voltagent.dev/docs/agents/resumable-streaming/";
 const RESUMABLE_STREAM_DISABLED = "__voltagentResumableDisabled" as const;
 const RESUMABLE_STREAM_DISABLED_REASON = "__voltagentResumableDisabledReason" as const;
@@ -219,6 +226,7 @@ const buildActiveStreamQuery = (context: ResumableStreamContext, streamId?: stri
 const createActiveStreamStoreFromPublisher = (
   publisher: ResumableStreamPublisher,
   keyPrefix: string,
+  compareAndDelete = publisher.compareAndDelete?.bind(publisher),
 ): ResumableStreamActiveStore => ({
   async getActiveStreamId(context) {
     const value = await publisher.get(buildActiveStreamKey(keyPrefix, context));
@@ -234,6 +242,10 @@ const createActiveStreamStoreFromPublisher = (
   async clearActiveStream({ streamId, ...context }) {
     const key = buildActiveStreamKey(keyPrefix, context);
     if (streamId) {
+      if (compareAndDelete) {
+        await compareAndDelete(key, streamId);
+        return;
+      }
       const current = await publisher.get(key);
       if (current == null || String(current) !== streamId) {
         return;
@@ -249,6 +261,30 @@ const createActiveStreamStoreFromPublisher = (
     await publisher.set(key, "", { EX: 1 });
   },
 });
+
+const supportsNodeRedisScript = (
+  publisher: ResumableStreamPublisher,
+): publisher is ResumableStreamPublisher & Pick<RedisClientType, "eval" | "isOpen" | "isReady"> =>
+  "isOpen" in publisher &&
+  typeof publisher.isOpen === "boolean" &&
+  "isReady" in publisher &&
+  typeof publisher.isReady === "boolean" &&
+  "eval" in publisher &&
+  typeof publisher.eval === "function";
+
+const getRedisCompareAndDelete = (publisher: ResumableStreamPublisher) => {
+  // Adapters can override the script for clients with a different Redis API.
+  if (publisher.compareAndDelete || !supportsNodeRedisScript(publisher)) {
+    return undefined;
+  }
+
+  return async (key: string, expectedValue: string) => {
+    await publisher.eval(REDIS_COMPARE_AND_DELETE, {
+      keys: [key],
+      arguments: [expectedValue],
+    });
+  };
+};
 
 const mergeStreamAndActiveStore = <T extends ResumableStreamStore>(
   streamStore: T,
@@ -343,6 +379,16 @@ const createInMemoryPubSub = () => {
     async get(key) {
       const entry = getValue(key);
       return entry ? entry.value : null;
+    },
+    async compareAndDelete(key, expectedValue) {
+      const entry = getValue(key);
+      if (entry?.value !== expectedValue) {
+        return;
+      }
+      if (entry.timeoutId) {
+        clearTimeout(entry.timeoutId);
+      }
+      values.delete(key);
     },
     async incr(key) {
       const entry = getValue(key);
@@ -441,7 +487,11 @@ export async function createResumableStreamRedisStore(
     subscriber,
   }) as ResumableStreamStore;
 
-  const activeStreamStore = createActiveStreamStoreFromPublisher(publisher, keyPrefix);
+  const activeStreamStore = createActiveStreamStoreFromPublisher(
+    publisher,
+    keyPrefix,
+    getRedisCompareAndDelete(publisher),
+  );
   const mergedStore = mergeStreamAndActiveStore(streamStore, activeStreamStore);
   return markResumableStreamStoreType(mergedStore, "redis", "Redis");
 }

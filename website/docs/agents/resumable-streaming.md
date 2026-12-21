@@ -177,11 +177,15 @@ const adapter = await createResumableStreamAdapter({ streamStore });
 // Option B: pass your own clients (custom connection string)
 const publisher = createClient({ url: "redis://localhost:6379" });
 const subscriber = createClient({ url: "redis://localhost:6379" });
+await Promise.all([publisher.connect(), subscriber.connect()]);
+
 const customStreamStore = await createResumableStreamRedisStore({ publisher, subscriber });
-const adapter = await createResumableStreamAdapter({ streamStore: customStreamStore });
+const customAdapter = await createResumableStreamAdapter({ streamStore: customStreamStore });
 ```
 
 If you pass custom clients, you must connect them yourself.
+
+Both default and supplied Node Redis publishers use a single Redis script to clear a matching stream ID. The Redis connection needs permission to run `EVAL`, `GET` and `DEL`. Other Redis adapters can supply `compareAndDelete(key, expectedValue)` for atomic cleanup. A custom operation takes precedence over the built-in script. Adapters without either capability read and clear the active pointer in separate commands. [Redis scripting](https://redis.io/docs/latest/commands/eval/)
 
 ### Memory store (dev/test)
 
@@ -201,6 +205,8 @@ const adapter = await createResumableStreamAdapter({ streamStore });
 ### Generic store (custom backend)
 
 `createResumableStreamGenericStore` accepts your own `publisher`/`subscriber`.  
+For shared storage, implement the optional `publisher.compareAndDelete(key, expectedValue)` as one atomic operation. The compatibility path for existing publishers performs a read and a separate write or delete, which can race with an active-stream update. You can also provide your own `activeStreamStore` to `createResumableStreamAdapter`.
+
 Use this for non-Redis backends that still provide pub/sub + KV semantics.
 
 ```ts
@@ -490,23 +496,16 @@ Props:
 
 - `keyPrefix` (optional): prefix for Redis keys.
 - `waitUntil` (optional): keep-alive hook for serverless environments.
-- `publisher` (optional): Redis publisher client.
+- `publisher` (optional): Redis publisher client. [Node Redis clients](#redis-store-recommended) support atomic active-stream cleanup automatically.
 - `subscriber` (optional): Redis subscriber client.
 
 ```ts
-import { createClient } from "redis";
 import { createResumableStreamRedisStore } from "@voltagent/resumable-streams";
 
-// Option A: use REDIS_URL or KV_URL from env
 const streamStore = await createResumableStreamRedisStore();
-
-// Option B: custom clients (custom connection string)
-const publisher = createClient({ url: "redis://localhost:6379" });
-const subscriber = createClient({ url: "redis://localhost:6379" });
-const customStreamStore = await createResumableStreamRedisStore({ publisher, subscriber });
 ```
 
-If you pass custom clients, you must connect them yourself.
+For supplied clients, see the [custom publisher example](#redis-store-recommended). Connect these clients before passing them to the factory.
 
 ### createResumableStreamVoltOpsStore
 
@@ -610,7 +609,7 @@ const adapter = await createResumableStreamAdapter({ streamStore, activeStreamSt
 
 ### createResumableChatSession
 
-Builds a session helper for custom route handlers.
+Builds a session helper for custom route handlers. Create one session per response. Its `onFinish` hook clears the stream registered by that session, including when registration completes after the response finishes.
 
 Props:
 
