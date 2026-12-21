@@ -237,6 +237,8 @@ For providers that follow the OpenAI API specification:
 | **Baseten**                   | [Docs](https://ai-sdk.dev/providers/openai-compatible-providers/baseten)  | Model deployment platform      |
 | **Any OpenAI-compatible API** | [Docs](https://ai-sdk.dev/providers/openai-compatible-providers)          | Custom endpoints               |
 
+When using an `lmstudio/<model-id>` model string, set `LMSTUDIO_API_KEY` if your LM Studio server requires an API token. Set `LMSTUDIO_BASE_URL` to override the default OpenAI-compatible endpoint at `http://127.0.0.1:1234/v1`.
+
 ## Model Capabilities
 
 The AI providers support different language models with various capabilities. Here are the capabilities of popular models:
