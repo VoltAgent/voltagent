@@ -301,6 +301,60 @@ const loadSeatbeltProfile = async (params: {
   });
 };
 
+export const buildBwrapArgs = (params: {
+  command: string;
+  args: string[];
+  isolation?: LocalSandboxIsolationOptions;
+  rootDir?: string;
+}): string[] => {
+  const resolvedRoot = params.rootDir ? path.resolve(params.rootDir) : undefined;
+  const readWritePaths = new Set(
+    resolveIsolationPaths(params.isolation?.readWritePaths, resolvedRoot),
+  );
+  const readOnlyPaths = new Set(
+    resolveIsolationPaths(params.isolation?.readOnlyPaths, resolvedRoot),
+  );
+  if (params.isolation?.allowSystemBinaries) {
+    for (const entry of getSystemBinaryPaths()) {
+      readOnlyPaths.add(entry);
+    }
+  }
+
+  if (resolvedRoot) {
+    readWritePaths.add(resolvedRoot);
+  }
+
+  const allowReadAll = readOnlyPaths.size === 0;
+  const bwrapArgs: string[] = ["--die-with-parent", "--unshare-user", "--unshare-pid"];
+
+  const allowNetwork = params.isolation?.allowNetwork === true;
+  if (!allowNetwork) {
+    bwrapArgs.push("--unshare-net");
+  }
+
+  if (allowReadAll) {
+    bwrapArgs.push("--ro-bind", "/", "/");
+  } else {
+    for (const entry of readOnlyPaths) {
+      bwrapArgs.push("--ro-bind", entry, entry);
+    }
+  }
+
+  for (const entry of readWritePaths) {
+    bwrapArgs.push("--bind", entry, entry);
+  }
+
+  bwrapArgs.push("--proc", "/proc", "--dev", "/dev");
+
+  if (params.isolation?.bwrapArgs?.length) {
+    bwrapArgs.push(...params.isolation.bwrapArgs);
+  }
+
+  bwrapArgs.push("--", params.command, ...params.args);
+
+  return bwrapArgs;
+};
+
 const buildSandboxedCommand = async (params: {
   command: string;
   args: string[];
@@ -333,53 +387,7 @@ const buildSandboxedCommand = async (params: {
       throw new Error("bwrap isolation is only supported on Linux.");
     }
 
-    const resolvedRoot = params.rootDir ? path.resolve(params.rootDir) : undefined;
-    const readWritePaths = new Set(
-      resolveIsolationPaths(params.isolation?.readWritePaths, resolvedRoot),
-    );
-    const readOnlyPaths = new Set(
-      resolveIsolationPaths(params.isolation?.readOnlyPaths, resolvedRoot),
-    );
-    if (params.isolation?.allowSystemBinaries) {
-      for (const entry of getSystemBinaryPaths()) {
-        readOnlyPaths.add(entry);
-      }
-    }
-
-    if (resolvedRoot) {
-      readWritePaths.add(resolvedRoot);
-    }
-
-    const allowReadAll = readOnlyPaths.size === 0;
-    const bwrapArgs: string[] = [
-      "--die-with-parent",
-      "--unshare-user",
-      "--unshare-pid",
-      ...(params.isolation?.bwrapArgs ?? []),
-    ];
-
-    const allowNetwork = params.isolation?.allowNetwork === true;
-    if (!allowNetwork) {
-      bwrapArgs.push("--unshare-net");
-    }
-
-    bwrapArgs.push("--proc", "/proc", "--dev", "/dev");
-
-    if (allowReadAll) {
-      bwrapArgs.push("--ro-bind", "/", "/");
-    } else {
-      for (const entry of readOnlyPaths) {
-        bwrapArgs.push("--ro-bind", entry, entry);
-      }
-    }
-
-    for (const entry of readWritePaths) {
-      bwrapArgs.push("--bind", entry, entry);
-    }
-
-    bwrapArgs.push("--", params.command, ...params.args);
-
-    return { command: "bwrap", args: bwrapArgs };
+    return { command: "bwrap", args: buildBwrapArgs(params) };
   }
 
   return { command: params.command, args: params.args };
