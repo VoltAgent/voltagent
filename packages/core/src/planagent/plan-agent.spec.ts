@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { createMockLanguageModel } from "../agent/test-utils";
+import { createTool } from "../tool";
 import { PlanAgent } from "./plan-agent";
 
 const expectedTools = [
@@ -16,6 +18,26 @@ const basePromptSnippet =
   "In order to complete the objective that the user asks of you, you have access to a number of standard tools.";
 
 describe("PlanAgent", () => {
+  it("preserves needsApproval on user tools wrapped for result eviction", () => {
+    const agent = new PlanAgent({
+      name: "plan-agent-approval",
+      model: createMockLanguageModel(),
+      tools: [
+        createTool({
+          name: "dangerous_action",
+          description: "Requires approval",
+          parameters: z.object({ target: z.string() }),
+          needsApproval: true,
+          execute: async () => "done",
+        }),
+      ],
+    });
+
+    const tool = agent.getTools().find((t) => t.name === "dangerous_action");
+    expect(tool).toBeDefined();
+    expect((tool as { needsApproval?: unknown }).needsApproval).toBe(true);
+  });
+
   it("registers planning, filesystem, and task tools by default", () => {
     const agent = new PlanAgent({
       name: "plan-agent-test",
