@@ -382,13 +382,15 @@ describe("LocalSandbox bwrap Linux integration", () => {
 
     const homeDir = path.resolve(os.homedir());
     const baseParent = homeDir === "/tmp" || homeDir.startsWith("/tmp/") ? process.cwd() : homeDir;
-    const baseDir = await fs.mkdtemp(path.join(baseParent, ".voltagent-bwrap-test-"));
-    const rootDir = path.join(baseDir, "workspace");
-    const outsideFile = path.join(baseDir, "outside.txt");
-    await fs.mkdir(rootDir, { recursive: true });
-    await fs.writeFile(outsideFile, "outside-original");
+    let baseDir: string | undefined;
 
     try {
+      baseDir = await fs.mkdtemp(path.join(baseParent, ".voltagent-bwrap-test-"));
+      const rootDir = path.join(baseDir, "workspace");
+      const outsideFile = path.join(baseDir, "outside.txt");
+      await fs.mkdir(rootDir, { recursive: true });
+      await fs.writeFile(outsideFile, "outside-original");
+
       const sandbox = new LocalSandbox({
         rootDir,
         isolation: { provider: "bwrap", allowNetwork: false },
@@ -429,7 +431,9 @@ describe("LocalSandbox bwrap Linux integration", () => {
       expect(["EROFS", "EACCES"]).toContain(parsed.outsideError);
       expect(await fs.readFile(outsideFile, "utf-8")).toBe("outside-original");
     } finally {
-      await fs.rm(baseDir, { recursive: true, force: true });
+      if (baseDir) {
+        await fs.rm(baseDir, { recursive: true, force: true });
+      }
     }
   });
 
@@ -441,14 +445,17 @@ describe("LocalSandbox bwrap Linux integration", () => {
 
     const homeDir = path.resolve(os.homedir());
     const baseParent = homeDir === "/tmp" || homeDir.startsWith("/tmp/") ? process.cwd() : homeDir;
-    const baseDir = await fs.mkdtemp(path.join(baseParent, ".voltagent-bwrap-tmpfs-test-"));
-    const rootDir = path.join(baseDir, "workspace");
-    await fs.mkdir(rootDir, { recursive: true });
-    const markerName = `voltagent-bwrap-${Date.now()}-${Math.random().toString(16).slice(2)}.txt`;
-    const markerPath = path.join("/tmp", markerName);
-    const hostNetNs = await fs.readlink("/proc/self/ns/net");
+    let baseDir: string | undefined;
+    let markerPath: string | undefined;
 
     try {
+      baseDir = await fs.mkdtemp(path.join(baseParent, ".voltagent-bwrap-tmpfs-test-"));
+      const rootDir = path.join(baseDir, "workspace");
+      await fs.mkdir(rootDir, { recursive: true });
+      const markerName = `voltagent-bwrap-${Date.now()}-${Math.random().toString(16).slice(2)}.txt`;
+      markerPath = path.join("/tmp", markerName);
+      const hostNetNs = await fs.readlink("/proc/self/ns/net");
+
       const sandbox = new LocalSandbox({
         rootDir,
         isolation: {
@@ -472,8 +479,10 @@ describe("LocalSandbox bwrap Linux integration", () => {
       expect(parsed.netNs).not.toBe(hostNetNs);
       expect(await pathExists(markerPath)).toBe(false);
     } finally {
-      await fs.rm(markerPath, { force: true });
-      await fs.rm(baseDir, { recursive: true, force: true });
+      await Promise.all([
+        markerPath ? fs.rm(markerPath, { force: true }) : Promise.resolve(),
+        baseDir ? fs.rm(baseDir, { recursive: true, force: true }) : Promise.resolve(),
+      ]);
     }
   });
 
@@ -497,15 +506,18 @@ describe("LocalSandbox bwrap Linux integration", () => {
 
     const homeDir = path.resolve(os.homedir());
     const baseParent = homeDir === "/tmp" || homeDir.startsWith("/tmp/") ? process.cwd() : homeDir;
-    const baseDir = await fs.mkdtemp(path.join(baseParent, ".voltagent-bwrap-devsub-ws-"));
-    const rootDir = path.join(baseDir, "workspace");
-    const shmCacheDir = await fs.mkdtemp("/dev/shm/.voltagent-bwrap-devsub-cache-");
-    const inputFile = path.join(shmCacheDir, "input.txt");
-    const outputFile = path.join(shmCacheDir, "output.txt");
-    await fs.mkdir(rootDir, { recursive: true });
-    await fs.writeFile(inputFile, "dev-shm-cache-ok");
+    let baseDir: string | undefined;
+    let shmCacheDir: string | undefined;
 
     try {
+      baseDir = await fs.mkdtemp(path.join(baseParent, ".voltagent-bwrap-devsub-ws-"));
+      const rootDir = path.join(baseDir, "workspace");
+      shmCacheDir = await fs.mkdtemp("/dev/shm/.voltagent-bwrap-devsub-cache-");
+      const inputFile = path.join(shmCacheDir, "input.txt");
+      const outputFile = path.join(shmCacheDir, "output.txt");
+      await fs.mkdir(rootDir, { recursive: true });
+      await fs.writeFile(inputFile, "dev-shm-cache-ok");
+
       const sandbox = new LocalSandbox({
         rootDir,
         isolation: {
@@ -528,8 +540,10 @@ describe("LocalSandbox bwrap Linux integration", () => {
       expect(result.stdout.trim()).toBe("dev-shm-cache-ok");
       expect(await fs.readFile(outputFile, "utf-8")).toBe("dev-shm-cache-ok-written");
     } finally {
-      await fs.rm(shmCacheDir, { recursive: true, force: true });
-      await fs.rm(baseDir, { recursive: true, force: true });
+      await Promise.all([
+        shmCacheDir ? fs.rm(shmCacheDir, { recursive: true, force: true }) : Promise.resolve(),
+        baseDir ? fs.rm(baseDir, { recursive: true, force: true }) : Promise.resolve(),
+      ]);
     }
   });
 });
