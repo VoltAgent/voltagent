@@ -1,14 +1,25 @@
-import { createTool } from "@voltagent/core";
+import { type ToolExecuteOptions, createTool } from "@voltagent/core";
+import { safeStringify } from "@voltagent/internal";
 import { z } from "zod";
 
 const SEARCH_URL = "https://api.search.tinyfish.ai";
 const FETCH_URL = "https://api.fetch.tinyfish.ai";
+const SEARCH_TIMEOUT_MS = 30_000;
+// Fetch can take up to 120 seconds per request; the API docs advise a 150-second client timeout.
+const FETCH_TIMEOUT_MS = 150_000;
 
 function headers(apiKey: string): Record<string, string> {
   return {
     "X-API-Key": apiKey,
     "X-TF-Client-Name": "voltagent",
   };
+}
+
+// Stops the request when the agent run is cancelled or the timeout passes.
+function requestSignal(timeoutMs: number, options?: ToolExecuteOptions): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const cancelled = options?.abortController?.signal;
+  return cancelled ? AbortSignal.any([cancelled, timeout]) : timeout;
 }
 
 function missingKey() {
@@ -24,7 +35,12 @@ export const tinyfishSearchTool = createTool({
   description:
     "Search the web with TinyFish Search. Returns results with title, URL, snippet and date when known. Use it for current information or to find pages to read with tinyfishFetch.",
   parameters: z.object({
-    query: z.string().min(1).max(2000).describe("Search query, e.g. 'latest TypeScript release'"),
+    query: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .describe("Search query, e.g. 'latest TypeScript release'"),
     location: z
       .string()
       .optional()
@@ -38,7 +54,7 @@ export const tinyfishSearchTool = createTool({
       .optional()
       .describe("How many results to return (default: 5)"),
   }),
-  execute: async ({ query, location, language, maxResults = 5 }) => {
+  execute: async ({ query, location, language, maxResults = 5 }, options) => {
     const apiKey = process.env.TINYFISH_API_KEY;
     if (!apiKey) {
       return missingKey();
@@ -49,9 +65,14 @@ export const tinyfishSearchTool = createTool({
       if (location) params.set("location", location);
       if (language) params.set("language", language);
 
-      const response = await fetch(`${SEARCH_URL}?${params}`, { headers: headers(apiKey) });
+      const response = await fetch(`${SEARCH_URL}?${params}`, {
+        headers: headers(apiKey),
+        signal: requestSignal(SEARCH_TIMEOUT_MS, options),
+      });
       if (!response.ok) {
-        throw new Error(`TinyFish Search error: ${response.status} ${await response.text()}`);
+        throw new Error(
+          `TinyFish Search error: ${response.status} ${(await response.text()).slice(0, 500)}`,
+        );
       }
 
       const data = (await response.json()) as {
@@ -90,7 +111,7 @@ export const tinyfishFetchTool = createTool({
       .max(10)
       .describe("One to ten http(s) URLs to read"),
   }),
-  execute: async ({ urls }) => {
+  execute: async ({ urls }, options) => {
     const apiKey = process.env.TINYFISH_API_KEY;
     if (!apiKey) {
       return missingKey();
@@ -100,10 +121,13 @@ export const tinyfishFetchTool = createTool({
       const response = await fetch(FETCH_URL, {
         method: "POST",
         headers: { ...headers(apiKey), "Content-Type": "application/json" },
-        body: JSON.stringify({ urls, format: "markdown" }),
+        body: safeStringify({ urls, format: "markdown" }),
+        signal: requestSignal(FETCH_TIMEOUT_MS, options),
       });
       if (!response.ok) {
-        throw new Error(`TinyFish Fetch error: ${response.status} ${await response.text()}`);
+        throw new Error(
+          `TinyFish Fetch error: ${response.status} ${(await response.text()).slice(0, 500)}`,
+        );
       }
 
       const data = (await response.json()) as {
