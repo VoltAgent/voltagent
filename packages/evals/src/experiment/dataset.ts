@@ -168,13 +168,17 @@ async function* limitAsyncIterable<Item>(source: AsyncIterable<Item>, limit: num
     return;
   }
 
+  if (limit === 0) {
+    return;
+  }
+
   let count = 0;
   for await (const item of source) {
+    yield item;
+    count += 1;
     if (count >= limit) {
       break;
     }
-    yield item;
-    count += 1;
   }
 }
 
