@@ -301,6 +301,9 @@ const loadSeatbeltProfile = async (params: {
   });
 };
 
+const isProcOrDevSubpath = (entry: string): boolean =>
+  entry.startsWith("/proc/") || entry.startsWith("/dev/");
+
 export const buildBwrapArgs = (params: {
   command: string;
   args: string[];
@@ -325,29 +328,59 @@ export const buildBwrapArgs = (params: {
   }
 
   const allowReadAll = readOnlyPaths.size === 0;
-  const bwrapArgs: string[] = ["--die-with-parent", "--unshare-user", "--unshare-pid"];
-
-  const allowNetwork = params.isolation?.allowNetwork === true;
-  if (!allowNetwork) {
-    bwrapArgs.push("--unshare-net");
+  const leadingReadOnlyPaths: string[] = [];
+  const deferredReadOnlyPaths: string[] = [];
+  if (!allowReadAll) {
+    for (const entry of readOnlyPaths) {
+      if (isProcOrDevSubpath(entry)) {
+        deferredReadOnlyPaths.push(entry);
+      } else {
+        leadingReadOnlyPaths.push(entry);
+      }
+    }
   }
+
+  const leadingReadWritePaths: string[] = [];
+  const deferredReadWritePaths: string[] = [];
+  for (const entry of readWritePaths) {
+    if (isProcOrDevSubpath(entry)) {
+      deferredReadWritePaths.push(entry);
+    } else {
+      leadingReadWritePaths.push(entry);
+    }
+  }
+
+  const bwrapArgs: string[] = ["--die-with-parent", "--unshare-user", "--unshare-pid"];
 
   if (allowReadAll) {
     bwrapArgs.push("--ro-bind", "/", "/");
   } else {
-    for (const entry of readOnlyPaths) {
+    for (const entry of leadingReadOnlyPaths) {
       bwrapArgs.push("--ro-bind", entry, entry);
     }
   }
 
-  for (const entry of readWritePaths) {
+  for (const entry of leadingReadWritePaths) {
     bwrapArgs.push("--bind", entry, entry);
   }
 
   bwrapArgs.push("--proc", "/proc", "--dev", "/dev");
 
+  for (const entry of deferredReadOnlyPaths) {
+    bwrapArgs.push("--ro-bind", entry, entry);
+  }
+
+  for (const entry of deferredReadWritePaths) {
+    bwrapArgs.push("--bind", entry, entry);
+  }
+
   if (params.isolation?.bwrapArgs?.length) {
     bwrapArgs.push(...params.isolation.bwrapArgs);
+  }
+
+  const allowNetwork = params.isolation?.allowNetwork === true;
+  if (!allowNetwork) {
+    bwrapArgs.push("--unshare-net");
   }
 
   bwrapArgs.push("--", params.command, ...params.args);

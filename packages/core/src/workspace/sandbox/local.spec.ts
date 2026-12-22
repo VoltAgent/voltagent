@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { promises as fs } from "node:fs";
+import { promises as fs, constants as fsConstants } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -196,7 +196,7 @@ const canRunBwrap = (): boolean => {
 };
 
 describe("LocalSandbox bwrap argument order", () => {
-  it("mounts /proc and /dev after root and workspace binds and custom bwrapArgs last", () => {
+  it("mounts /proc and /dev after root and workspace binds and keeps --unshare-net after custom bwrapArgs", () => {
     const rootDir = path.resolve("/sandbox-root");
     const args = buildBwrapArgs({
       command: "node",
@@ -209,18 +209,14 @@ describe("LocalSandbox bwrap argument order", () => {
       },
     });
 
-    expect(args.slice(0, 4)).toEqual([
-      "--die-with-parent",
-      "--unshare-user",
-      "--unshare-pid",
-      "--unshare-net",
-    ]);
+    expect(args.slice(0, 3)).toEqual(["--die-with-parent", "--unshare-user", "--unshare-pid"]);
 
     const roRootIdx = args.indexOf("--ro-bind");
     const rwBindIdx = args.indexOf("--bind");
     const procIdx = args.indexOf("--proc");
     const devIdx = args.indexOf("--dev");
     const tmpfsIdx = args.indexOf("--tmpfs");
+    const unshareNetIdx = args.indexOf("--unshare-net");
     const sepIdx = args.indexOf("--");
 
     expect(roRootIdx).toBeGreaterThanOrEqual(0);
@@ -233,13 +229,15 @@ describe("LocalSandbox bwrap argument order", () => {
     expect(args.slice(devIdx, devIdx + 2)).toEqual(["--dev", "/dev"]);
     expect(tmpfsIdx).toBeGreaterThan(devIdx);
     expect(args.slice(tmpfsIdx, tmpfsIdx + 2)).toEqual(["--tmpfs", "/tmp"]);
-    expect(sepIdx).toBe(tmpfsIdx + 2);
+    expect(unshareNetIdx).toBe(tmpfsIdx + 2);
+    expect(sepIdx).toBe(unshareNetIdx + 1);
     expect(args.slice(sepIdx + 1)).toEqual(["node", "-e", "console.log('ok')"]);
   });
 
   it("places explicit readOnlyPaths and readWritePaths before /proc, /dev, and custom bwrapArgs when allowNetwork is true", () => {
     const rootDir = path.resolve("/sandbox-root");
     const roDir = path.resolve("/readonly-dir");
+    const rwDir = path.resolve("/writable-dir");
     const args = buildBwrapArgs({
       command: "echo",
       args: ["hello"],
@@ -248,20 +246,22 @@ describe("LocalSandbox bwrap argument order", () => {
         provider: "bwrap",
         allowNetwork: true,
         readOnlyPaths: [roDir],
+        readWritePaths: [rwDir],
         bwrapArgs: ["--ro-bind", "/etc/hosts", "/etc/hosts"],
       },
     });
 
     expect(args).not.toContain("--unshare-net");
-    expect(args.slice(0, 6)).toEqual([
+    expect(args).toEqual([
       "--die-with-parent",
       "--unshare-user",
       "--unshare-pid",
       "--ro-bind",
       roDir,
       roDir,
-    ]);
-    expect(args.slice(6)).toEqual([
+      "--bind",
+      rwDir,
+      rwDir,
       "--bind",
       rootDir,
       rootDir,
@@ -275,6 +275,100 @@ describe("LocalSandbox bwrap argument order", () => {
       "--",
       "echo",
       "hello",
+    ]);
+  });
+
+  it("enforces --unshare-net after custom bwrapArgs containing --share-net when allowNetwork is false", () => {
+    const rootDir = path.resolve("/sandbox-root");
+    const args = buildBwrapArgs({
+      command: "echo",
+      args: ["net-check"],
+      rootDir,
+      isolation: {
+        provider: "bwrap",
+        allowNetwork: false,
+        bwrapArgs: ["--tmpfs", "/tmp", "--share-net"],
+      },
+    });
+
+    const shareNetIdx = args.indexOf("--share-net");
+    const unshareNetIdx = args.indexOf("--unshare-net");
+    const sepIdx = args.indexOf("--");
+
+    expect(shareNetIdx).toBeGreaterThan(args.indexOf("--dev"));
+    expect(unshareNetIdx).toBe(shareNetIdx + 1);
+    expect(sepIdx).toBe(unshareNetIdx + 1);
+  });
+
+  it("defers /proc/ and /dev/ subpath mounts after --proc/--dev while keeping /dev-other and exact /proc or /dev before them", (ctx) => {
+    if (path.sep !== "/") {
+      ctx.skip();
+      return;
+    }
+
+    const args = buildBwrapArgs({
+      command: "echo",
+      args: ["dev-subpaths"],
+      rootDir: "/sandbox-root",
+      isolation: {
+        provider: "bwrap",
+        allowNetwork: true,
+        readOnlyPaths: [
+          "/readonly-dir",
+          "/dev-other",
+          "/dev",
+          "/proc",
+          "/dev/shm/ro-cache",
+          "/proc/cpuinfo",
+        ],
+        readWritePaths: ["/dev-other-rw", "/dev/shm/rw-cache", "/proc/sys/custom"],
+        bwrapArgs: ["--tmpfs", "/tmp"],
+      },
+    });
+
+    expect(args).toEqual([
+      "--die-with-parent",
+      "--unshare-user",
+      "--unshare-pid",
+      "--ro-bind",
+      "/readonly-dir",
+      "/readonly-dir",
+      "--ro-bind",
+      "/dev-other",
+      "/dev-other",
+      "--ro-bind",
+      "/dev",
+      "/dev",
+      "--ro-bind",
+      "/proc",
+      "/proc",
+      "--bind",
+      "/dev-other-rw",
+      "/dev-other-rw",
+      "--bind",
+      "/sandbox-root",
+      "/sandbox-root",
+      "--proc",
+      "/proc",
+      "--dev",
+      "/dev",
+      "--ro-bind",
+      "/dev/shm/ro-cache",
+      "/dev/shm/ro-cache",
+      "--ro-bind",
+      "/proc/cpuinfo",
+      "/proc/cpuinfo",
+      "--bind",
+      "/dev/shm/rw-cache",
+      "/dev/shm/rw-cache",
+      "--bind",
+      "/proc/sys/custom",
+      "/proc/sys/custom",
+      "--tmpfs",
+      "/tmp",
+      "--",
+      "echo",
+      "dev-subpaths",
     ]);
   });
 });
@@ -339,7 +433,7 @@ describe("LocalSandbox bwrap Linux integration", () => {
     }
   });
 
-  it("applies custom bwrapArgs such as --tmpfs /tmp without being masked by root bind", async (ctx) => {
+  it("applies custom bwrapArgs such as --tmpfs /tmp without being masked by root bind and still isolates network when allowNetwork is false", async (ctx) => {
     if (!canRunBwrap()) {
       ctx.skip();
       return;
@@ -352,6 +446,7 @@ describe("LocalSandbox bwrap Linux integration", () => {
     await fs.mkdir(rootDir, { recursive: true });
     const markerName = `voltagent-bwrap-${Date.now()}-${Math.random().toString(16).slice(2)}.txt`;
     const markerPath = path.join("/tmp", markerName);
+    const hostNetNs = await fs.readlink("/proc/self/ns/net");
 
     try {
       const sandbox = new LocalSandbox({
@@ -359,22 +454,81 @@ describe("LocalSandbox bwrap Linux integration", () => {
         isolation: {
           provider: "bwrap",
           allowNetwork: false,
-          bwrapArgs: ["--tmpfs", "/tmp"],
+          bwrapArgs: ["--tmpfs", "/tmp", "--share-net"],
         },
       });
 
       const script = [
         "const fs = require('node:fs');",
         `fs.writeFileSync(${JSON.stringify(markerPath)}, 'tmpfs-ok');`,
-        `console.log(fs.readFileSync(${JSON.stringify(markerPath)}, 'utf-8'));`,
+        "const netNs = fs.readlinkSync('/proc/self/ns/net');",
+        `console.log(JSON.stringify({ tmpfsText: fs.readFileSync(${JSON.stringify(markerPath)}, 'utf-8'), netNs }));`,
       ].join("\n");
 
       const result = await runNodeScript(sandbox, script);
       expect(result.exitCode).toBe(0);
-      expect(result.stdout.trim()).toBe("tmpfs-ok");
+      const parsed = JSON.parse(result.stdout.trim()) as { tmpfsText: string; netNs: string };
+      expect(parsed.tmpfsText).toBe("tmpfs-ok");
+      expect(parsed.netNs).not.toBe(hostNetNs);
       expect(await pathExists(markerPath)).toBe(false);
     } finally {
       await fs.rm(markerPath, { force: true });
+      await fs.rm(baseDir, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves explicit /dev subpath mounts after --dev /dev in real bwrap runs", async (ctx) => {
+    if (!canRunBwrap()) {
+      ctx.skip();
+      return;
+    }
+
+    let shmRootWritable = false;
+    try {
+      await fs.access("/dev/shm", fsConstants.W_OK);
+      shmRootWritable = true;
+    } catch {
+      shmRootWritable = false;
+    }
+    if (!shmRootWritable) {
+      ctx.skip();
+      return;
+    }
+
+    const homeDir = path.resolve(os.homedir());
+    const baseParent = homeDir === "/tmp" || homeDir.startsWith("/tmp/") ? process.cwd() : homeDir;
+    const baseDir = await fs.mkdtemp(path.join(baseParent, ".voltagent-bwrap-devsub-ws-"));
+    const rootDir = path.join(baseDir, "workspace");
+    const shmCacheDir = await fs.mkdtemp("/dev/shm/.voltagent-bwrap-devsub-cache-");
+    const inputFile = path.join(shmCacheDir, "input.txt");
+    const outputFile = path.join(shmCacheDir, "output.txt");
+    await fs.mkdir(rootDir, { recursive: true });
+    await fs.writeFile(inputFile, "dev-shm-cache-ok");
+
+    try {
+      const sandbox = new LocalSandbox({
+        rootDir,
+        isolation: {
+          provider: "bwrap",
+          allowNetwork: false,
+          readWritePaths: [shmCacheDir],
+        },
+      });
+
+      const script = [
+        "const fs = require('node:fs');",
+        "fs.writeFileSync('/dev/null', 'ok');",
+        `const text = fs.readFileSync(${JSON.stringify(inputFile)}, 'utf-8');`,
+        `fs.writeFileSync(${JSON.stringify(outputFile)}, text + '-written');`,
+        "console.log(text);",
+      ].join("\n");
+
+      const result = await runNodeScript(sandbox, script);
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout.trim()).toBe("dev-shm-cache-ok");
+      expect(await fs.readFile(outputFile, "utf-8")).toBe("dev-shm-cache-ok-written");
+    } finally {
+      await fs.rm(shmCacheDir, { recursive: true, force: true });
       await fs.rm(baseDir, { recursive: true, force: true });
     }
   });
