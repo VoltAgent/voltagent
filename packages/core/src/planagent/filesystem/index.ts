@@ -510,8 +510,11 @@ export function createToolResultEvictor(options: {
       parameters: tool.parameters,
       outputSchema: tool.outputSchema,
       tags: tool.tags,
+      needsApproval: tool.needsApproval,
       providerOptions: tool.providerOptions,
+      mcp: tool.mcp,
       toModelOutput: tool.toModelOutput,
+      hooks: tool.hooks,
       execute: async (args, executeOptions) => {
         const result = await tool.execute?.(args, executeOptions);
         if (typeof result !== "string") {
