@@ -1127,6 +1127,7 @@ export class PlanAgent extends Agent {
           toolRouting: options.toolRouting,
           memory: options.memory,
           logger: options.logger,
+          hooks,
         });
 
         normalizedSubagents.unshift({
