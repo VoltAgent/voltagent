@@ -24,6 +24,7 @@ export type Token = {
 export type Tokenizer = {
   tokenize: (text: string) => Token[];
   countTokens: (text: string) => number;
+  slicePrefixByTokens?: (text: string, count: number) => string;
 };
 
 export interface Chunker<TOptions = Record<string, unknown>> {

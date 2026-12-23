@@ -26,9 +26,11 @@ export class RecursiveChunker implements Chunker<RecursiveChunkerOptions> {
   chunk(text: string, options?: RecursiveChunkerOptions): Chunk[] {
     const tokenizer = options?.tokenizer ?? this.tokenizer;
     const maxTokens = Math.max(1, options?.maxTokens ?? 300);
-    const overlapTokens = Math.max(0, options?.overlapTokens ?? 0);
+    const overlapTokens = Math.max(
+      0,
+      Math.floor(options?.overlapTokens ?? 0),
+    );
     const label = options?.label ?? "recursive";
-
     const paragraphs = splitIntoParagraphs(text, tokenizer);
     if (paragraphs.length === 0) return [];
 
@@ -128,7 +130,19 @@ export class RecursiveChunker implements Chunker<RecursiveChunkerOptions> {
         if (i === chunks.length - 1) break;
         const next = chunks[i + 1];
         if (!next) continue;
-        const overlapContent = next.content.slice(0, overlapTokens);
+        const overlapContent = tokenizer.slicePrefixByTokens
+          ? tokenizer.slicePrefixByTokens(next.content, overlapTokens)
+          : (() => {
+              const overlapTokenList = tokenizer.tokenize(next.content);
+              const overlapTokenCount = Math.min(
+                overlapTokens,
+                overlapTokenList.length,
+              );
+              const overlapEnd =
+                overlapTokenList[overlapTokenCount - 1]?.end ?? 0;
+
+              return next.content.slice(0, overlapEnd);
+            })();
         if (overlapContent) {
           smoothed.push({
             id: `${label}-overlap-${i}`,
