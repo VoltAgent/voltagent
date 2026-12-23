@@ -9,7 +9,7 @@ slug: /workspaces/sandbox
 The Workspace API is experimental. Expect iteration and possible breaking changes as we refine the API.
 :::
 
-A sandbox is an isolated environment where an agent can run shell commands without touching the host. Usually a container, a remote VM, or an OS-level jail. VoltAgent reaches them through the `WorkspaceSandbox` interface. First-party providers exist for [Blaxel](#blaxel), [Daytona](#daytona), and [E2B](#e2b), plus `LocalSandbox` for running things locally.
+A sandbox is an isolated environment where an agent can run shell commands without touching the host. Usually a container, a remote VM, or an OS-level jail. VoltAgent reaches them through the `WorkspaceSandbox` interface. First-party providers exist for [Blaxel](#blaxel), [Daytona](#daytona), [E2B](#e2b), and [GMI Cloud](#gmi-cloud), plus `LocalSandbox` for running things locally.
 
 Agents interact with the sandbox through a tool called `execute_command`. They pass a command (plus optional env vars, working directory, and timeout), and the workspace runs it in the sandbox and returns the result. Large stdout or stderr gets truncated so the model doesn't drown in logs.
 
@@ -123,11 +123,12 @@ Every provider implements `WorkspaceSandbox`, so the workspace toolkit drives th
 
 ### Available providers
 
-| Provider | Package                      | Upstream docs                                  |
-| -------- | ---------------------------- | ---------------------------------------------- |
-| Blaxel   | `@voltagent/sandbox-blaxel`  | [docs.blaxel.ai](https://docs.blaxel.ai)       |
-| Daytona  | `@voltagent/sandbox-daytona` | [daytona.io/docs](https://www.daytona.io/docs) |
-| E2B      | `@voltagent/sandbox-e2b`     | [e2b.dev/docs](https://e2b.dev/docs)           |
+| Provider  | Package                      | Upstream docs                                                              |
+| --------- | ---------------------------- | -------------------------------------------------------------------------- |
+| Blaxel    | `@voltagent/sandbox-blaxel`  | [docs.blaxel.ai](https://docs.blaxel.ai)                                   |
+| Daytona   | `@voltagent/sandbox-daytona` | [daytona.io/docs](https://www.daytona.io/docs)                             |
+| E2B       | `@voltagent/sandbox-e2b`     | [e2b.dev/docs](https://e2b.dev/docs)                                       |
+| GMI Cloud | `@voltagent/sandbox-gmi`     | [docs.gmicloud.ai](https://docs.gmicloud.ai/agentbox-api/sandbox/overview) |
 
 ### Blaxel
 
@@ -425,6 +426,111 @@ class TenantE2BSandboxRouter implements WorkspaceSandbox {
 
 const workspace = new Workspace({
   sandbox: new TenantE2BSandboxRouter(),
+});
+```
+
+### GMI Cloud
+
+Cloud sandboxes on [GMI Cloud](https://www.gmicloud.ai), created from a template or snapshot you build in the GMI Cloud Console, in the region (IDC) you pick. Talks to the [GMI Sandbox REST API](https://docs.gmicloud.ai/agentbox-api/sandbox/overview) directly, with no extra SDK.
+
+Install:
+
+```bash
+pnpm add @voltagent/sandbox-gmi
+```
+
+Configure it on a workspace. `apiKey`, `idcName`, and `baseUrl` fall back to `GMI_SANDBOX_API_KEY`, `GMI_SANDBOX_IDC_NAME`, and `GMI_SANDBOX_BASE_URL`, the same variables the official GMI Sandbox SDK reads:
+
+```ts
+import { Workspace } from "@voltagent/core";
+import { GmiSandbox } from "@voltagent/sandbox-gmi";
+
+const workspace = new Workspace({
+  sandbox: new GmiSandbox({
+    apiKey: process.env.GMI_SANDBOX_API_KEY,
+    templateId: "your-template-id",
+    idcName: "us-central-iowa16",
+    lifetimeSeconds: 3600,
+  }),
+});
+```
+
+The sandbox is created on the first command and deleted, best-effort, on `destroy()`. GMI also deletes it when `lifetimeSeconds` runs out (GMI's default is 300). Pass `sandboxId` instead of `templateId` to attach to a sandbox you already have; a paused one is resumed, and `destroy()` leaves it running.
+
+GMI returns a command's output when it ends, so `onStdout` / `onStderr` receive it once rather than streamed. A timeout or abort asks GMI to cancel the execution, which stops every process the command started; the cancel is best-effort, so an `aborted` or `timedOut` result does not confirm it.
+
+For GMI APIs beyond `execute()`, such as file transfer, grab the sandbox's data-plane URL and token:
+
+```ts
+import { Workspace } from "@voltagent/core";
+import { GmiSandbox } from "@voltagent/sandbox-gmi";
+
+const sandbox = new GmiSandbox({ templateId: "your-template-id" });
+
+const workspace = new Workspace({ sandbox });
+
+const { dataPlaneUrl, accessToken } = await sandbox.getSandbox();
+const res = await fetch(`${dataPlaneUrl}/files?path=/workspace/file.txt`, {
+  headers: { "X-Access-Token": accessToken },
+});
+```
+
+Multi-tenant routing: one GMI sandbox per tenant, chosen from `operationContext` and labeled with metadata. Calls without a `tenantId` are rejected rather than sharing a sandbox.
+
+```ts
+import type {
+  WorkspaceSandbox,
+  WorkspaceSandboxExecuteOptions,
+  WorkspaceSandboxResult,
+} from "@voltagent/core";
+import { Workspace } from "@voltagent/core";
+import { GmiSandbox } from "@voltagent/sandbox-gmi";
+
+class TenantGmiSandboxRouter implements WorkspaceSandbox {
+  name = "tenant-gmi-router";
+  status = "ready" as const;
+  // In production, add LRU/TTL eviction here and dispose evicted sandboxes
+  // (for example via stop/destroy) to avoid unbounded per-tenant growth.
+  private readonly sandboxes = new Map<string, GmiSandbox>();
+
+  getInfo() {
+    return {
+      provider: "tenant-gmi-router",
+      status: this.status,
+      sandboxCount: this.sandboxes.size,
+    };
+  }
+
+  private getSandboxForTenant(tenantId: string): GmiSandbox {
+    let sandbox = this.sandboxes.get(tenantId);
+    if (!sandbox) {
+      sandbox = new GmiSandbox({
+        apiKey: process.env.GMI_SANDBOX_API_KEY,
+        templateId: "your-template-id",
+        metadata: { tenant: tenantId },
+      });
+      this.sandboxes.set(tenantId, sandbox);
+    }
+    return sandbox;
+  }
+
+  async execute(options: WorkspaceSandboxExecuteOptions): Promise<WorkspaceSandboxResult> {
+    const tenantId = options.operationContext?.context.get("tenantId");
+    if (typeof tenantId !== "string" || tenantId.length === 0) {
+      throw new Error("TenantGmiSandboxRouter needs a tenantId in the operation context");
+    }
+    return this.getSandboxForTenant(tenantId).execute(options);
+  }
+
+  async destroy(): Promise<void> {
+    const pending = Array.from(this.sandboxes.values()).map((s) => s.destroy());
+    this.sandboxes.clear();
+    await Promise.allSettled(pending);
+  }
+}
+
+const workspace = new Workspace({
+  sandbox: new TenantGmiSandboxRouter(),
 });
 ```
 
