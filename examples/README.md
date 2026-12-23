@@ -150,6 +150,7 @@ Create a multi-agent research workflow where different AI agents collaborate to 
 - [Voice (xAI)](./with-voice-xsai) — Use xAI audio models for voice output.
 - [VoltAgent Exporter](./with-voltagent-exporter) — Export traces/events to external observability targets.
 - [Managed Memory](./with-voltagent-managed-memory) — Production‑grade memory via VoltOps Managed Memory REST adapter.
+- [Background Job](./with-background-job) — Pause for human approval, handle a lost receipt and check a job after reopening SQLite. Runs offline.
 - [Workflow](./with-workflow) — Build multi‑step flows with createWorkflowChain and human‑in‑the‑loop.
 - [Working Memory](./with-working-memory) — Persist per‑conversation/user facts with built‑in read/update tools.
 - [Zapier (MCP)](./with-zapier-mcp) — Trigger Zapier actions through MCP from your agents.
