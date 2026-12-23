@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 /**
  * Simple LRU cache for embeddings to avoid redundant API calls
  */
@@ -41,12 +43,18 @@ export class EmbeddingCache {
    * Store embedding in cache
    */
   set(text: string, embedding: number[]): void {
+    if (this.maxSize <= 0) {
+      return;
+    }
+
     const key = this.hash(text);
 
-    // Remove oldest entry if at capacity
-    if (this.cache.size >= this.maxSize && !this.cache.has(key)) {
+    if (this.cache.has(key)) {
+      this.cache.delete(key);
+    } else if (this.cache.size >= this.maxSize) {
+      // Remove oldest entry if at capacity
       const firstKey = this.cache.keys().next().value;
-      if (firstKey) {
+      if (firstKey !== undefined) {
         this.cache.delete(firstKey);
       }
     }
@@ -95,21 +103,6 @@ export class EmbeddingCache {
   }
 
   /**
-   * Simple hash function for cache keys
-   */
-  private hash(text: string): string {
-    // Use a simple hash for the cache key
-    // In production, consider using a proper hash function
-    let hash = 0;
-    for (let i = 0; i < text.length; i++) {
-      const char = text.charCodeAt(i);
-      hash = (hash << 5) - hash + char;
-      hash = hash & hash; // Convert to 32-bit integer
-    }
-    return `${hash}_${text.length}`;
-  }
-
-  /**
    * Clean up expired entries
    */
   cleanup(): void {
@@ -125,6 +118,13 @@ export class EmbeddingCache {
     for (const key of keysToDelete) {
       this.cache.delete(key);
     }
+  }
+
+  /**
+   * Compute a fixed-size SHA-256 digest key so long inputs are not retained in memory
+   */
+  private hash(text: string): string {
+    return createHash("sha256").update(text, "utf16le").digest("hex");
   }
 }
 
