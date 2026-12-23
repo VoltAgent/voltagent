@@ -329,6 +329,86 @@ describe("MCPClient", () => {
         "Streamable HTTP connection failed, attempting SSE fallback",
       );
     });
+
+    it("should coalesce concurrent connect calls into a single underlying connect", async () => {
+      const stdioClient = new MCPClient({
+        clientInfo: mockClientInfo,
+        server: mockStdioServerConfig,
+      });
+      let resolveConnect!: () => void;
+      mockConnect.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveConnect = resolve;
+          }),
+      );
+      const connectSpy = vi.spyOn(stdioClient, "emit");
+
+      const first = stdioClient.connect();
+      const second = stdioClient.connect();
+
+      expect(mockConnect).toHaveBeenCalledTimes(1);
+      resolveConnect();
+      await Promise.all([first, second]);
+
+      expect(mockConnect).toHaveBeenCalledTimes(1);
+      expect(connectSpy).toHaveBeenCalledWith("connect");
+    });
+
+    it("should reject all concurrent callers on failure and allow a clean retry", async () => {
+      const stdioClient = new MCPClient({
+        clientInfo: mockClientInfo,
+        server: mockStdioServerConfig,
+      });
+      let rejectConnect!: (err: Error) => void;
+      mockConnect
+        .mockImplementationOnce(
+          () =>
+            new Promise<void>((_resolve, reject) => {
+              rejectConnect = reject;
+            }),
+        )
+        .mockResolvedValueOnce(undefined);
+
+      const first = stdioClient.connect();
+      const second = stdioClient.connect();
+
+      rejectConnect(new Error("transient failure"));
+
+      await expect(first).rejects.toThrow("transient failure");
+      await expect(second).rejects.toThrow("transient failure");
+      expect(mockConnect).toHaveBeenCalledTimes(1);
+
+      await stdioClient.connect();
+      expect(mockConnect).toHaveBeenCalledTimes(2);
+    });
+
+    it("should not mark connected if disconnect is called while connect is in flight", async () => {
+      const stdioClient = new MCPClient({
+        clientInfo: mockClientInfo,
+        server: mockStdioServerConfig,
+      });
+      let resolveConnect!: () => void;
+      mockConnect.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveConnect = resolve;
+          }),
+      );
+      mockClose.mockResolvedValue(undefined);
+      const connectSpy = vi.spyOn(stdioClient, "emit");
+
+      const connecting = stdioClient.connect();
+      await stdioClient.disconnect();
+      resolveConnect();
+      await connecting;
+
+      expect(connectSpy).not.toHaveBeenCalledWith("connect");
+      // Next connect() should establish a fresh connection rather than treating the client as connected.
+      mockConnect.mockResolvedValueOnce(undefined);
+      await stdioClient.connect();
+      expect(mockConnect).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe("disconnect", () => {

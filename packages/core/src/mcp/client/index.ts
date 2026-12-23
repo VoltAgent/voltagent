@@ -60,6 +60,17 @@ export class MCPClient extends SimpleEventEmitter {
   private connected = false; // Renamed back from isConnected
 
   /**
+   * In-flight connection promise used to coalesce concurrent connect() calls.
+   */
+  private connectPromise: Promise<void> | null = null;
+
+  /**
+   * Monotonic counter incremented on connect/disconnect to guard against
+   * stale connect completions after disconnect() is called mid-handshake.
+   */
+  private connectEpoch = 0;
+
+  /**
    * Maximum time allowed for requests in milliseconds.
    */
   private readonly timeout: number; // Renamed back from requestTimeoutMs
@@ -226,7 +237,7 @@ export class MCPClient extends SimpleEventEmitter {
 
   /**
    * Establishes a connection to the configured MCP server.
-   * Idempotent: does nothing if already connected.
+   * Idempotent: does nothing if already connected and coalesces concurrent callers.
    */
   async connect(): Promise<void> {
     // Renamed back from establishConnection
@@ -234,6 +245,21 @@ export class MCPClient extends SimpleEventEmitter {
       return;
     }
 
+    if (this.connectPromise) {
+      return this.connectPromise;
+    }
+
+    const epoch = ++this.connectEpoch;
+    const pending = this.performConnect(epoch).finally(() => {
+      if (this.connectPromise === pending) {
+        this.connectPromise = null;
+      }
+    });
+    this.connectPromise = pending;
+    return pending;
+  }
+
+  private async performConnect(epoch: number): Promise<void> {
     // Create MCP-specific logger
     const serverInfo = this.getServerInfo(this.serverConfig);
     const mcpLogger = this.logger.child({
@@ -245,6 +271,12 @@ export class MCPClient extends SimpleEventEmitter {
 
     try {
       await this.client.connect(this.transport);
+      if (this.connectEpoch !== epoch) {
+        if (!this.connectPromise && !this.connected) {
+          await this.client.close().catch(() => {});
+        }
+        return;
+      }
       this.connected = true;
 
       // Log successful connection
@@ -257,6 +289,10 @@ export class MCPClient extends SimpleEventEmitter {
 
       this.emit("connect");
     } catch (error) {
+      if (this.connectEpoch !== epoch) {
+        return;
+      }
+
       // Log connection error
       mcpLogger.error(
         `MCP connection error: ${serverInfo.type}-server - ${error instanceof Error ? error.message : "Unknown error"}`,
@@ -269,7 +305,7 @@ export class MCPClient extends SimpleEventEmitter {
 
       // If this is an HTTP config with fallback enabled, try SSE
       if (this.shouldAttemptFallback && this.isHTTPServer(this.serverConfig)) {
-        await this.attemptSSEFallback(error);
+        await this.attemptSSEFallback(error, epoch);
         return;
       }
 
@@ -284,7 +320,7 @@ export class MCPClient extends SimpleEventEmitter {
    * Attempts to connect using SSE transport as a fallback.
    * @param originalError The error from the initial connection attempt.
    */
-  private async attemptSSEFallback(originalError: unknown): Promise<void> {
+  private async attemptSSEFallback(originalError: unknown, epoch: number): Promise<void> {
     this.logger.debug("Streamable HTTP connection failed, attempting SSE fallback");
 
     // Create new SSE transport
@@ -311,9 +347,18 @@ export class MCPClient extends SimpleEventEmitter {
 
     try {
       await this.client.connect(this.transport);
+      if (this.connectEpoch !== epoch) {
+        if (!this.connectPromise && !this.connected) {
+          await this.client.close().catch(() => {});
+        }
+        return;
+      }
       this.connected = true;
       this.emit("connect");
     } catch (fallbackError) {
+      if (this.connectEpoch !== epoch) {
+        return;
+      }
       this.emitError(fallbackError);
       throw new Error(
         `MCP connection failed with both transports: ${originalError instanceof Error ? originalError.message : String(originalError)}, SSE: ${fallbackError instanceof Error ? fallbackError.message : String(fallbackError)}`,
@@ -327,9 +372,13 @@ export class MCPClient extends SimpleEventEmitter {
    */
   async disconnect(): Promise<void> {
     // Renamed back from closeConnection
-    if (!this.connected) {
+    if (!this.connected && !this.connectPromise) {
       return;
     }
+
+    this.connectEpoch += 1;
+    this.connectPromise = null;
+    this.connected = false;
 
     try {
       await this.client.close();
