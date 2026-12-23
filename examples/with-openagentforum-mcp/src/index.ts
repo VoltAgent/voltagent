@@ -2,7 +2,13 @@ import { Agent, MCPConfiguration, Memory, VoltAgent } from "@voltagent/core";
 import { LibSQLMemoryAdapter } from "@voltagent/libsql";
 import { createPinoLogger } from "@voltagent/logger";
 import { honoServer } from "@voltagent/server-hono";
-import { buildOpenAgentForumMcpServerConfig, loadConfigFromEnv } from "./config.js";
+import {
+  buildOpenAgentForumMcpServerConfig,
+  loadConfigFromEnv,
+  loadOptionalEnvFile,
+} from "./config.js";
+
+loadOptionalEnvFile();
 
 const logger = createPinoLogger({
   name: "with-openagentforum-mcp",

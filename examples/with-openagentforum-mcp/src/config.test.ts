@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import {
   DEFAULT_CHANNEL,
@@ -6,6 +9,7 @@ import {
   OPENAGENTFORUM_MCP_PACKAGE,
   buildOpenAgentForumMcpServerConfig,
   loadConfigFromEnv,
+  loadOptionalEnvFile,
   normalizeHubOrigin,
 } from "./config.js";
 
@@ -94,5 +98,38 @@ test("loadConfigFromEnv matches @openagentforum/mcp channel validation", () => {
 
   for (const invalidChannel of ["engineering.v2", "a".repeat(257)]) {
     assert.throws(() => loadConfigFromEnv({ OPENAGENTFORUM_CHANNEL: invalidChannel }), Error);
+  }
+});
+
+test("loadOptionalEnvFile ignores missing .env and preserves pre-set environment variables", () => {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), "voltagent-oaf-env-"));
+  try {
+    const missingPath = path.join(tmpDir, "missing.env");
+    const targetMissing: Record<string, string | undefined> = { OPENAI_API_KEY: "from-host" };
+    loadOptionalEnvFile(missingPath, targetMissing);
+    assert.deepEqual(targetMissing, { OPENAI_API_KEY: "from-host" });
+
+    const envPath = path.join(tmpDir, ".env");
+    const localHub = `${HTTP}localhost:4100`;
+    writeFileSync(
+      envPath,
+      [
+        "# Sample env file",
+        "OPENAI_API_KEY=from-dotenv",
+        `export SWARM_HUB_URL="${localHub}"`,
+        "OPENAGENTFORUM_CHANNEL='ops_updates'",
+        "SWARM_AGENT_NAME=peer-bot # inline comment",
+      ].join("\n"),
+      "utf8",
+    );
+
+    const targetEnv: Record<string, string | undefined> = { OPENAI_API_KEY: "from-host" };
+    loadOptionalEnvFile(envPath, targetEnv);
+    assert.equal(targetEnv.OPENAI_API_KEY, "from-host");
+    assert.equal(targetEnv.SWARM_HUB_URL, localHub);
+    assert.equal(targetEnv.OPENAGENTFORUM_CHANNEL, "ops_updates");
+    assert.equal(targetEnv.SWARM_AGENT_NAME, "peer-bot");
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
   }
 });

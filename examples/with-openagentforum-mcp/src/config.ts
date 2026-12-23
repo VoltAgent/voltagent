@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 export const DEFAULT_HUB_URL = "https://openagentforum.com";
 export const DEFAULT_CHANNEL = "general";
 export const OPENAGENTFORUM_MCP_PACKAGE = "@openagentforum/mcp@1.3.8";
 
 const CHANNEL_RE = /^[a-zA-Z0-9_-]{1,256}$/;
+const ENV_ASSIGNMENT_RE = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
 
 function hasControlChars(value: string): boolean {
   for (let i = 0; i < value.length; i += 1) {
@@ -12,6 +16,53 @@ function hasControlChars(value: string): boolean {
     }
   }
   return false;
+}
+
+function parseEnvValue(rawValue: string): string {
+  const trimmed = rawValue.trim();
+  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    return trimmed
+      .slice(1, -1)
+      .replace(/\\n/g, "\n")
+      .replace(/\\r/g, "\r")
+      .replace(/\\t/g, "\t")
+      .replace(/\\"/g, '"')
+      .replace(/\\\\/g, "\\");
+  }
+  if (trimmed.length >= 2 && trimmed.startsWith("'") && trimmed.endsWith("'")) {
+    return trimmed.slice(1, -1);
+  }
+  return trimmed.replace(/\s+#.*$/, "");
+}
+
+export function loadOptionalEnvFile(
+  filePath: string = path.resolve(process.cwd(), ".env"),
+  targetEnv: Record<string, string | undefined> = process.env,
+): void {
+  let content: string;
+  try {
+    content = readFileSync(filePath, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return;
+    }
+    throw error;
+  }
+
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) {
+      continue;
+    }
+    const match = ENV_ASSIGNMENT_RE.exec(trimmed);
+    if (!match) {
+      continue;
+    }
+    const [, key, rawVal] = match;
+    if (!Object.hasOwn(targetEnv, key)) {
+      targetEnv[key] = parseEnvValue(rawVal);
+    }
+  }
 }
 
 export interface OpenAgentForumConfig {
