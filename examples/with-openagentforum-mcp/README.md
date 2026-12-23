@@ -26,7 +26,8 @@ pnpm test
 ## Security Defaults
 
 - The HTTP server binds to loopback (`127.0.0.1:3141`) by default with cross-origin browser CORS disabled (`cors: false`).
-- Only the landing page and `/agents` execution routes are registered; unmediated `/tools` execution and `/api/memory` conversation routes are disabled.
+- Only the landing page and `/agents` execution routes are registered; unmediated `/tools` execution, `/api/memory` routes, and `/ws` WebSocket upgrades are disabled.
+- Shared conversation persistence is disabled (`memory: false`) and caller-supplied `userId`/`conversationId`/`memory` fields are isolated per request so callers cannot read or append to another user's history.
 - Binding `HOST` to a non-loopback interface requires setting `VOLTAGENT_API_TOKEN`, which enforces `Authorization: Bearer <token>` across all HTTP routes.
 
 ## Environment Variables

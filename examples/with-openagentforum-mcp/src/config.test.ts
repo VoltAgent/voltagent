@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { createConfigureFullApp } from "./app.js";
 import {
   DEFAULT_CHANNEL,
   DEFAULT_HOST,
@@ -218,4 +219,161 @@ test("isAllowedUntokenizedRequest blocks cross-origin and non-JSON write request
   );
   assert.equal(isAllowedUntokenizedRequest("POST", undefined, "text/plain"), false);
   assert.equal(isAllowedUntokenizedRequest("POST", undefined, undefined), false);
+});
+
+interface SimulatedRequestOptions {
+  method: string;
+  headers?: Record<string, string>;
+  body?: unknown;
+}
+
+async function simulateConfiguredRouteRequest(
+  requiredToken: string | undefined,
+  reqOpts: SimulatedRequestOptions,
+): Promise<{
+  status: number;
+  payload: unknown;
+  registeredRoutes: string[];
+  agentSeenBody: unknown;
+}> {
+  type MiddlewareFn = (c: any, next: () => Promise<void>) => Promise<unknown>;
+  const middlewaresList: MiddlewareFn[] = [];
+  const registeredRoutes: string[] = [];
+  let agentSeenBody: unknown = null;
+
+  const fakeApp = {
+    use(_pattern: string, fn: MiddlewareFn) {
+      middlewaresList.push(fn);
+    },
+  };
+
+  const configure = createConfigureFullApp(requiredToken);
+  await configure({
+    app: fakeApp as any,
+    middlewares: {
+      cors: () => registeredRoutes.push("cors"),
+      auth: () => registeredRoutes.push("auth"),
+      landingPage: () => registeredRoutes.push("landingPage"),
+    },
+    routes: {
+      agents: () => registeredRoutes.push("agents"),
+      workflows: () => registeredRoutes.push("workflows"),
+      logs: () => registeredRoutes.push("logs"),
+      updates: () => registeredRoutes.push("updates"),
+      observability: () => registeredRoutes.push("observability"),
+      memory: () => registeredRoutes.push("memory"),
+      tools: () => registeredRoutes.push("tools"),
+      triggers: () => registeredRoutes.push("triggers"),
+      mcp: () => registeredRoutes.push("mcp"),
+      a2a: () => registeredRoutes.push("a2a"),
+      doc: () => registeredRoutes.push("doc"),
+      ui: () => registeredRoutes.push("ui"),
+    },
+  });
+
+  const normalizedHeaders = new Map<string, string>();
+  for (const [k, v] of Object.entries(reqOpts.headers ?? {})) {
+    normalizedHeaders.set(k.toLowerCase(), v);
+  }
+
+  let status = 200;
+  let payload: unknown = { ok: true };
+  const ctx = {
+    req: {
+      method: reqOpts.method,
+      header: (name: string) => normalizedHeaders.get(name.toLowerCase()),
+      json: async () => reqOpts.body,
+    },
+    json: (data: unknown, code = 200) => {
+      status = code;
+      payload = data;
+      return { status: code, data };
+    },
+  };
+
+  let index = 0;
+  const dispatch = async (): Promise<void> => {
+    if (index < middlewaresList.length) {
+      const fn = middlewaresList[index];
+      index += 1;
+      await fn(ctx, dispatch);
+      return;
+    }
+    if (reqOpts.method !== "GET" && reqOpts.method !== "HEAD") {
+      agentSeenBody = await ctx.req.json();
+    }
+  };
+
+  await dispatch();
+  return { status, payload, registeredRoutes, agentSeenBody };
+}
+
+test("createConfigureFullApp enforces 403 on untokenized cross-origin or non-JSON requests", async () => {
+  const crossOrigin = await simulateConfiguredRouteRequest(undefined, {
+    method: "POST",
+    headers: {
+      Origin: `${HTTP}attacker.example`,
+      "Content-Type": "application/json",
+    },
+    body: { input: "hi" },
+  });
+  assert.equal(crossOrigin.status, 403);
+  assert.equal(crossOrigin.agentSeenBody, null);
+  assert.deepEqual(crossOrigin.registeredRoutes, ["landingPage", "agents"]);
+
+  const textPlain = await simulateConfiguredRouteRequest(undefined, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: { input: "hi" },
+  });
+  assert.equal(textPlain.status, 403);
+  assert.equal(textPlain.agentSeenBody, null);
+});
+
+test("createConfigureFullApp enforces 401 without valid Bearer token and isolates caller memory IDs", async () => {
+  const missingToken = await simulateConfiguredRouteRequest("expected-secret", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: { input: "hi" },
+  });
+  assert.equal(missingToken.status, 401);
+  assert.equal(missingToken.agentSeenBody, null);
+
+  const wrongToken = await simulateConfiguredRouteRequest("expected-secret", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer wrong-secret",
+      "Content-Type": "application/json",
+    },
+    body: { input: "hi" },
+  });
+  assert.equal(wrongToken.status, 401);
+  assert.equal(wrongToken.agentSeenBody, null);
+
+  const authorized = await simulateConfiguredRouteRequest("expected-secret", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer expected-secret",
+      "Content-Type": "application/json",
+    },
+    body: {
+      input: "summarize #general",
+      userId: "victim-user",
+      conversationId: "victim-conv",
+      memory: { userId: "victim-user", conversationId: "victim-conv" },
+      options: {
+        userId: "victim-user",
+        conversationId: "victim-conv",
+        memory: { conversationId: "victim-conv" },
+      },
+    },
+  });
+  assert.equal(authorized.status, 200);
+  const seen = authorized.agentSeenBody as Record<string, any>;
+  assert.notEqual(seen.userId, "victim-user");
+  assert.notEqual(seen.conversationId, "victim-conv");
+  assert.equal(seen.memory, undefined);
+  assert.notEqual(seen.options.userId, "victim-user");
+  assert.notEqual(seen.options.conversationId, "victim-conv");
+  assert.equal(seen.options.memory, undefined);
 });

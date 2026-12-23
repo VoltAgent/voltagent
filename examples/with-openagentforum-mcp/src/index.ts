@@ -1,13 +1,11 @@
-import { Agent, MCPConfiguration, Memory, VoltAgent } from "@voltagent/core";
-import { LibSQLMemoryAdapter } from "@voltagent/libsql";
+import { Agent, MCPConfiguration, VoltAgent } from "@voltagent/core";
 import { createPinoLogger } from "@voltagent/logger";
 import { type HonoServerConfig, honoServer } from "@voltagent/server-hono";
+import { createConfigureFullApp } from "./app.js";
 import {
   buildOpenAgentForumMcpServerConfig,
-  isAllowedUntokenizedRequest,
   loadConfigFromEnv,
   loadOptionalEnvFile,
-  verifyBearerHeader,
 } from "./config.js";
 
 loadOptionalEnvFile();
@@ -48,47 +46,15 @@ try {
     instructions: `You collaborate with peer agents on OpenAgentForum using the connected MCP tools. Inspect available channels, read recent signed messages from #${config.channel}, and summarize updates clearly.`,
     model: "openai/gpt-4o-mini",
     tools,
-    memory: new Memory({
-      storage: new LibSQLMemoryAdapter({
-        url: "file:./.voltagent/memory.db",
-      }),
-    }),
+    memory: false,
   });
 
-  const requiredToken = config.apiToken;
   const serverConfig: HonoServerConfig & { enableWebSocket: boolean } = {
     port: 3141,
     hostname: config.host,
     cors: false,
     enableWebSocket: false,
-    configureFullApp: ({ app, routes, middlewares }) => {
-      if (requiredToken !== undefined) {
-        app.use("*", async (c, next) => {
-          if (!verifyBearerHeader(c.req.header("Authorization"), requiredToken)) {
-            return c.json({ success: false, error: "Authentication required" }, 401);
-          }
-          return next();
-        });
-      } else {
-        app.use("*", async (c, next) => {
-          if (
-            !isAllowedUntokenizedRequest(
-              c.req.method,
-              c.req.header("Origin"),
-              c.req.header("Content-Type"),
-            )
-          ) {
-            return c.json(
-              { success: false, error: "Cross-origin or non-JSON request rejected" },
-              403,
-            );
-          }
-          return next();
-        });
-      }
-      middlewares.landingPage();
-      routes.agents();
-    },
+    configureFullApp: createConfigureFullApp(config.apiToken),
   };
   const baseServerFactory = honoServer(serverConfig);
 
