@@ -15,6 +15,20 @@ const simulation = z
   .strict();
 const phase = z.enum(["waiting", "denied", "unknown", "accepted"]);
 
+// The SDK checks IDs synchronously when it builds a run URL.
+const runId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
+const runStatus = z.enum([
+  "queued",
+  "starting",
+  "running",
+  "retry_wait",
+  "cancel_requested",
+  "cancelled",
+  "timed_out",
+  "failed",
+  "succeeded",
+]);
+
 export function backgroundJob(db: DatabaseSync, jobs: Jobs) {
   db.exec(`CREATE TABLE IF NOT EXISTS simulations (
     id TEXT PRIMARY KEY, owner TEXT NOT NULL, seed INTEGER, stock INTEGER, trials INTEGER,
@@ -71,7 +85,8 @@ export function backgroundJob(db: DatabaseSync, jobs: Jobs) {
 
         try {
           const receipt = await jobs.runs.create("inventory", { input, idempotencyKey: requestId });
-          if (receipt.job !== "inventory" || !receipt.id) return { phase: "unknown" as const };
+          if (receipt.job !== "inventory" || !runId.safeParse(receipt.id).success)
+            return { phase: "unknown" as const };
           db.prepare("UPDATE simulations SET phase = 'accepted', run_id = ? WHERE id = ?").run(
             receipt.id,
             requestId,
@@ -93,10 +108,14 @@ export function backgroundJob(db: DatabaseSync, jobs: Jobs) {
       const row = lookup(requestId, context?.userId);
       if (!row) return { status: "unavailable" };
       if (!row.run_id) return { status: phase.parse(row.phase) };
-      const run = await jobs.runs.get(String(row.run_id)).catch(() => null);
+      const saved = runId.safeParse(row.run_id);
+      if (!saved.success) return { status: "unavailable" };
+      const run = await jobs.runs.get(saved.data).catch(() => null);
       if (!run) return { status: "read_failed" };
       if (run.job !== "inventory" || run.id !== row.run_id) return { status: "unavailable" };
-      if (run.status !== "succeeded") return { status: run.status };
+      const state = runStatus.safeParse(run.status);
+      if (!state.success) return { status: "unavailable" };
+      if (state.data !== "succeeded") return { status: state.data };
       const result = z
         .object({
           trials: z.literal(Number(row.trials)),
@@ -104,7 +123,7 @@ export function backgroundJob(db: DatabaseSync, jobs: Jobs) {
         })
         .safeParse(run.output);
       return result.success
-        ? { status: run.status, ...result.data }
+        ? { status: state.data, ...result.data }
         : { status: "result_unavailable" };
     },
   });

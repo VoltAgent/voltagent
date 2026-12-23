@@ -13,12 +13,13 @@ const input = { seed: 41, stock: 300, trials: 100000 };
 const receipt = { id: "run_demo", job: "inventory" };
 const posts: string[] = [];
 let reads = 0;
-let dropReply = false;
+let reply: "accepted" | "lost" | "malformed" = "accepted";
 const fetchStub = mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
   if (url === `${origin}/v1/jobs/inventory/runs` && init.method === "POST") {
     posts.push(new Headers(init.headers).get("idempotency-key") ?? "");
     assert.deepEqual(JSON.parse(String(init.body)), { input });
-    if (dropReply) throw new Error("Lost acknowledgement");
+    if (reply === "lost") throw new Error("Lost acknowledgement");
+    if (reply === "malformed") return Response.json({ ...receipt, id: "run/bad" });
     return Response.json({ ...receipt, status: "queued" });
   }
   assert.equal(url, `${origin}/v1/runs/run_demo`);
@@ -27,6 +28,7 @@ const fetchStub = mock.method(globalThis, "fetch", async (url: string, init: Req
   if (reads === 1) return Response.json({ ...receipt, status: "running" });
   if (reads === 2) throw new Error("Read interrupted");
   if (reads === 3) return Response.json({ ...receipt, status: "succeeded", output: null });
+  if (reads === 4) return Response.json({ ...receipt, status: { internal: "unexpected" } });
   return Response.json({
     ...receipt,
     status: "succeeded",
@@ -83,12 +85,18 @@ try {
   assert.deepEqual((await submit.run(saved, owner)).result, { phase: "accepted" });
   assert.deepEqual(posts, [saved.requestId]);
 
-  dropReply = true;
+  reply = "lost";
   const lost = prepare(owner.userId, input);
   const approve = await ask(lost);
   assert.deepEqual((await approve(true)).result, { phase: "unknown" });
   assert.deepEqual((await submit.run(lost, owner)).result, { phase: "unknown" });
-  assert.deepEqual(posts, [saved.requestId, lost.requestId]);
+
+  reply = "malformed";
+  const malformed = prepare(owner.userId, input);
+  const confirm = await ask(malformed);
+  assert.deepEqual((await confirm(true)).result, { phase: "unknown" });
+  assert.deepEqual((await submit.run(malformed, owner)).result, { phase: "unknown" });
+  assert.deepEqual(posts, [saved.requestId, lost.requestId, malformed.requestId]);
 
   db.close();
   db = new DatabaseSync(file);
@@ -96,14 +104,16 @@ try {
   assert.ok(status.execute);
   assert.deepEqual(await status.execute(saved, { userId: "other" }), { status: "unavailable" });
   assert.deepEqual(await status.execute(lost, owner), { status: "unknown" });
+  assert.deepEqual(await status.execute(malformed, owner), { status: "unknown" });
   assert.equal(reads, 0);
   assert.deepEqual(await status.execute(saved, owner), { status: "running" });
   assert.deepEqual(await status.execute(saved, owner), { status: "read_failed" });
   assert.deepEqual(await status.execute(saved, owner), { status: "result_unavailable" });
+  assert.deepEqual(await status.execute(saved, owner), { status: "unavailable" });
   const summary = await status.execute(saved, owner);
   assert.deepEqual(summary, { status: "succeeded", trials: 100000, stockouts: 49415 });
-  assert.equal(reads, 4);
-  assert.equal(fetchStub.mock.callCount(), 6);
+  assert.equal(reads, 5);
+  assert.equal(fetchStub.mock.callCount(), 8);
   console.log("Denied, approved and lost-receipt checks passed.", summary);
 } finally {
   await app.shutdown();

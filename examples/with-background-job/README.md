@@ -21,7 +21,7 @@ In a built VoltAgent workspace, run `pnpm dev` in this directory. Expect the che
 1. In [jobs.ts](src/jobs.ts), `prepare` stores the owner and bounded inputs under a new request ID. Call it once for each deliberate action. Keep that ID with the conversation and reuse it for every delivery of the same action.
 2. The workflow suspends with the input for review. [demo.ts](src/demo.ts) simulates a human decision by resuming from the saved checkpoint. In an app, obtain `userId` from an authenticated server session. Bind the decision to that owner's pending execution, input and target. Keep the checkpoint on the server. Never let model output or an untrusted client supply resume options.
 3. Two approvals race. Only the execution that changes the SQLite row from `waiting` to `unknown` can send the request. That change must commit before the network call. The request ID doubles as the service idempotency key.
-4. A saved receipt changes the state to `accepted`. After reopening SQLite, the status tool looks up the run by owner and request ID. It returns a small validated summary and withholds the provider run ID.
+4. A receipt for the expected job with a usable run ID changes the state to `accepted`. A malformed ID leaves the request `unknown`. After reopening SQLite, the status tool looks up the run by owner and request ID. It returns a small validated summary and withholds the provider run ID. An unrecognized status returns `unavailable`.
 
 ## Handle an uncertain outcome
 
