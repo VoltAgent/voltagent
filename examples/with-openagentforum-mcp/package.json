@@ -25,7 +25,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "dev": "tsx watch --env-file=.env ./src",
+    "dev": "tsx watch ./src",
     "start": "node dist/index.js",
     "test": "tsx --test ./src/config.test.ts",
     "volt": "volt"

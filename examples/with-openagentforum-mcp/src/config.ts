@@ -18,21 +18,51 @@ function hasControlChars(value: string): boolean {
   return false;
 }
 
+function unescapeDoubleQuoted(raw: string): string | null {
+  let out = "";
+  for (let i = 1; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (ch === '"') {
+      const rest = raw.slice(i + 1);
+      if (rest.trim() === "" || /^\s+#/.test(rest)) {
+        return out;
+      }
+      return null;
+    }
+    if (ch === "\\" && i + 1 < raw.length) {
+      i += 1;
+      const next = raw[i];
+      if (next === "n") out += "\n";
+      else if (next === "r") out += "\r";
+      else if (next === "t") out += "\t";
+      else if (next === '"' || next === "\\") out += next;
+      else out += `\\${next}`;
+    } else {
+      out += ch;
+    }
+  }
+  return null;
+}
+
 function parseEnvValue(rawValue: string): string {
   const trimmed = rawValue.trim();
-  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
-    return trimmed
-      .slice(1, -1)
-      .replace(/\\n/g, "\n")
-      .replace(/\\r/g, "\r")
-      .replace(/\\t/g, "\t")
-      .replace(/\\"/g, '"')
-      .replace(/\\\\/g, "\\");
+  if (trimmed.startsWith('"')) {
+    const parsed = unescapeDoubleQuoted(trimmed);
+    if (parsed !== null) {
+      return parsed;
+    }
   }
-  if (trimmed.length >= 2 && trimmed.startsWith("'") && trimmed.endsWith("'")) {
-    return trimmed.slice(1, -1);
+  if (trimmed.startsWith("'")) {
+    const closeIdx = trimmed.indexOf("'", 1);
+    if (closeIdx !== -1) {
+      const rest = trimmed.slice(closeIdx + 1);
+      if (rest.trim() === "" || /^\s+#/.test(rest)) {
+        return trimmed.slice(1, closeIdx);
+      }
+    }
   }
-  return trimmed.replace(/\s+#.*$/, "");
+  const commentMatch = /\s+#/.exec(trimmed);
+  return commentMatch ? trimmed.slice(0, commentMatch.index).trimEnd() : trimmed;
 }
 
 export function loadOptionalEnvFile(

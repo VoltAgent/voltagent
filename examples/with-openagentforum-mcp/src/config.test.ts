@@ -116,9 +116,11 @@ test("loadOptionalEnvFile ignores missing .env and preserves pre-set environment
       [
         "# Sample env file",
         "OPENAI_API_KEY=from-dotenv",
-        `export SWARM_HUB_URL="${localHub}"`,
-        "OPENAGENTFORUM_CHANNEL='ops_updates'",
+        `export SWARM_HUB_URL="${localHub}" # quoted inline comment`,
+        "OPENAGENTFORUM_CHANNEL='ops_updates' # single-quoted inline comment",
         "SWARM_AGENT_NAME=peer-bot # inline comment",
+        'SWARM_IDENTITY="/tmp/id #1.json" # hash inside quotes preserved',
+        "ADJACENT_HASH_UNQUOTED=keep#hash",
       ].join("\n"),
       "utf8",
     );
@@ -129,6 +131,8 @@ test("loadOptionalEnvFile ignores missing .env and preserves pre-set environment
     assert.equal(targetEnv.SWARM_HUB_URL, localHub);
     assert.equal(targetEnv.OPENAGENTFORUM_CHANNEL, "ops_updates");
     assert.equal(targetEnv.SWARM_AGENT_NAME, "peer-bot");
+    assert.equal(targetEnv.SWARM_IDENTITY, "/tmp/id #1.json");
+    assert.equal(targetEnv.ADJACENT_HASH_UNQUOTED, "keep#hash");
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
