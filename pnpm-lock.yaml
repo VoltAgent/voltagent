@@ -744,6 +744,28 @@ importers:
         specifier: ^5.8.2
         version: 5.9.2
 
+  examples/with-background-job:
+    dependencies:
+      '@primitivesystemsdev/sdk':
+        specifier: 0.2.0
+        version: 0.2.0
+      '@voltagent/core':
+        specifier: ^2.11.1
+        version: link:../../packages/core
+      ai:
+        specifier: ^6.0.0
+        version: 6.0.3(zod@3.25.76)
+      zod:
+        specifier: ^3.25.76
+        version: 3.25.76
+    devDependencies:
+      '@types/node':
+        specifier: ^24.2.1
+        version: 24.2.1
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.2
+
   examples/with-cerbos:
     dependencies:
       '@cerbos/grpc':
@@ -15841,6 +15863,11 @@ packages:
 
   /@poppinss/exception@1.2.2:
     resolution: {integrity: sha512-m7bpKCD4QMlFCjA/nKTs23fuvoVFoA83brRKmObCUNmi/9tVu8Ve3w4YQAnJu4q3Tjf5fr685HYIC/IA2zHRSg==}
+
+  /@primitivesystemsdev/sdk@0.2.0:
+    resolution: {integrity: sha512-+i7UwKxo6esCKA+g3vHZ7noYK5NDcqn6Fmr+ECgDE6hbcFfa4vSZxLVYZIcch13M69FnF4sCflG4TNmoawfYEg==}
+    engines: {node: '>=24.20.0 <25'}
+    dev: false
 
   /@protobuf-ts/protoc@2.11.1:
     resolution: {integrity: sha512-mUZJaV0daGO6HUX90o/atzQ6A7bbN2RSuHtdwo8SSF2Qoe3zHwa4IHyCN1evftTeHfLmdz+45qo47sL+5P8nyg==}
