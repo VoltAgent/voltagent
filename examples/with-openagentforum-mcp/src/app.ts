@@ -10,28 +10,34 @@ export function isolateCallerMemoryFields<T>(body: T): T {
   }
   const isolatedId = randomUUID();
   const record = body as Record<string, unknown>;
+  const {
+    memory: _omittedMemory,
+    conversationPersistence: _omittedPersistence,
+    ...restRecord
+  } = record;
+
   const rawOptions =
     typeof record.options === "object" && record.options !== null && !Array.isArray(record.options)
       ? (record.options as Record<string, unknown>)
       : undefined;
 
   const sanitized: Record<string, unknown> = {
-    ...record,
+    ...restRecord,
     userId: isolatedId,
     conversationId: isolatedId,
   };
-  delete sanitized.memory;
-  delete sanitized.conversationPersistence;
 
   if (rawOptions !== undefined) {
-    const nextOptions: Record<string, unknown> = {
-      ...rawOptions,
+    const {
+      memory: _omittedOptMemory,
+      conversationPersistence: _omittedOptPersistence,
+      ...restOptions
+    } = rawOptions;
+    sanitized.options = {
+      ...restOptions,
       userId: isolatedId,
       conversationId: isolatedId,
     };
-    delete nextOptions.memory;
-    delete nextOptions.conversationPersistence;
-    sanitized.options = nextOptions;
   }
 
   return sanitized as T;
