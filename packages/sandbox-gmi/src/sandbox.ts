@@ -14,6 +14,7 @@ import {
   isTransientError,
 } from "./client";
 import {
+  CANCEL_WAIT_MS,
   DEFAULT_BASE_URL,
   DEFAULT_MAX_OUTPUT_BYTES,
   DEFAULT_READY_TIMEOUT_MS,
@@ -24,6 +25,7 @@ import {
   MIN_EXECUTION_TIMEOUT_SECONDS,
   POLL_INITIAL_DELAY_MS,
   POLL_MAX_DELAY_MS,
+  REQUEST_TIMEOUT_MS,
 } from "./constants";
 import type { GmiSandboxInstance, GmiSandboxOptions } from "./types";
 import { buildCommandLine, nextDelay, normalizeEnv, sleep, truncateOutput } from "./utils";
@@ -148,8 +150,12 @@ export class GmiSandbox implements WorkspaceSandbox {
       this.options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
     );
 
-    const sandbox = await this.resolveSandbox();
-    if (options.signal?.aborted) {
+    // Provisioning keeps going for other callers; only this call stops waiting on abort.
+    const abort = watchStop(options.signal, 0);
+    const sandbox = await Promise.race([this.resolveSandbox(), abort.promise]).finally(
+      abort.dispose,
+    );
+    if (typeof sandbox === "string" || options.signal?.aborted) {
       return emptyResult({ aborted: true, durationMs: Date.now() - startTime });
     }
 
@@ -355,7 +361,15 @@ export class GmiSandbox implements WorkspaceSandbox {
     for (let delay = POLL_INITIAL_DELAY_MS; ; delay = nextDelay(delay, POLL_MAX_DELAY_MS)) {
       let view: GmiSandboxView | undefined;
       try {
-        view = (await client.control<Envelope<GmiSandboxView>>("GET", sandboxPath(id))).data;
+        const remainingMs = Math.min(REQUEST_TIMEOUT_MS, Math.max(1, deadline - Date.now()));
+        view = (
+          await client.control<Envelope<GmiSandboxView>>(
+            "GET",
+            sandboxPath(id),
+            undefined,
+            remainingMs,
+          )
+        ).data;
       } catch (error) {
         if (!isTransientError(error) || Date.now() + delay > deadline) {
           throw error;
@@ -379,19 +393,21 @@ export class GmiSandbox implements WorkspaceSandbox {
   }
 
   /**
-   * A data-plane call. A token GMI re-signed (401) is fetched again once with connect.
+   * A data-plane call. A token GMI re-signed (401) is fetched again once with connect,
+   * unless `canRetry` says the call no longer wants the request repeated.
    */
   private async dataPlane<T>(
     sandbox: ConnectedSandbox,
     method: string,
     path: string,
     options?: { query?: Record<string, string | number>; body?: unknown },
+    canRetry: () => boolean = () => true,
   ): Promise<T> {
     const client = this.getClient();
     try {
       return await client.data<T>(sandbox.plane, method, path, options);
     } catch (error) {
-      if (!isStatus(error, 401)) {
+      if (!isStatus(error, 401) || !canRetry()) {
         throw error;
       }
       const reconnected = await this.connectWhenRunning(sandbox.id);
@@ -403,8 +419,8 @@ export class GmiSandbox implements WorkspaceSandbox {
 
   /**
    * `POST /executions` waits up to 25 s for the result; a longer command is polled with
-   * `GET /executions/{id}`. When the call times out or is aborted, the execution is
-   * cancelled, which stops the command and every process it started.
+   * `GET /executions/{id}`. When the call times out or is aborted, GMI is asked to cancel
+   * the execution (best-effort), which stops the command and every process it started.
    */
   private async runExecution(
     sandbox: ConnectedSandbox,
@@ -415,10 +431,16 @@ export class GmiSandbox implements WorkspaceSandbox {
     const stop = watchStop(signal, timeoutMs);
     const giveUpAt = Date.now() + parameters.execution_timeout_seconds * 1000 + EXECUTION_GRACE_MS;
     try {
-      const started = this.dataPlane<GmiExecution>(sandbox, "POST", "/executions", {
-        query: { wait: "true", wait_timeout_seconds: waitTimeoutSeconds(timeoutMs) },
-        body: { action: "exec", parameters },
-      });
+      const started = this.dataPlane<GmiExecution>(
+        sandbox,
+        "POST",
+        "/executions",
+        {
+          query: { wait: "true", wait_timeout_seconds: waitTimeoutSeconds(timeoutMs) },
+          body: { action: "exec", parameters },
+        },
+        () => !stop.isStopped(),
+      );
       const first = await Promise.race([started, stop.promise]);
       if (typeof first === "string") {
         // The command may already be running: cancel it once its ID is known.
@@ -440,13 +462,13 @@ export class GmiSandbox implements WorkspaceSandbox {
             `GMI Cloud execution ${execution.execution_id} is still ${execution.status} past its time limit`,
           );
         }
-        const polled = Promise.race([
-          sleep(delay).then(() => this.poll(sandbox, execution, giveUpAt)),
+        const last = execution;
+        const next = await Promise.race([
+          sleep(delay).then(() => (stop.isStopped() ? last : this.poll(sandbox, last, giveUpAt))),
           stop.promise,
         ]);
-        const next = await polled;
         if (typeof next === "string") {
-          return { execution: await this.cancel(sandbox, execution), stopped: next };
+          return { execution: await this.cancelBriefly(sandbox, execution), stopped: next };
         }
         execution = next;
       }
@@ -476,6 +498,25 @@ export class GmiSandbox implements WorkspaceSandbox {
         throw error;
       }
       return execution;
+    }
+  }
+
+  /**
+   * Request a cancel but wait at most `CANCEL_WAIT_MS` for GMI's answer, so a slow cancel
+   * does not hold up a call that already stopped. The cancel itself keeps going.
+   */
+  private async cancelBriefly(
+    sandbox: ConnectedSandbox,
+    execution: GmiExecution,
+  ): Promise<GmiExecution> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const fallback = new Promise<GmiExecution>((resolve) => {
+      timer = setTimeout(() => resolve(execution), CANCEL_WAIT_MS);
+    });
+    try {
+      return await Promise.race([this.cancel(sandbox, execution), fallback]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -547,20 +588,26 @@ function waitTimeoutSeconds(timeoutMs: number): number {
 function watchStop(
   signal: AbortSignal | undefined,
   timeoutMs: number,
-): { promise: Promise<StopReason>; dispose: () => void } {
+): { promise: Promise<StopReason>; isStopped: () => boolean; dispose: () => void } {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let onAbort: (() => void) | undefined;
+  let stopped = false;
   const promise = new Promise<StopReason>((resolve) => {
+    const stop = (reason: StopReason) => {
+      stopped = true;
+      resolve(reason);
+    };
     if (timeoutMs > 0) {
-      timer = setTimeout(() => resolve("timedOut"), timeoutMs);
+      timer = setTimeout(() => stop("timedOut"), timeoutMs);
     }
     if (signal) {
-      onAbort = () => resolve("aborted");
+      onAbort = () => stop("aborted");
       signal.addEventListener("abort", onAbort, { once: true });
     }
   });
   return {
     promise,
+    isStopped: () => stopped,
     dispose: () => {
       clearTimeout(timer);
       if (signal && onAbort) {

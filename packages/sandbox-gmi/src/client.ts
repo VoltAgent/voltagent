@@ -80,9 +80,9 @@ export class GmiClient {
   }
 
   /**
-   * A JSON call to the control plane.
+   * A JSON call to the control plane. `timeoutMs` caps this request (default 60 s).
    */
-  control<T>(method: string, path: string, body?: unknown): Promise<T> {
+  control<T>(method: string, path: string, body?: unknown, timeoutMs?: number): Promise<T> {
     return this.request<T>(
       method,
       `${this.baseUrl}${path}`,
@@ -91,6 +91,7 @@ export class GmiClient {
         Authorization: `Bearer ${this.apiKey}`,
       },
       body,
+      timeoutMs,
     );
   }
 
@@ -118,6 +119,7 @@ export class GmiClient {
     path: string,
     auth: Record<string, string>,
     body: unknown,
+    timeoutMs = REQUEST_TIMEOUT_MS,
   ): Promise<T> {
     const headers: Record<string, string> = {
       Accept: "application/json",
@@ -131,7 +133,7 @@ export class GmiClient {
       method,
       headers,
       body: body === undefined ? undefined : safeStringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const text = await response.text();
     const payload = parseJson(text);

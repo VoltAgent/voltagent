@@ -40,6 +40,11 @@ export const MAX_WAIT_TIMEOUT_SECONDS = 25;
 export const EXECUTION_GRACE_MS = 60_000;
 
 /**
+ * How long a call that timed out or was aborted waits for GMI to answer its cancel request.
+ */
+export const CANCEL_WAIT_MS = 5_000;
+
+/**
  * Polling backoff for sandbox state and execution status (same as the GMI Sandbox SDK).
  */
 export const POLL_INITIAL_DELAY_MS = 250;

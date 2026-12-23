@@ -69,7 +69,7 @@ const agent = new Agent({
 });
 ```
 
-The sandbox is created on the first command, reused for the following ones, and deleted by `sandbox.destroy()` (or `workspace.destroy()`). GMI also deletes it when its lifetime runs out.
+The sandbox is created on the first command, reused for the following ones, and deleted by `sandbox.destroy()` (or `workspace.destroy()`). The delete is best-effort: `destroy()` does not report a failed delete, and GMI also deletes the sandbox when its lifetime runs out.
 
 To reuse a sandbox you already have, pass its ID instead. A paused sandbox is resumed, and `destroy()` leaves it running:
 
@@ -111,7 +111,7 @@ const res = await fetch(`${dataPlaneUrl}/files?path=/workspace/report.md`, {
 ## Behavior notes
 
 - Commands run through the data plane's `POST /executions`, which waits up to 25 s for the result; longer commands are polled until they end.
-- A call that times out or is aborted cancels the execution, which stops the command and every process it started.
+- A call that times out or is aborted asks GMI to cancel the execution, which stops the command and every process it started. The cancel is best-effort: an `aborted` or `timedOut` result does not confirm that GMI stopped the command.
 - GMI returns a command's output when it ends, so `onStdout` / `onStderr` receive the full output once instead of streaming it. `stdin` is not supported.
 
 ## Documentation

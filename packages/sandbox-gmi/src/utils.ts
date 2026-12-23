@@ -55,7 +55,7 @@ export function truncateOutput(
     return { content: value, truncated: false };
   }
   const data = Buffer.from(value, "utf-8");
-  let end = maxBytes;
+  let end = Math.floor(maxBytes);
   while (end > 0 && (data[end] & 0xc0) === 0x80) {
     end--;
   }

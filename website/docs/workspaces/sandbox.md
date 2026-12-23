@@ -455,13 +455,14 @@ const workspace = new Workspace({
 });
 ```
 
-The sandbox is created on the first command and deleted on `destroy()`. GMI also deletes it when `lifetimeSeconds` runs out (GMI's default is 300). Pass `sandboxId` instead of `templateId` to attach to a sandbox you already have; a paused one is resumed, and `destroy()` leaves it running.
+The sandbox is created on the first command and deleted, best-effort, on `destroy()`. GMI also deletes it when `lifetimeSeconds` runs out (GMI's default is 300). Pass `sandboxId` instead of `templateId` to attach to a sandbox you already have; a paused one is resumed, and `destroy()` leaves it running.
 
-GMI returns a command's output when it ends, so `onStdout` / `onStderr` receive it once rather than streamed. A timeout or abort cancels the execution, stopping every process the command started.
+GMI returns a command's output when it ends, so `onStdout` / `onStderr` receive it once rather than streamed. A timeout or abort asks GMI to cancel the execution, which stops every process the command started; the cancel is best-effort, so an `aborted` or `timedOut` result does not confirm it.
 
 For GMI APIs beyond `execute()`, such as file transfer, grab the sandbox's data-plane URL and token:
 
 ```ts
+import { Workspace } from "@voltagent/core";
 import { GmiSandbox } from "@voltagent/sandbox-gmi";
 
 const sandbox = new GmiSandbox({ templateId: "your-template-id" });

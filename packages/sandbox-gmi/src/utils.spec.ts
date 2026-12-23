@@ -38,6 +38,10 @@ describe("truncateOutput", () => {
     expect(truncateOutput("€uro", 2)).toEqual({ content: "", truncated: true });
     expect(truncateOutput("abc", 0)).toEqual({ content: "", truncated: true });
   });
+
+  it("rounds a fractional limit down", () => {
+    expect(truncateOutput("aéz", 2.5)).toEqual({ content: "a", truncated: true });
+  });
 });
 
 describe("nextDelay", () => {

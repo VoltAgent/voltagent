@@ -10,6 +10,7 @@ type Call = {
   route: string;
   headers: Record<string, string>;
   body?: any;
+  signal?: AbortSignal;
 };
 
 type Reply = { status?: number; body?: unknown } | Error;
@@ -34,6 +35,7 @@ function fakeGmi(routes: Record<string, Route>) {
       route,
       headers: { ...(init?.headers as Record<string, string>) },
       body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+      signal: init?.signal ?? undefined,
     };
     calls.push(call);
     const handler = queues.get(route);
@@ -265,7 +267,7 @@ describe("GmiSandbox", () => {
     });
 
     it("reports a deletion without a message", async () => {
-      const { sandbox } = makeSandbox({
+      const { api, sandbox } = makeSandbox({
         ...happySandbox(),
         "GET /api/v2/sandboxes/sb-1": {
           body: sandboxView("deleted", { deletion: { code: "Sandbox.Expired" } }),
@@ -274,6 +276,7 @@ describe("GmiSandbox", () => {
       await expect(sandbox.execute({ command: "true" })).rejects.toThrow(
         "GMI Cloud sandbox sb-1 is deleted (Sandbox.Expired)",
       );
+      expect(api.find("DELETE /api/v2/sandboxes/sb-1")).toHaveLength(1);
     });
 
     it("reports a sandbox that is being deleted without a reason", async () => {
@@ -347,13 +350,30 @@ describe("GmiSandbox", () => {
     });
 
     it("fails when connect returns no data-plane token", async () => {
-      const { sandbox } = makeSandbox({
+      const { api, sandbox } = makeSandbox({
         ...happySandbox(),
         "POST /api/v2/sandboxes/sb-1/connect": { body: { data: { id: "sb-1" } } },
       });
       await expect(sandbox.execute({ command: "true" })).rejects.toThrow(
         "GMI Cloud connect for sandbox sb-1 returned no data-plane host or token",
       );
+      expect(api.find("DELETE /api/v2/sandboxes/sb-1")).toHaveLength(1);
+    });
+
+    it("bounds each readiness check by the time left in readyTimeoutMs", async () => {
+      const { sandbox } = makeSandbox(
+        {
+          ...happySandbox(),
+          "GET /api/v2/sandboxes/sb-1": (call) =>
+            new Promise<Reply>((resolve) => {
+              call.signal?.addEventListener("abort", () => resolve(new Error("request timed out")));
+            }),
+        },
+        { readyTimeoutMs: 200 },
+      );
+      const started = Date.now();
+      await expect(sandbox.execute({ command: "true" })).rejects.toThrow("request timed out");
+      expect(Date.now() - started).toBeLessThan(5_000);
     });
 
     it("attaches to an existing sandbox and resumes it when paused", async () => {
@@ -628,6 +648,81 @@ describe("GmiSandbox", () => {
       expect(api.find("POST /executions/ex-1/cancel")).toHaveLength(0);
     });
 
+    it("returns as soon as the signal aborts while the sandbox is still starting", async () => {
+      let release: (reply: Reply) => void = () => undefined;
+      const { api, sandbox } = makeSandbox({
+        ...happySandbox(),
+        "POST /api/v2/sandboxes/sb-1/connect": () =>
+          new Promise<Reply>((resolve) => {
+            release = resolve;
+          }),
+        "POST /executions": done(),
+      });
+      const controller = new AbortController();
+      const pending = sandbox.execute({ command: "ls", signal: controller.signal });
+      await vi.waitFor(() =>
+        expect(api.find("POST /api/v2/sandboxes/sb-1/connect")).toHaveLength(1),
+      );
+      controller.abort();
+      await expect(pending).resolves.toMatchObject({ aborted: true, exitCode: null });
+
+      release({ body: connectReply() });
+      await expect(sandbox.execute({ command: "ls" })).resolves.toMatchObject({ exitCode: 0 });
+      expect(api.find("POST /api/v2/sandboxes")).toHaveLength(1);
+      expect(api.find("POST /executions")).toHaveLength(1);
+    });
+
+    it("does not start the command again after a 401 once the call has stopped", async () => {
+      let release: (reply: Reply) => void = () => undefined;
+      const { api, sandbox } = makeSandbox({
+        ...happySandbox(),
+        "POST /executions": () =>
+          new Promise<Reply>((resolve) => {
+            release = resolve;
+          }),
+      });
+      const controller = new AbortController();
+      const pending = sandbox.execute({ command: "ls", signal: controller.signal });
+      await vi.waitFor(() => expect(api.find("POST /executions")).toHaveLength(1));
+      controller.abort();
+      await expect(pending).resolves.toMatchObject({ aborted: true });
+
+      release({ status: 401, body: { code: "Auth.Unauthorized", message: "unauthorized" } });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(api.find("POST /api/v2/sandboxes/sb-1/connect")).toHaveLength(1);
+      expect(api.find("POST /executions")).toHaveLength(1);
+    });
+
+    it("does not poll again after the call stopped", async () => {
+      vi.useFakeTimers();
+      const { api, sandbox } = makeSandbox({
+        ...happySandbox(),
+        "POST /executions": execution("running"),
+        "GET /executions/ex-1": execution("running"),
+        "POST /executions/ex-1/cancel": execution("cancelling"),
+      });
+      const pending = sandbox.execute({ command: "sleep", args: ["100"], timeoutMs: 300 });
+      await vi.advanceTimersByTimeAsync(300);
+      await expect(pending).resolves.toMatchObject({ timedOut: true });
+      const polls = api.find("GET /executions/ex-1").length;
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(api.find("GET /executions/ex-1")).toHaveLength(polls);
+    });
+
+    it("waits only briefly for GMI to confirm a cancel", async () => {
+      vi.useFakeTimers();
+      const { api, sandbox } = makeSandbox({
+        ...happySandbox(),
+        "POST /executions": execution("running", { stdout: "partial" }),
+        "GET /executions/ex-1": execution("running", { stdout: "partial" }),
+        "POST /executions/ex-1/cancel": () => new Promise<Reply>(() => undefined),
+      });
+      const pending = sandbox.execute({ command: "sleep", args: ["100"], timeoutMs: 1000 });
+      await vi.advanceTimersByTimeAsync(1000 + 5000);
+      await expect(pending).resolves.toMatchObject({ timedOut: true, stdout: "partial" });
+      expect(api.find("POST /executions/ex-1/cancel")).toHaveLength(1);
+    });
+
     it("returns immediately for an already aborted signal", async () => {
       const { api, sandbox } = makeSandbox(happySandbox());
       const controller = new AbortController();
@@ -718,6 +813,26 @@ describe("GmiSandbox", () => {
       await expect(sandbox.execute({ command: "ls" })).resolves.toMatchObject({ stdout: "ok" });
       expect(api.find("POST /executions")).toHaveLength(2);
       await expect(sandbox.getSandbox()).resolves.toMatchObject({ accessToken: "token-2" });
+    });
+
+    it("connects again when a poll hits a re-signed token", async () => {
+      vi.useFakeTimers();
+      const { api, sandbox } = makeSandbox({
+        ...happySandbox(),
+        "POST /api/v2/sandboxes/sb-1/connect": [
+          { body: connectReply("token-1") },
+          { body: connectReply("token-2") },
+        ],
+        "POST /executions": execution("running"),
+        "GET /executions/ex-1": (call) =>
+          call.headers["X-Access-Token"] === "token-2"
+            ? execution("succeeded", { exit_code: 0, stdout: "done" })
+            : { status: 401, body: { code: "Auth.Unauthorized", message: "unauthorized" } },
+      });
+      const pending = sandbox.execute({ command: "make" });
+      await vi.advanceTimersByTimeAsync(250);
+      await expect(pending).resolves.toMatchObject({ stdout: "done" });
+      expect(api.find("POST /api/v2/sandboxes/sb-1/connect")).toHaveLength(2);
     });
 
     it("surfaces data-plane errors other than 401", async () => {

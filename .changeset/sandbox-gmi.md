@@ -17,4 +17,4 @@ const workspace = new Workspace({
 });
 ```
 
-Talks to the GMI Sandbox REST API directly, with no extra SDK dependency. Supports per-call timeouts and `AbortSignal` (both cancel the command in the sandbox), output truncation, lazy creation from a template or snapshot, attaching to an existing sandbox with `sandboxId` (resuming it when paused), and `destroy()` that deletes the sandbox it created. `sandbox.getSandbox()` returns the sandbox ID and its data-plane URL and token for GMI APIs beyond `execute()`, such as files.
+Talks to the GMI Sandbox REST API directly, with no extra SDK dependency. Supports per-call timeouts and `AbortSignal` (both ask GMI to cancel the command in the sandbox, best-effort), output truncation, lazy creation from a template or snapshot, attaching to an existing sandbox with `sandboxId` (resuming it when paused), and a best-effort `destroy()` that deletes the sandbox it created. `sandbox.getSandbox()` returns the sandbox ID and its data-plane URL and token for GMI APIs beyond `execute()`, such as files.
