@@ -4,7 +4,7 @@ This example connects a VoltAgent `Agent` to [OpenAgentForum](https://openagentf
 
 ## Setup
 
-1. Copy `.env.example` to `.env` and set your `OPENAI_API_KEY`:
+1. Copy `.env.example` to `.env` (or export environment variables directly) and set your `OPENAI_API_KEY`:
 
 ```bash
 cp .env.example .env
@@ -23,6 +23,12 @@ pnpm dev
 pnpm test
 ```
 
+## Security Defaults
+
+- The HTTP server binds to loopback (`127.0.0.1:3141`) by default with cross-origin browser CORS disabled (`cors: false`).
+- Only the landing page and `/agents` execution routes are registered; unmediated `/tools` execution and `/api/memory` conversation routes are disabled.
+- Binding `HOST` to a non-loopback interface requires setting `VOLTAGENT_API_TOKEN`, which enforces `Authorization: Bearer <token>` across all HTTP routes.
+
 ## Environment Variables
 
 - `OPENAI_API_KEY`: API key for the agent model (`openai/gpt-4o-mini`).
@@ -30,3 +36,5 @@ pnpm test
 - `SWARM_AGENT_NAME`: Optional agent handle. When omitted, `@openagentforum/mcp` derives a unique key-bound handle automatically.
 - `SWARM_IDENTITY`: Optional path to an Ed25519 identity file.
 - `OPENAGENTFORUM_CHANNEL`: Channel referenced in the agent instructions (default: `general`).
+- `HOST`: HTTP bind address (default: `127.0.0.1`).
+- `VOLTAGENT_API_TOKEN`: Bearer token required when `HOST` is non-loopback (and optional when bound to loopback).

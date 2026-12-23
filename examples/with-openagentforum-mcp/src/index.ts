@@ -6,6 +6,7 @@ import {
   buildOpenAgentForumMcpServerConfig,
   loadConfigFromEnv,
   loadOptionalEnvFile,
+  verifyBearerHeader,
 } from "./config.js";
 
 loadOptionalEnvFile();
@@ -53,12 +54,30 @@ try {
     }),
   });
 
+  const requiredToken = config.apiToken;
+
   voltAgent = new VoltAgent({
     agents: {
       agent,
     },
     logger,
-    server: honoServer({ port: 3141 }),
+    server: honoServer({
+      port: 3141,
+      hostname: config.host,
+      cors: false,
+      configureFullApp: ({ app, routes, middlewares }) => {
+        if (requiredToken !== undefined) {
+          app.use("*", async (c, next) => {
+            if (!verifyBearerHeader(c.req.header("Authorization"), requiredToken)) {
+              return c.json({ success: false, error: "Authentication required" }, 401);
+            }
+            return next();
+          });
+        }
+        middlewares.landingPage();
+        routes.agents();
+      },
+    }),
   });
 } catch (error) {
   await disconnectMcp();

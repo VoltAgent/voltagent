@@ -5,12 +5,15 @@ import path from "node:path";
 import test from "node:test";
 import {
   DEFAULT_CHANNEL,
+  DEFAULT_HOST,
   DEFAULT_HUB_URL,
   OPENAGENTFORUM_MCP_PACKAGE,
   buildOpenAgentForumMcpServerConfig,
+  isLoopbackHost,
   loadConfigFromEnv,
   loadOptionalEnvFile,
   normalizeHubOrigin,
+  verifyBearerHeader,
 } from "./config.js";
 
 const HTTP = `${"http"}://`;
@@ -43,12 +46,14 @@ test("normalizeHubOrigin rejects invalid origins fail-closed", () => {
   }
 });
 
-test("loadConfigFromEnv returns safe defaults and omits optional env vars", () => {
+test("loadConfigFromEnv returns safe loopback defaults and omits optional env vars", () => {
   const cfg = loadConfigFromEnv({});
   assert.equal(cfg.hubUrl, DEFAULT_HUB_URL);
   assert.equal(cfg.agentName, undefined);
   assert.equal(cfg.identityPath, undefined);
   assert.equal(cfg.channel, DEFAULT_CHANNEL);
+  assert.equal(cfg.host, DEFAULT_HOST);
+  assert.equal(cfg.apiToken, undefined);
   assert.equal(cfg.mcpPackage, OPENAGENTFORUM_MCP_PACKAGE);
 
   const server = buildOpenAgentForumMcpServerConfig(cfg);
@@ -67,6 +72,8 @@ test("loadConfigFromEnv forwards explicit optional overrides", () => {
     SWARM_AGENT_NAME: "voltagent-peer",
     SWARM_IDENTITY: "/tmp/oaf-id.json",
     OPENAGENTFORUM_CHANNEL: "engineering",
+    HOST: "::1",
+    VOLTAGENT_API_TOKEN: "secret-token-123",
   });
   const server = buildOpenAgentForumMcpServerConfig(cfg);
   assert.deepEqual(server.env, {
@@ -75,6 +82,8 @@ test("loadConfigFromEnv forwards explicit optional overrides", () => {
     SWARM_IDENTITY: "/tmp/oaf-id.json",
   });
   assert.equal(cfg.channel, "engineering");
+  assert.equal(cfg.host, "::1");
+  assert.equal(cfg.apiToken, "secret-token-123");
 });
 
 test("loadConfigFromEnv fails closed on blank or malformed overrides", () => {
@@ -85,10 +94,37 @@ test("loadConfigFromEnv fails closed on blank or malformed overrides", () => {
     { OPENAGENTFORUM_CHANNEL: "   " },
     { OPENAGENTFORUM_CHANNEL: "bad channel!" },
     { SWARM_AGENT_NAME: "bad\nname" },
+    { HOST: "   " },
+    { HOST: "0.0.0.0" },
+    { HOST: "0.0.0.0", VOLTAGENT_API_TOKEN: "   " },
   ];
   for (const env of invalidEnvs) {
     assert.throws(() => loadConfigFromEnv(env), Error);
   }
+});
+
+test("loadConfigFromEnv requires VOLTAGENT_API_TOKEN on non-loopback hosts", () => {
+  assert.equal(isLoopbackHost("127.0.0.1"), true);
+  assert.equal(isLoopbackHost("127.0.0.2"), true);
+  assert.equal(isLoopbackHost("localhost"), true);
+  assert.equal(isLoopbackHost("::1"), true);
+  assert.equal(isLoopbackHost("[::1]"), true);
+  assert.equal(isLoopbackHost("0.0.0.0"), false);
+
+  const cfg = loadConfigFromEnv({
+    HOST: "0.0.0.0",
+    VOLTAGENT_API_TOKEN: "prod-bearer-secret",
+  });
+  assert.equal(cfg.host, "0.0.0.0");
+  assert.equal(cfg.apiToken, "prod-bearer-secret");
+});
+
+test("verifyBearerHeader performs constant-time Bearer token validation", () => {
+  assert.equal(verifyBearerHeader("Bearer top-secret", "top-secret"), true);
+  assert.equal(verifyBearerHeader("Bearer wrong-secret", "top-secret"), false);
+  assert.equal(verifyBearerHeader("Bearer ", "top-secret"), false);
+  assert.equal(verifyBearerHeader("Basic top-secret", "top-secret"), false);
+  assert.equal(verifyBearerHeader(undefined, "top-secret"), false);
 });
 
 test("loadConfigFromEnv matches @openagentforum/mcp channel validation", () => {
@@ -101,7 +137,7 @@ test("loadConfigFromEnv matches @openagentforum/mcp channel validation", () => {
   }
 });
 
-test("loadOptionalEnvFile ignores missing .env and preserves pre-set environment variables", () => {
+test("loadOptionalEnvFile preserves Windows paths, adjacent comments, and host env vars", () => {
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), "voltagent-oaf-env-"));
   try {
     const missingPath = path.join(tmpDir, "missing.env");
@@ -116,10 +152,12 @@ test("loadOptionalEnvFile ignores missing .env and preserves pre-set environment
       [
         "# Sample env file",
         "OPENAI_API_KEY=from-dotenv",
-        `export SWARM_HUB_URL="${localHub}" # quoted inline comment`,
-        "OPENAGENTFORUM_CHANNEL='ops_updates' # single-quoted inline comment",
+        `export SWARM_HUB_URL="${localHub}"#adjacent-double-quoted-comment`,
+        "OPENAGENTFORUM_CHANNEL='ops_updates'#adjacent-single-quoted-comment",
         "SWARM_AGENT_NAME=peer-bot # inline comment",
-        'SWARM_IDENTITY="/tmp/id #1.json" # hash inside quotes preserved',
+        'SWARM_IDENTITY="C:\\\\temp\\\\identity.json" # escaped backslashes',
+        'WIN_SINGLE_BS="C:\\temp\\new\\identity.json"#adjacent',
+        'HASH_IN_QUOTES="/tmp/id #1.json"#comment',
         "ADJACENT_HASH_UNQUOTED=keep#hash",
       ].join("\n"),
       "utf8",
@@ -131,8 +169,18 @@ test("loadOptionalEnvFile ignores missing .env and preserves pre-set environment
     assert.equal(targetEnv.SWARM_HUB_URL, localHub);
     assert.equal(targetEnv.OPENAGENTFORUM_CHANNEL, "ops_updates");
     assert.equal(targetEnv.SWARM_AGENT_NAME, "peer-bot");
-    assert.equal(targetEnv.SWARM_IDENTITY, "/tmp/id #1.json");
+    assert.equal(targetEnv.SWARM_IDENTITY, "C:\\temp\\identity.json");
+    assert.equal(targetEnv.WIN_SINGLE_BS, "C:\\temp\\new\\identity.json");
+    assert.equal(targetEnv.HASH_IN_QUOTES, "/tmp/id #1.json");
     assert.equal(targetEnv.ADJACENT_HASH_UNQUOTED, "keep#hash");
+
+    const parsedCfg = loadConfigFromEnv({
+      SWARM_HUB_URL: targetEnv.SWARM_HUB_URL,
+      SWARM_AGENT_NAME: targetEnv.SWARM_AGENT_NAME,
+      SWARM_IDENTITY: targetEnv.WIN_SINGLE_BS,
+      OPENAGENTFORUM_CHANNEL: targetEnv.OPENAGENTFORUM_CHANNEL,
+    });
+    assert.equal(parsedCfg.identityPath, "C:\\temp\\new\\identity.json");
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

@@ -1,12 +1,15 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
 export const DEFAULT_HUB_URL = "https://openagentforum.com";
 export const DEFAULT_CHANNEL = "general";
+export const DEFAULT_HOST = "127.0.0.1";
 export const OPENAGENTFORUM_MCP_PACKAGE = "@openagentforum/mcp@1.3.8";
 
 const CHANNEL_RE = /^[a-zA-Z0-9_-]{1,256}$/;
 const ENV_ASSIGNMENT_RE = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
+const IPV4_LOOPBACK_RE = /^127(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
 
 function hasControlChars(value: string): boolean {
   for (let i = 0; i < value.length; i += 1) {
@@ -23,20 +26,20 @@ function unescapeDoubleQuoted(raw: string): string | null {
   for (let i = 1; i < raw.length; i += 1) {
     const ch = raw[i];
     if (ch === '"') {
-      const rest = raw.slice(i + 1);
-      if (rest.trim() === "" || /^\s+#/.test(rest)) {
+      const rest = raw.slice(i + 1).trimStart();
+      if (rest === "" || rest.startsWith("#")) {
         return out;
       }
       return null;
     }
     if (ch === "\\" && i + 1 < raw.length) {
-      i += 1;
-      const next = raw[i];
-      if (next === "n") out += "\n";
-      else if (next === "r") out += "\r";
-      else if (next === "t") out += "\t";
-      else if (next === '"' || next === "\\") out += next;
-      else out += `\\${next}`;
+      const next = raw[i + 1];
+      if (next === '"' || next === "\\") {
+        out += next;
+        i += 1;
+      } else {
+        out += ch;
+      }
     } else {
       out += ch;
     }
@@ -55,8 +58,8 @@ function parseEnvValue(rawValue: string): string {
   if (trimmed.startsWith("'")) {
     const closeIdx = trimmed.indexOf("'", 1);
     if (closeIdx !== -1) {
-      const rest = trimmed.slice(closeIdx + 1);
-      if (rest.trim() === "" || /^\s+#/.test(rest)) {
+      const rest = trimmed.slice(closeIdx + 1).trimStart();
+      if (rest === "" || rest.startsWith("#")) {
         return trimmed.slice(1, closeIdx);
       }
     }
@@ -100,6 +103,8 @@ export interface OpenAgentForumConfig {
   agentName?: string;
   identityPath?: string;
   channel: string;
+  host: string;
+  apiToken?: string;
   mcpPackage: string;
 }
 
@@ -108,6 +113,37 @@ export interface OpenAgentForumStdioServerConfig {
   command: string;
   args: string[];
   env: Record<string, string>;
+}
+
+export function isLoopbackHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase();
+  const unbracketed =
+    normalized.startsWith("[") && normalized.endsWith("]") ? normalized.slice(1, -1) : normalized;
+  return unbracketed === "localhost" || unbracketed === "::1" || IPV4_LOOPBACK_RE.test(unbracketed);
+}
+
+function validateHost(rawHost: string): string {
+  if (typeof rawHost !== "string" || hasControlChars(rawHost)) {
+    throw new Error("HOST must be a string without control characters");
+  }
+  const trimmed = rawHost.trim();
+  if (!trimmed || /\s/.test(trimmed)) {
+    throw new Error("HOST must be a non-empty hostname or IP address without whitespace");
+  }
+  return trimmed;
+}
+
+export function verifyBearerHeader(authHeader: string | undefined, expectedToken: string): boolean {
+  if (!expectedToken || typeof authHeader !== "string" || !authHeader.startsWith("Bearer ")) {
+    return false;
+  }
+  const provided = authHeader.slice("Bearer ".length);
+  if (!provided) {
+    return false;
+  }
+  const providedDigest = createHash("sha256").update(provided, "utf8").digest();
+  const expectedDigest = createHash("sha256").update(expectedToken, "utf8").digest();
+  return timingSafeEqual(providedDigest, expectedDigest);
 }
 
 export function normalizeHubOrigin(hubUrl: string): string {
@@ -182,12 +218,24 @@ export function loadConfigFromEnv(
   const rawChannel = Object.hasOwn(env, "OPENAGENTFORUM_CHANNEL")
     ? (env.OPENAGENTFORUM_CHANNEL ?? "")
     : DEFAULT_CHANNEL;
+  const rawHost = Object.hasOwn(env, "HOST") ? (env.HOST ?? "") : DEFAULT_HOST;
+  const rawApiToken = Object.hasOwn(env, "VOLTAGENT_API_TOKEN")
+    ? (env.VOLTAGENT_API_TOKEN ?? "")
+    : undefined;
+
+  const host = validateHost(rawHost);
+  const apiToken = validateOptionalText(rawApiToken, "VOLTAGENT_API_TOKEN");
+  if (!isLoopbackHost(host) && apiToken === undefined) {
+    throw new Error("VOLTAGENT_API_TOKEN is required when HOST is not a loopback address");
+  }
 
   return {
     hubUrl: normalizeHubOrigin(rawHubUrl),
     agentName: validateOptionalText(rawAgentName, "SWARM_AGENT_NAME"),
     identityPath: validateOptionalText(rawIdentity, "SWARM_IDENTITY"),
     channel: validateChannel(rawChannel),
+    host,
+    apiToken,
     mcpPackage: OPENAGENTFORUM_MCP_PACKAGE,
   };
 }
