@@ -130,7 +130,36 @@ function validateHost(rawHost: string): string {
   if (!trimmed || /\s/.test(trimmed)) {
     throw new Error("HOST must be a non-empty hostname or IP address without whitespace");
   }
+  if (trimmed.startsWith("[") || trimmed.endsWith("]")) {
+    if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) {
+      throw new Error("HOST has mismatched IPv6 brackets");
+    }
+    const inner = trimmed.slice(1, -1);
+    if (!inner || !inner.includes(":")) {
+      throw new Error("Bracketed HOST must contain a valid IPv6 literal");
+    }
+    return inner;
+  }
   return trimmed;
+}
+
+export function isAllowedUntokenizedRequest(
+  method: string,
+  originHeader: string | undefined,
+  contentTypeHeader: string | undefined,
+): boolean {
+  if (originHeader !== undefined) {
+    return false;
+  }
+  const upperMethod = method.toUpperCase();
+  const hasBody = upperMethod !== "GET" && upperMethod !== "HEAD";
+  if (hasBody) {
+    const normalizedCt = (contentTypeHeader ?? "").trim().toLowerCase();
+    if (normalizedCt !== "application/json" && !normalizedCt.startsWith("application/json;")) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function verifyBearerHeader(authHeader: string | undefined, expectedToken: string): boolean {

@@ -9,6 +9,7 @@ import {
   DEFAULT_HUB_URL,
   OPENAGENTFORUM_MCP_PACKAGE,
   buildOpenAgentForumMcpServerConfig,
+  isAllowedUntokenizedRequest,
   isLoopbackHost,
   loadConfigFromEnv,
   loadOptionalEnvFile,
@@ -184,4 +185,37 @@ test("loadOptionalEnvFile preserves Windows paths, adjacent comments, and host e
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test("loadConfigFromEnv unbrackets IPv6 HOST literals for Node listen()", () => {
+  const loopbackV6 = loadConfigFromEnv({ HOST: "[::1]" });
+  assert.equal(loopbackV6.host, "::1");
+
+  const anyV6 = loadConfigFromEnv({ HOST: "[::]", VOLTAGENT_API_TOKEN: "v6-secret" });
+  assert.equal(anyV6.host, "::");
+
+  for (const invalidHost of ["[]", "[localhost]", "[::1", "::1]"]) {
+    assert.throws(
+      () => loadConfigFromEnv({ HOST: invalidHost, VOLTAGENT_API_TOKEN: "secret" }),
+      Error,
+    );
+  }
+});
+
+test("isAllowedUntokenizedRequest blocks cross-origin and non-JSON write requests", () => {
+  assert.equal(isAllowedUntokenizedRequest("GET", undefined, undefined), true);
+  assert.equal(isAllowedUntokenizedRequest("HEAD", undefined, undefined), true);
+  assert.equal(isAllowedUntokenizedRequest("POST", undefined, "application/json"), true);
+  assert.equal(
+    isAllowedUntokenizedRequest("POST", undefined, "application/json; charset=utf-8"),
+    true,
+  );
+
+  assert.equal(isAllowedUntokenizedRequest("GET", `${HTTP}evil.example`, undefined), false);
+  assert.equal(
+    isAllowedUntokenizedRequest("POST", `${HTTP}localhost:8080`, "application/json"),
+    false,
+  );
+  assert.equal(isAllowedUntokenizedRequest("POST", undefined, "text/plain"), false);
+  assert.equal(isAllowedUntokenizedRequest("POST", undefined, undefined), false);
 });

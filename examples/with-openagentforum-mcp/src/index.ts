@@ -1,9 +1,10 @@
 import { Agent, MCPConfiguration, Memory, VoltAgent } from "@voltagent/core";
 import { LibSQLMemoryAdapter } from "@voltagent/libsql";
 import { createPinoLogger } from "@voltagent/logger";
-import { honoServer } from "@voltagent/server-hono";
+import { type HonoServerConfig, honoServer } from "@voltagent/server-hono";
 import {
   buildOpenAgentForumMcpServerConfig,
+  isAllowedUntokenizedRequest,
   loadConfigFromEnv,
   loadOptionalEnvFile,
   verifyBearerHeader,
@@ -55,29 +56,60 @@ try {
   });
 
   const requiredToken = config.apiToken;
+  const serverConfig: HonoServerConfig & { enableWebSocket: boolean } = {
+    port: 3141,
+    hostname: config.host,
+    cors: false,
+    enableWebSocket: false,
+    configureFullApp: ({ app, routes, middlewares }) => {
+      if (requiredToken !== undefined) {
+        app.use("*", async (c, next) => {
+          if (!verifyBearerHeader(c.req.header("Authorization"), requiredToken)) {
+            return c.json({ success: false, error: "Authentication required" }, 401);
+          }
+          return next();
+        });
+      } else {
+        app.use("*", async (c, next) => {
+          if (
+            !isAllowedUntokenizedRequest(
+              c.req.method,
+              c.req.header("Origin"),
+              c.req.header("Content-Type"),
+            )
+          ) {
+            return c.json(
+              { success: false, error: "Cross-origin or non-JSON request rejected" },
+              403,
+            );
+          }
+          return next();
+        });
+      }
+      middlewares.landingPage();
+      routes.agents();
+    },
+  };
+  const baseServerFactory = honoServer(serverConfig);
 
   voltAgent = new VoltAgent({
     agents: {
       agent,
     },
     logger,
-    server: honoServer({
-      port: 3141,
-      hostname: config.host,
-      cors: false,
-      configureFullApp: ({ app, routes, middlewares }) => {
-        if (requiredToken !== undefined) {
-          app.use("*", async (c, next) => {
-            if (!verifyBearerHeader(c.req.header("Authorization"), requiredToken)) {
-              return c.json({ success: false, error: "Authentication required" }, 401);
-            }
-            return next();
-          });
+    server: (deps) => {
+      const provider = baseServerFactory(deps);
+      const originalStart = provider.start.bind(provider);
+      provider.start = async () => {
+        try {
+          return await originalStart();
+        } catch (error) {
+          await disconnectMcp();
+          throw error;
         }
-        middlewares.landingPage();
-        routes.agents();
-      },
-    }),
+      };
+      return provider;
+    },
   });
 } catch (error) {
   await disconnectMcp();
