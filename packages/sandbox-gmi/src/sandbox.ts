@@ -361,7 +361,10 @@ export class GmiSandbox implements WorkspaceSandbox {
     for (let delay = POLL_INITIAL_DELAY_MS; ; delay = nextDelay(delay, POLL_MAX_DELAY_MS)) {
       let view: GmiSandboxView | undefined;
       try {
-        const remainingMs = Math.min(REQUEST_TIMEOUT_MS, Math.max(1, deadline - Date.now()));
+        const remainingMs = Math.min(
+          REQUEST_TIMEOUT_MS,
+          Math.max(1, Math.floor(deadline - Date.now())),
+        );
         view = (
           await client.control<Envelope<GmiSandboxView>>(
             "GET",
@@ -413,6 +416,9 @@ export class GmiSandbox implements WorkspaceSandbox {
       const reconnected = await this.connectWhenRunning(sandbox.id);
       sandbox.plane = reconnected.plane;
       sandbox.view = reconnected.view;
+      if (!canRetry()) {
+        throw error;
+      }
       return client.data<T>(sandbox.plane, method, path, options);
     }
   }

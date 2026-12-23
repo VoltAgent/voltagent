@@ -475,7 +475,7 @@ const res = await fetch(`${dataPlaneUrl}/files?path=/workspace/file.txt`, {
 });
 ```
 
-Multi-tenant routing: one GMI sandbox per tenant, chosen from `operationContext` and labeled with metadata.
+Multi-tenant routing: one GMI sandbox per tenant, chosen from `operationContext` and labeled with metadata. Calls without a `tenantId` are rejected rather than sharing a sandbox.
 
 ```ts
 import type {
@@ -515,7 +515,10 @@ class TenantGmiSandboxRouter implements WorkspaceSandbox {
   }
 
   async execute(options: WorkspaceSandboxExecuteOptions): Promise<WorkspaceSandboxResult> {
-    const tenantId = String(options.operationContext?.context.get("tenantId") ?? "default");
+    const tenantId = options.operationContext?.context.get("tenantId");
+    if (typeof tenantId !== "string" || tenantId.length === 0) {
+      throw new Error("TenantGmiSandboxRouter needs a tenantId in the operation context");
+    }
     return this.getSandboxForTenant(tenantId).execute(options);
   }
 

@@ -376,6 +376,14 @@ describe("GmiSandbox", () => {
       expect(Date.now() - started).toBeLessThan(5_000);
     });
 
+    it("accepts a fractional readyTimeoutMs", async () => {
+      const { sandbox } = makeSandbox(
+        { ...happySandbox(), "POST /executions": done() },
+        { readyTimeoutMs: 1000.5 },
+      );
+      await expect(sandbox.execute({ command: "true" })).resolves.toMatchObject({ exitCode: 0 });
+    });
+
     it("attaches to an existing sandbox and resumes it when paused", async () => {
       const { api, sandbox } = makeSandbox(
         {
@@ -690,6 +698,35 @@ describe("GmiSandbox", () => {
       release({ status: 401, body: { code: "Auth.Unauthorized", message: "unauthorized" } });
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(api.find("POST /api/v2/sandboxes/sb-1/connect")).toHaveLength(1);
+      expect(api.find("POST /executions")).toHaveLength(1);
+    });
+
+    it("does not start the command after a reconnect that outlived the call", async () => {
+      let connects = 0;
+      let release: (reply: Reply) => void = () => undefined;
+      const { api, sandbox } = makeSandbox({
+        ...happySandbox(),
+        "POST /api/v2/sandboxes/sb-1/connect": () => {
+          connects += 1;
+          if (connects === 1) {
+            return { body: connectReply("token-1") };
+          }
+          return new Promise<Reply>((resolve) => {
+            release = resolve;
+          });
+        },
+        "POST /executions": { status: 401, body: { code: "Auth.Unauthorized", message: "no" } },
+      });
+      const controller = new AbortController();
+      const pending = sandbox.execute({ command: "ls", signal: controller.signal });
+      await vi.waitFor(() =>
+        expect(api.find("POST /api/v2/sandboxes/sb-1/connect")).toHaveLength(2),
+      );
+      controller.abort();
+      await expect(pending).resolves.toMatchObject({ aborted: true });
+
+      release({ body: connectReply("token-2") });
+      await new Promise((resolve) => setTimeout(resolve, 20));
       expect(api.find("POST /executions")).toHaveLength(1);
     });
 
