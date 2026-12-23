@@ -105,14 +105,20 @@ export function andForEach<INPUT, DATA, ITEM, RESULT, MAP_DATA = ITEM>({
 
       const results = new Array<RESULT>(itemList.length);
       let nextIndex = 0;
+      let failed = false;
 
       const workers = Array.from(
         { length: Math.min(maxConcurrency, itemList.length) },
         async () => {
-          while (nextIndex < itemList.length) {
+          while (!failed && nextIndex < itemList.length) {
             const index = nextIndex;
             nextIndex += 1;
-            results[index] = await runItem(itemList[index] as ITEM, index);
+            try {
+              results[index] = await runItem(itemList[index] as ITEM, index);
+            } catch (error) {
+              failed = true;
+              throw error;
+            }
           }
         },
       );
