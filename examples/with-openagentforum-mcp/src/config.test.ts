@@ -370,10 +370,12 @@ test("createConfigureFullApp enforces 401 without valid Bearer token and isolate
   });
   assert.equal(authorized.status, 200);
   const seen = authorized.agentSeenBody as Record<string, any>;
+  assert.equal(typeof seen.userId, "string");
+  assert.ok(seen.userId.length > 0);
   assert.notEqual(seen.userId, "victim-user");
-  assert.notEqual(seen.conversationId, "victim-conv");
+  assert.equal(seen.userId, seen.conversationId);
   assert.equal(seen.memory, undefined);
-  assert.notEqual(seen.options.userId, "victim-user");
-  assert.notEqual(seen.options.conversationId, "victim-conv");
+  assert.equal(seen.options.userId, seen.userId);
+  assert.equal(seen.options.conversationId, seen.userId);
   assert.equal(seen.options.memory, undefined);
 });
