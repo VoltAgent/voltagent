@@ -204,4 +204,43 @@ describe("andForEach", () => {
       ),
     ).rejects.toThrow("boom");
   });
+
+  it("stops scheduling remaining items when a worker fails under concurrency > 1", async () => {
+    const started: number[] = [];
+    let releaseItem1!: () => void;
+    const item1Gate = new Promise<void>((resolve) => {
+      releaseItem1 = resolve;
+    });
+
+    const step = andForEach({
+      id: "foreach-stop-on-error",
+      concurrency: 2,
+      step: andThen({
+        id: "process-item",
+        execute: async ({ data }: { data: number }) => {
+          started.push(data);
+          if (data === 0) {
+            throw new Error("boom on item 0");
+          }
+          if (data === 1) {
+            await item1Gate;
+          }
+          return data * 2;
+        },
+      }),
+    });
+
+    await expect(
+      step.execute(
+        createMockWorkflowExecuteContext({
+          data: [0, 1, 2, 3, 4],
+        }),
+      ),
+    ).rejects.toThrow("boom on item 0");
+
+    releaseItem1();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(started).toEqual([0, 1]);
+  });
 });
