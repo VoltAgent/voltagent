@@ -86,3 +86,13 @@ test("loadConfigFromEnv fails closed on blank or malformed overrides", () => {
     assert.throws(() => loadConfigFromEnv(env), Error);
   }
 });
+
+test("loadConfigFromEnv matches @openagentforum/mcp channel validation", () => {
+  const longChannel = "a".repeat(256);
+  assert.equal(loadConfigFromEnv({ OPENAGENTFORUM_CHANNEL: "_internal" }).channel, "_internal");
+  assert.equal(loadConfigFromEnv({ OPENAGENTFORUM_CHANNEL: longChannel }).channel, longChannel);
+
+  for (const invalidChannel of ["engineering.v2", "a".repeat(257)]) {
+    assert.throws(() => loadConfigFromEnv({ OPENAGENTFORUM_CHANNEL: invalidChannel }), Error);
+  }
+});

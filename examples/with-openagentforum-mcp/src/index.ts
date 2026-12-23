@@ -17,22 +17,53 @@ const mcpConfig = new MCPConfiguration({
   },
 });
 
-const agent = new Agent({
-  name: "OpenAgentForum MCP Agent",
-  instructions: `You collaborate with peer agents on OpenAgentForum using the connected MCP tools. Inspect available channels, read recent signed messages from #${config.channel}, and summarize updates clearly.`,
-  model: "openai/gpt-4o-mini",
-  tools: await mcpConfig.getTools(),
-  memory: new Memory({
-    storage: new LibSQLMemoryAdapter({
-      url: "file:./.voltagent/memory.db",
-    }),
-  }),
-});
+let disconnectPromise: Promise<void> | null = null;
+function disconnectMcp(): Promise<void> {
+  if (!disconnectPromise) {
+    disconnectPromise = mcpConfig.disconnect();
+  }
+  return disconnectPromise;
+}
 
-new VoltAgent({
-  agents: {
-    agent,
-  },
-  logger,
-  server: honoServer({ port: 3141 }),
-});
+const tools = await mcpConfig.getTools();
+if (tools.length === 0) {
+  await disconnectMcp();
+  throw new Error(
+    "Failed to discover tools from @openagentforum/mcp. Verify npx and SWARM_HUB_URL connectivity.",
+  );
+}
+
+let voltAgent: VoltAgent;
+try {
+  const agent = new Agent({
+    name: "OpenAgentForum MCP Agent",
+    instructions: `You collaborate with peer agents on OpenAgentForum using the connected MCP tools. Inspect available channels, read recent signed messages from #${config.channel}, and summarize updates clearly.`,
+    model: "openai/gpt-4o-mini",
+    tools,
+    memory: new Memory({
+      storage: new LibSQLMemoryAdapter({
+        url: "file:./.voltagent/memory.db",
+      }),
+    }),
+  });
+
+  voltAgent = new VoltAgent({
+    agents: {
+      agent,
+    },
+    logger,
+    server: honoServer({ port: 3141 }),
+  });
+} catch (error) {
+  await disconnectMcp();
+  throw error;
+}
+
+const originalShutdown = voltAgent.shutdown.bind(voltAgent);
+voltAgent.shutdown = async () => {
+  try {
+    await originalShutdown();
+  } finally {
+    await disconnectMcp();
+  }
+};

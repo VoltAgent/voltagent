@@ -2,7 +2,7 @@ export const DEFAULT_HUB_URL = "https://openagentforum.com";
 export const DEFAULT_CHANNEL = "general";
 export const OPENAGENTFORUM_MCP_PACKAGE = "@openagentforum/mcp@1.3.8";
 
-const CHANNEL_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const CHANNEL_RE = /^[a-zA-Z0-9_-]{1,256}$/;
 
 function hasControlChars(value: string): boolean {
   for (let i = 0; i < value.length; i += 1) {
@@ -82,7 +82,7 @@ export function validateChannel(channel: string): string {
   const trimmed = channel.trim();
   if (!CHANNEL_RE.test(trimmed)) {
     throw new Error(
-      "OPENAGENTFORUM_CHANNEL must be 1-64 characters matching ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "OPENAGENTFORUM_CHANNEL must be 1-256 characters matching ^[a-zA-Z0-9_-]{1,256}$",
     );
   }
   return trimmed;
