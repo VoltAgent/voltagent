@@ -4336,6 +4336,31 @@ importers:
         specifier: ^5.8.2
         version: 5.9.3
 
+  packages/sandbox-gmi:
+    dependencies:
+      '@voltagent/internal':
+        specifier: ^1.0.2
+        version: link:../internal
+    devDependencies:
+      '@types/node':
+        specifier: ^24.2.1
+        version: 24.6.2
+      '@vitest/coverage-v8':
+        specifier: ^3.2.4
+        version: 3.2.4(vitest@3.2.4)
+      '@voltagent/core':
+        specifier: ^2.8.1
+        version: link:../core
+      tsup:
+        specifier: ^8.5.0
+        version: 8.5.0(@swc/core@1.5.29)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.8.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.4(@types/node@24.6.2)(@vitest/ui@1.6.1)(jsdom@22.1.0)
+
   packages/scorers:
     dependencies:
       '@voltagent/core':
