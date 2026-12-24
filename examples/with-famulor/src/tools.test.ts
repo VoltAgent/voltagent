@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import {
   DEFAULT_FAMULOR_MCP_URL,
   FAMULOR_MCP_TOOLSETS,
@@ -7,21 +7,28 @@ import {
   createFamulorMcpConfig,
   getFamulorMcpUrl,
   normalizeToolsets,
-} from "./mcp";
+} from "./mcp.js";
 import {
   addCampaignLeadTool,
   famulorApiTools,
   getAssistantTool,
   listAssistantsTool,
+  listCallsTool,
   searchKnowledgeBaseTool,
   startOutboundCallTool,
-} from "./tools";
+} from "./tools.js";
 
 const originalFetch = globalThis.fetch;
 const originalApiKey = process.env.FAMULOR_API_KEY;
 const originalApiBaseUrl = process.env.FAMULOR_API_BASE_URL;
 const originalMcpUrl = process.env.FAMULOR_MCP_URL;
 const originalToolsets = process.env.FAMULOR_MCP_TOOLSETS;
+
+beforeEach(() => {
+  // Keep URL assertions deterministic even if FAMULOR_API_BASE_URL is exported
+  // for a white-label deployment. Restored in afterEach.
+  Reflect.deleteProperty(process.env, "FAMULOR_API_BASE_URL");
+});
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -148,6 +155,9 @@ describe("Famulor Platform API v1 tools", () => {
     });
 
     assert.equal(calls.length, 3);
+    assert.equal(calls[0].method, "POST");
+    assert.equal(calls[1].method, "POST");
+    assert.equal(calls[2].method, "POST");
     assert.equal(calls[0].url, "https://app.famulor.io/api/v1/calls");
     assert.deepEqual(calls[0].body, {
       assistant_id: "asst-uuid",
@@ -165,6 +175,77 @@ describe("Famulor Platform API v1 tools", () => {
 
     assert.equal(calls[2].url, "https://app.famulor.io/api/v1/knowledge-bases/kb-uuid/search");
     assert.deepEqual(calls[2].body, { query: "What are the support hours?" });
+  });
+
+  it("rejects phoneNumberId or lead when waitForCapacity is true without calling the API", async () => {
+    process.env.FAMULOR_API_KEY = "fam_unit_key";
+    let fetchCalls = 0;
+    globalThis.fetch = (async () => {
+      fetchCalls += 1;
+      return new Response(JSON.stringify({ data: { ok: true } }), { status: 201 });
+    }) as typeof fetch;
+
+    const withPhoneNumber = await startOutboundCallTool.execute({
+      assistantId: "asst-uuid",
+      toNumber: "+4930123456",
+      waitForCapacity: true,
+      phoneNumberId: "pn-uuid",
+    });
+    const withLead = await startOutboundCallTool.execute({
+      assistantId: "asst-uuid",
+      toNumber: "+4930123456",
+      waitForCapacity: true,
+      lead: { name: "Ada" },
+    });
+
+    assert.equal(withPhoneNumber.success, false);
+    assert.match(withPhoneNumber.error ?? "", /waitForCapacity/);
+    assert.equal(withLead.success, false);
+    assert.equal(fetchCalls, 0);
+
+    // Without waitForCapacity the optional fields are still forwarded.
+    let body: unknown;
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      return new Response(JSON.stringify({ data: { ok: true } }), { status: 201 });
+    }) as typeof fetch;
+    const ok = await startOutboundCallTool.execute({
+      assistantId: "asst-uuid",
+      toNumber: "+4930123456",
+      phoneNumberId: "pn-uuid",
+      lead: { name: "Ada" },
+    });
+    assert.equal(ok.success, true);
+    assert.deepEqual(body, {
+      assistant_id: "asst-uuid",
+      to_number: "+4930123456",
+      phone_number_id: "pn-uuid",
+      lead: { name: "Ada" },
+    });
+  });
+
+  it("allows listCallsTool page sizes up to 200 while other lists stay capped at 100", () => {
+    const callsLimit = listCallsTool.parameters.shape.limit;
+    assert.equal(callsLimit.safeParse(200).success, true);
+    assert.equal(callsLimit.safeParse(201).success, false);
+    assert.equal(listAssistantsTool.parameters.shape.limit.safeParse(101).success, false);
+  });
+
+  it("returns a tool-friendly error for empty or malformed FAMULOR_API_BASE_URL", async () => {
+    process.env.FAMULOR_API_KEY = "fam_unit_key";
+    let fetchCalls = 0;
+    globalThis.fetch = (async () => {
+      fetchCalls += 1;
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+
+    for (const baseUrl of ["", "   ", "not a url", "ftp://example.com/api"]) {
+      process.env.FAMULOR_API_BASE_URL = baseUrl;
+      const result = await listAssistantsTool.execute({});
+      assert.equal(result.success, false, baseUrl);
+      assert.match(result.error ?? "", /FAMULOR_API_BASE_URL/);
+    }
+    assert.equal(fetchCalls, 0);
   });
 
   it("propagates HTTP error status cleanly", async () => {

@@ -2,8 +2,8 @@ import { Agent, Memory, VoltAgent } from "@voltagent/core";
 import { LibSQLMemoryAdapter } from "@voltagent/libsql";
 import { createPinoLogger } from "@voltagent/logger";
 import { honoServer } from "@voltagent/server-hono";
-import { createFamulorMcpConfig } from "./mcp";
-import { famulorApiTools } from "./tools";
+import { createFamulorMcpConfig } from "./mcp.js";
+import { famulorApiTools } from "./tools.js";
 
 (async () => {
   const logger = createPinoLogger({
@@ -37,6 +37,14 @@ If a tool reports a missing FAMULOR_API_KEY or HTTP error, explain the setup or 
     try {
       const mcpConfig = createFamulorMcpConfig();
       const mcpTools = await mcpConfig.getTools();
+
+      // MCPConfiguration.getTools() swallows connection/discovery errors and
+      // returns an empty list, so treat "no tools" as a failed connection.
+      if (mcpTools.length === 0) {
+        throw new Error(
+          "Famulor MCP server returned no tools (connection or authentication failed).",
+        );
+      }
 
       agents.famulorMcpAgent = new Agent({
         name: "famulor-mcp-agent",

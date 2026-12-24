@@ -50,15 +50,33 @@ export async function famulorRequest(
     };
   }
 
-  const url = new URL(`${getFamulorApiBaseUrl()}${path}`);
-  if (options.params) {
-    appendQueryParams(url, options.params);
-  }
-
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), FAMULOR_REQUEST_TIMEOUT_MS);
+  let timeout: ReturnType<typeof setTimeout> | undefined;
 
   try {
+    const baseUrl = getFamulorApiBaseUrl();
+    let url: URL;
+    try {
+      if (!baseUrl) {
+        throw new Error("value is empty");
+      }
+      url = new URL(`${baseUrl}${path}`);
+      if (url.protocol !== "https:" && url.protocol !== "http:") {
+        throw new Error("protocol must be http or https");
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      return {
+        success: false,
+        error: `FAMULOR_API_BASE_URL is invalid (${reason}). Leave it unset to use ${DEFAULT_FAMULOR_API_BASE_URL}.`,
+      };
+    }
+
+    if (options.params) {
+      appendQueryParams(url, options.params);
+    }
+
+    timeout = setTimeout(() => controller.abort(), FAMULOR_REQUEST_TIMEOUT_MS);
     const headers: Record<string, string> = {
       Authorization: `Bearer ${apiKey}`,
       Accept: "application/json",
@@ -111,6 +129,17 @@ const paginationSchema = z.object({
   offset: z.number().int().min(0).optional().describe("Pagination offset"),
 });
 
+// GET /calls accepts page sizes up to 200 (other list endpoints cap at 100).
+const callsPaginationSchema = paginationSchema.extend({
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Maximum number of calls to return (1-200)"),
+});
+
 export const getBalanceTool = createTool({
   name: "famulor_get_balance",
   description: "Get the current Famulor workspace credit and minute balance.",
@@ -147,7 +176,7 @@ export const listPhoneNumbersTool = createTool({
 export const listCallsTool = createTool({
   name: "famulor_list_calls",
   description: "List recent voice calls in the Famulor workspace.",
-  parameters: paginationSchema.extend({
+  parameters: callsPaginationSchema.extend({
     assistantId: z.string().optional().describe("Optional assistant UUID filter"),
     status: z.string().optional().describe("Optional call status filter"),
   }),
@@ -194,6 +223,14 @@ export const startOutboundCallTool = createTool({
       .describe("Optional per-call scenario variables"),
   }),
   execute: async ({ assistantId, toNumber, phoneNumberId, waitForCapacity, lead, variables }) => {
+    // Famulor API v1: "Omit phone_number_id and lead when enabling" wait_for_capacity.
+    if (waitForCapacity === true && (phoneNumberId !== undefined || lead !== undefined)) {
+      return {
+        success: false,
+        error:
+          "phoneNumberId and lead must be omitted when waitForCapacity is true. Pass call-specific inputs through variables instead.",
+      };
+    }
     const body: Record<string, unknown> = {
       assistant_id: assistantId,
       to_number: toNumber,
