@@ -52,7 +52,7 @@ const links = doc.getLinkGraph();
 - `"token"`: uses `TokenChunker`
 - `"table"`: uses `TableChunker`
 - `"code"`: uses `CodeChunker`
-- `"auto"`: heuristic: JSON parseable → `json`, HTML tags → `html`, LaTeX commands → `latex`, fenced code → `code`, table-like pipes → `table`, else `recursive`
+- `"auto"`: heuristic: valid JSON objects, arrays, or double-quoted strings → `json`; HTML tags → `html`; LaTeX commands → `latex`; fenced code → `code`; table-like pipes → `table`; otherwise, use the Markdown or recursive chunker. Bare numbers, booleans, and `null` are treated as text.
 
 `chunk()` forwards `maxTokens` to the underlying chunker. Chunker-specific options (tokenizer, parser, labels) use chunker defaults; configure those chunkers directly if you need custom tokenization or parsing.
 

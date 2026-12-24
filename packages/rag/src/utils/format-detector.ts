@@ -21,7 +21,8 @@ export function detectFormat(input: string): DetectedFormat {
   // JSON: quick check + parse
   if (
     (text.startsWith("{") && text.endsWith("}")) ||
-    (text.startsWith("[") && text.endsWith("]"))
+    (text.startsWith("[") && text.endsWith("]")) ||
+    (text.startsWith('"') && text.endsWith('"'))
   ) {
     try {
       JSON.parse(text);
