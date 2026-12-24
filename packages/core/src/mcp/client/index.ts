@@ -43,6 +43,9 @@ import { UserInputBridge } from "./user-input-bridge";
  * Wraps the official MCP SDK client to provide a higher-level interface.
  * Internal implementation differs from original source.
  */
+/** Upper bound on `tools/list` pages, so a server that never stops returning cursors cannot hang the client. */
+const MAX_TOOL_LIST_PAGES = 1000;
+
 export class MCPClient extends SimpleEventEmitter {
   /**
    * Underlying MCP client instance from the SDK.
@@ -350,7 +353,7 @@ export class MCPClient extends SimpleEventEmitter {
     await this.ensureConnected(); // Use original connection check name
 
     try {
-      const { tools } = await this.client.listTools();
+      const tools = await this.listAllToolPages();
 
       const toolDefinitions: Record<string, unknown> = {};
       for (const tool of tools) {
@@ -365,6 +368,39 @@ export class MCPClient extends SimpleEventEmitter {
       this.emitError(error);
       throw error;
     }
+  }
+
+  /** Follows `nextCursor` so a server that paginates `tools/list` returns every tool, not just the first page. */
+  private async listAllToolPages() {
+    const tools: Awaited<ReturnType<Client["listTools"]>>["tools"] = [];
+    const seenCursors = new Set<string>();
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      if (pages === MAX_TOOL_LIST_PAGES) {
+        this.logger.warn(
+          `MCP tools/list returned more than ${MAX_TOOL_LIST_PAGES} pages; using the tools read so far`,
+        );
+        break;
+      }
+      const page = await this.client.listTools(cursor === undefined ? undefined : { cursor });
+      pages++;
+      tools.push(...page.tools);
+      cursor = page.nextCursor;
+      if (cursor !== undefined && seenCursors.has(cursor)) {
+        this.logger.warn(`MCP server repeated tools/list cursor "${cursor}"; stopping pagination`);
+        break;
+      }
+      if (cursor !== undefined) seenCursors.add(cursor);
+    } while (cursor !== undefined);
+    if (pages > 1) {
+      // The SDK rebuilds its output-schema validators from each tools/list response, so after paging it only
+      // knows the last page; give it every tool so calls to earlier-page tools are still validated.
+      (
+        this.client as unknown as { cacheToolMetadata?: (all: typeof tools) => void }
+      ).cacheToolMetadata?.(tools);
+    }
+    return tools;
   }
 
   /**
