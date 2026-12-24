@@ -60,10 +60,17 @@ export async function famulorRequest(
       if (!baseUrl) {
         throw new Error("value is empty");
       }
-      url = new URL(`${baseUrl}${path}`);
-      if (url.protocol !== "https:" && url.protocol !== "http:") {
-        throw new Error("protocol must be http or https");
+      // Validate the base URL on its own before appending the path: e.g.
+      // "https:" + "/balance" would otherwise parse as https://balance/.
+      const base = new URL(baseUrl);
+      if (!base.hostname) {
+        throw new Error("hostname is missing");
       }
+      const isLocalHost = ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname);
+      if (base.protocol !== "https:" && !(base.protocol === "http:" && isLocalHost)) {
+        throw new Error("protocol must be https (http is only allowed for localhost)");
+      }
+      url = new URL(`${baseUrl}${path}`);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       return {

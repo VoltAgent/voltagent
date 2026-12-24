@@ -34,8 +34,9 @@ If a tool reports a missing FAMULOR_API_KEY or HTTP error, explain the setup or 
   };
 
   if (process.env.FAMULOR_API_KEY) {
+    let mcpConfig: ReturnType<typeof createFamulorMcpConfig> | undefined;
     try {
-      const mcpConfig = createFamulorMcpConfig();
+      mcpConfig = createFamulorMcpConfig();
       const mcpTools = await mcpConfig.getTools();
 
       // MCPConfiguration.getTools() swallows connection/discovery errors and
@@ -58,6 +59,8 @@ Use read-only tools freely to inspect the workspace. Always ask for explicit use
 
       logger.info(`Connected to Famulor MCP server (${mcpTools.length} tools loaded)`);
     } catch (error) {
+      // Close any MCP client that connected before discovery failed or returned no tools.
+      await mcpConfig?.disconnect().catch(() => undefined);
       logger.warn("Could not connect to Famulor MCP server; starting with famulorApiAgent only.", {
         error: error instanceof Error ? error.message : String(error),
       });

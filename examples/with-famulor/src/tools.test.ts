@@ -239,7 +239,16 @@ describe("Famulor Platform API v1 tools", () => {
       return new Response("{}", { status: 200 });
     }) as typeof fetch;
 
-    for (const baseUrl of ["", "   ", "not a url", "ftp://example.com/api"]) {
+    for (const baseUrl of [
+      "",
+      "   ",
+      "not a url",
+      "ftp://example.com/api",
+      "https:",
+      "https://",
+      "https:///",
+      "http://app.famulor.io/api/v1",
+    ]) {
       process.env.FAMULOR_API_BASE_URL = baseUrl;
       const result = await listAssistantsTool.execute({});
       assert.equal(result.success, false, baseUrl);
