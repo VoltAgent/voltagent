@@ -94,6 +94,10 @@ describe("applySummarization", () => {
     });
 
     expect(vi.mocked(ai.generateText)).toHaveBeenCalledTimes(1);
+    expect(
+      (vi.mocked(ai.generateText).mock.calls[0][0] as Record<string, unknown>)
+        .allowSystemInMessages,
+    ).toBe(true);
     expect(result).toHaveLength(2);
     expect(result[0].role).toBe("system");
     const summaryText = (result[0].parts[0] as any).text as string;

@@ -24,6 +24,7 @@ const SUMMARY_CHAR_PER_TOKEN = 4;
 const SUMMARY_MAX_PART_CHARS = 2000;
 const SUMMARY_PREVIEW_CHARS = 600;
 const SUMMARY_MAX_ATTR_CHARS = 4000;
+const ALLOW_SYSTEM_IN_MESSAGES = { allowSystemInMessages: true } as const;
 
 type AgentSummaryState = {
   summary?: string;
@@ -134,6 +135,7 @@ export const applySummarization = async ({
           generateText({
             model: resolvedModel,
             messages: summaryMessages,
+            ...ALLOW_SYSTEM_IN_MESSAGES,
             temperature: 0,
             maxOutputTokens,
             abortSignal: oc.abortController?.signal,

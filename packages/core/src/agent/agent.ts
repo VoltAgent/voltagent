@@ -853,6 +853,8 @@ function createDeferred<T>(): Deferred<T> {
 
 const asyncGeneratorFunction = Object.getPrototypeOf(async function* () {}).constructor;
 const DEFAULT_LLM_MAX_RETRIES = 3;
+// VoltAgent sends agent instructions as a system message in `messages`; opt the AI SDK into that explicitly.
+const ALLOW_SYSTEM_IN_MESSAGES = { allowSystemInMessages: true } as const;
 
 function isAsyncGeneratorFunction(
   value: unknown,
@@ -965,6 +967,12 @@ export interface BaseGenerationOptions<TProviderOptions extends ProviderOptions 
   // maxOutputTokens, temperature, topP, topK,
   // presencePenalty, frequencyPenalty, stopSequences,
   // seed, maxRetries, abortSignal, headers
+  /**
+   * Allow system messages in the `messages` sent to the AI SDK.
+   * VoltAgent defaults to `true` because agent instructions are sent as a system
+   * message; set `false` to reject system messages instead of allowing them.
+   */
+  allowSystemInMessages?: boolean;
   /**
    * Optional explicit stop sequences to pass through to the underlying provider.
    * Mirrors the `stop` option supported by ai-sdk `generateText/streamText`.
@@ -1387,6 +1395,7 @@ export class Agent {
                       model: resolvedModel,
                       messages,
                       tools,
+                      ...ALLOW_SYSTEM_IN_MESSAGES,
                       // Default values
                       temperature: this.temperature,
                       maxOutputTokens: this.maxOutputTokens,
@@ -2062,6 +2071,7 @@ export class Agent {
               model: resolvedModel,
               messages,
               tools,
+              ...ALLOW_SYSTEM_IN_MESSAGES,
               // Default values
               temperature: this.temperature,
               maxOutputTokens: this.maxOutputTokens,
@@ -2999,6 +3009,7 @@ export class Agent {
                   model: resolvedModel,
                   messages,
                   schema,
+                  ...ALLOW_SYSTEM_IN_MESSAGES,
                   // Default values
                   maxOutputTokens: this.maxOutputTokens,
                   temperature: this.temperature,
@@ -3390,6 +3401,7 @@ export class Agent {
               model: resolvedModel,
               messages,
               schema,
+              ...ALLOW_SYSTEM_IN_MESSAGES,
               // Default values
               maxOutputTokens: this.maxOutputTokens,
               temperature: this.temperature,
@@ -4943,6 +4955,7 @@ export class Agent {
             generateText({
               model: resolvedModel,
               messages,
+              ...ALLOW_SYSTEM_IN_MESSAGES,
               ...(temperature !== undefined ? { temperature } : {}),
               maxOutputTokens,
               abortSignal: context.abortController.signal,
@@ -7373,6 +7386,7 @@ export class Agent {
           model,
           messages,
           tools,
+          ...ALLOW_SYSTEM_IN_MESSAGES,
           output,
           toolChoice,
           temperature,

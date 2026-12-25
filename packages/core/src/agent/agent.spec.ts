@@ -361,6 +361,7 @@ Use pandas and summarize findings.`.split("\n"),
         expect(callArgs.messages[0].role).toBe("system");
         expect(callArgs.messages[1].role).toBe("user");
       }
+      expect((callArgs as Record<string, unknown>).allowSystemInMessages).toBe(true);
 
       expect(result.text).toBe("Generated response");
     });
@@ -1004,6 +1005,7 @@ Use pandas and summarize findings.`.split("\n"),
         expect(callArgs.messages[0].role).toBe("system");
         expect(callArgs.messages[1].role).toBe("user");
       }
+      expect((callArgs as Record<string, unknown>).allowSystemInMessages).toBe(true);
 
       const text = await result.text;
       expect(text).toBe("Streamed response");
@@ -2150,6 +2152,7 @@ Use pandas and summarize findings.`.split("\n"),
       >;
       expect(generateTextCall.temperature).toBe(0);
       expect(generateTextCall.maxOutputTokens).toBe(32);
+      expect(generateTextCall.allowSystemInMessages).toBe(true);
       const createChildSpanCall = context.traceContext.createChildSpan.mock.calls[0][2] as {
         attributes: Record<string, unknown>;
       };
@@ -3401,6 +3404,10 @@ Use pandas and summarize findings.`.split("\n"),
       const result = await agent.generateObject("Generate a person", schema);
 
       expect(ai.generateObject).toHaveBeenCalled();
+      expect(
+        (vi.mocked(ai.generateObject).mock.calls[0][0] as Record<string, unknown>)
+          .allowSystemInMessages,
+      ).toBe(true);
       expect(result.object).toEqual({ name: "John", age: 30 });
     });
 
@@ -3438,6 +3445,10 @@ Use pandas and summarize findings.`.split("\n"),
       const result = await agent.streamObject("Stream a message", schema);
 
       expect(ai.streamObject).toHaveBeenCalled();
+      expect(
+        (vi.mocked(ai.streamObject).mock.calls[0][0] as Record<string, unknown>)
+          .allowSystemInMessages,
+      ).toBe(true);
       const obj = await result.object;
       expect(obj).toEqual({ message: "Hello" });
     });
