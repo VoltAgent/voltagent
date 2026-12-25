@@ -854,7 +854,7 @@ function createDeferred<T>(): Deferred<T> {
 const asyncGeneratorFunction = Object.getPrototypeOf(async function* () {}).constructor;
 const DEFAULT_LLM_MAX_RETRIES = 3;
 // VoltAgent sends agent instructions as a system message in `messages`; opt the AI SDK into that explicitly.
-const ALLOW_SYSTEM_IN_MESSAGES = { allowSystemInMessages: true } as const;
+const allowSystemMessages = (value?: boolean) => ({ allowSystemInMessages: value ?? true });
 
 function isAsyncGeneratorFunction(
   value: unknown,
@@ -970,7 +970,9 @@ export interface BaseGenerationOptions<TProviderOptions extends ProviderOptions 
   /**
    * Allow system messages in the `messages` sent to the AI SDK.
    * VoltAgent defaults to `true` because agent instructions are sent as a system
-   * message; set `false` to reject system messages instead of allowing them.
+   * message. Set `false` to ask the AI SDK to reject system messages; rejection
+   * depends on the installed AI SDK honoring `allowSystemInMessages` (for
+   * example, `ai@6.0.3` ignores this option).
    */
   allowSystemInMessages?: boolean;
   /**
@@ -1395,13 +1397,13 @@ export class Agent {
                       model: resolvedModel,
                       messages,
                       tools,
-                      ...ALLOW_SYSTEM_IN_MESSAGES,
                       // Default values
                       temperature: this.temperature,
                       maxOutputTokens: this.maxOutputTokens,
                       stopWhen: options?.stopWhen ?? this.stopWhen ?? stepCountIs(maxSteps),
                       // User overrides from AI SDK options
                       ...aiSDKOptions,
+                      ...allowSystemMessages(options?.allowSystemInMessages),
                       maxRetries: 0,
                       // Structured output if provided
                       output,
@@ -2071,13 +2073,13 @@ export class Agent {
               model: resolvedModel,
               messages,
               tools,
-              ...ALLOW_SYSTEM_IN_MESSAGES,
               // Default values
               temperature: this.temperature,
               maxOutputTokens: this.maxOutputTokens,
               stopWhen: options?.stopWhen ?? this.stopWhen ?? stepCountIs(maxSteps),
               // User overrides from AI SDK options
               ...aiSDKOptions,
+              ...allowSystemMessages(options?.allowSystemInMessages),
               maxRetries: 0,
               // Structured output if provided
               output,
@@ -3009,12 +3011,12 @@ export class Agent {
                   model: resolvedModel,
                   messages,
                   schema,
-                  ...ALLOW_SYSTEM_IN_MESSAGES,
                   // Default values
                   maxOutputTokens: this.maxOutputTokens,
                   temperature: this.temperature,
                   // User overrides from AI SDK options
                   ...aiSDKOptions,
+                  ...allowSystemMessages(options?.allowSystemInMessages),
                   maxRetries: 0,
                   // Provider-specific options
                   providerOptions,
@@ -3401,12 +3403,12 @@ export class Agent {
               model: resolvedModel,
               messages,
               schema,
-              ...ALLOW_SYSTEM_IN_MESSAGES,
               // Default values
               maxOutputTokens: this.maxOutputTokens,
               temperature: this.temperature,
               // User overrides from AI SDK options
               ...aiSDKOptions,
+              ...allowSystemMessages(options?.allowSystemInMessages),
               maxRetries: 0,
               // Provider-specific options
               providerOptions,
@@ -4955,7 +4957,7 @@ export class Agent {
             generateText({
               model: resolvedModel,
               messages,
-              ...ALLOW_SYSTEM_IN_MESSAGES,
+              ...allowSystemMessages(),
               ...(temperature !== undefined ? { temperature } : {}),
               maxOutputTokens,
               abortSignal: context.abortController.signal,
@@ -7386,7 +7388,7 @@ export class Agent {
           model,
           messages,
           tools,
-          ...ALLOW_SYSTEM_IN_MESSAGES,
+          ...allowSystemMessages(),
           output,
           toolChoice,
           temperature,
