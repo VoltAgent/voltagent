@@ -12,6 +12,9 @@ import type {
 } from "../types";
 import type { InternalExtractWorkflowInputData } from "./types";
 
+// The step and its child may load separate ESM and CommonJS copies of the package.
+export const PARENT_EXECUTION_ID = Symbol.for("voltagent.workflow.parentExecutionId");
+
 export type WorkflowStateStatus =
   | "pending"
   | "running"

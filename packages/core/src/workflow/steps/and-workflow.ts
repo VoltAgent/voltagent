@@ -1,3 +1,4 @@
+import { PARENT_EXECUTION_ID } from "../internal/state";
 import type { WorkflowExecuteContext } from "../internal/types";
 import type { InternalWorkflow, WorkflowStepWorkflow } from "./types";
 
@@ -43,13 +44,15 @@ export function andWorkflow<INPUT, DATA, RESULT, SUSPEND_DATA = any, RESUME_DATA
     name: workflow.name,
     purpose: workflow.purpose,
     execute: async (context: WorkflowExecuteContext<INPUT, DATA, SUSPEND_DATA, RESUME_DATA>) => {
-      const { result } = await workflow.run(context.data, {
+      // The child needs its own storage key, but the parent owns recovery.
+      const options = {
+        [PARENT_EXECUTION_ID]: context.state.executionId,
         active: context.state.active,
-        executionId: context.state.executionId,
         conversationId: context.state.conversationId,
         userId: context.state.userId,
         context: context.state.context,
-      });
+      };
+      const { result } = await workflow.run(context.data, options);
       return result;
     },
   } as WorkflowStepWorkflow<INPUT, DATA, RESULT, SUSPEND_DATA, RESUME_DATA>;
