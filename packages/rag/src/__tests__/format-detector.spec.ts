@@ -30,6 +30,22 @@ describe("detectFormat", () => {
   it("keeps JSON precedence when a string field contains a code block", () => {
     expect(detectFormat('{"example":"```html\\n<div>Ready</div>\\n```"}')).toBe("json");
   });
+
+  it("does not hide markup between literal backticks in HTML comments", () => {
+    const page = "<!-- ``` -->\n<article>Ready</article>\n<!-- ``` -->";
+    expect(detectFormat(page)).toBe("html");
+  });
+
+  it("avoids mispairing an inline marker with the start of an example", () => {
+    const text = "The marker ``` opens a block.\n```html\n<p>Ready</p>\n```";
+    expect(detectFormat(text)).toBe("html");
+  });
+
+  it("keeps the existing format choice for longer fences that CodeChunker cannot pair", () => {
+    expect(detectFormat("````html\n<p>Ready</p>\n````")).toBe("html");
+    const nested = "````md\n```html\n<p>Ready</p>\n```\n````";
+    expect(detectFormat(nested)).toBe("html");
+  });
 });
 
 describe("chunkByStrategy auto", () => {

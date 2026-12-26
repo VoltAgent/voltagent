@@ -8,6 +8,41 @@ const htmlTag =
   /<(html|body|head|div|span|p|h[1-6]|section|article|main|nav|table|ul|ol|li)[^>]*>/i;
 const markdownSignals = [/^#{1,6}\s+/m, /^(\*|-|\+|\d+\.)\s+/m, /^>\s/m, /\[.+?\]\(.+?\)/m];
 
+function detectMarkup(text: string): "html" | "latex" | undefined {
+  // HTML: doctype or tag presence
+  if (/<!doctype html>/i.test(text) || htmlTag.test(text)) {
+    return "html";
+  }
+
+  // LaTeX markers
+  if (/\\(section|subsection|subsubsection|begin\{document\})/.test(text)) {
+    return "latex";
+  }
+  return undefined;
+}
+
+function withoutFencedExamples(text: string): string {
+  // CodeChunker pairs literal triples. Keep the original format checks if an
+  // inline marker or a longer fence would change how it pairs the delimiters.
+  if (text.includes("````")) return text;
+  const parts = text.split("```");
+  if (parts.length % 2 === 0) return text;
+
+  // Odd parts are code. Both fences must start a line, and only whitespace
+  // may follow the closing fence on its line.
+  for (let i = 1; i < parts.length; i += 2) {
+    if (
+      !/(?:^|[\r\n])[ \t]*$/.test(parts[i - 1]) ||
+      !/[\r\n][ \t]*$/.test(parts[i]) ||
+      !/^[ \t]*(?:[\r\n]|$)/.test(parts[i + 1])
+    ) {
+      return text;
+    }
+    parts[i] = " ";
+  }
+  return parts.join("");
+}
+
 export function detectFormat(input: string): DetectedFormat {
   const text = input.trim();
   if (!text) return "text";
@@ -25,19 +60,12 @@ export function detectFormat(input: string): DetectedFormat {
     }
   }
 
-  // Only markers outside complete code fences describe the surrounding document.
   const hasFence = text.includes("```");
-  const outsideFences = hasFence ? text.replace(/```[\s\S]*?```/g, " ") : text;
-
-  // HTML: doctype or tag presence
-  if (/<!doctype html>/i.test(outsideFences) || htmlTag.test(outsideFences)) {
-    return "html";
+  let markup = detectMarkup(text);
+  if (markup && hasFence) {
+    markup = detectMarkup(withoutFencedExamples(text));
   }
-
-  // LaTeX markers
-  if (/\\(section|subsection|subsubsection|begin\{document\})/.test(outsideFences)) {
-    return "latex";
-  }
+  if (markup) return markup;
 
   // Code fence
   if (hasFence) {
