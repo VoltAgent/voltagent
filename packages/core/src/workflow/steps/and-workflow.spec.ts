@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { Memory } from "../../memory";
 import { InMemoryStorageAdapter } from "../../memory/adapters/storage/in-memory";
+import type { WorkflowStateEntry } from "../../memory/types";
 import { createWorkflow } from "../core";
 import { WorkflowRegistry } from "../registry";
 import { andAll } from "./and-all";
@@ -194,4 +195,60 @@ describe.sequential("andWorkflow", () => {
     expect(childIds).toHaveLength(2);
     expect(new Set([initial.executionId, ...childIds]).size).toBe(3);
   });
+
+  it.each(["same", "reloaded"])(
+    "keeps a child parent-owned across an explicit restart before its first checkpoint (%s module)",
+    async (module) => {
+      let step = andWorkflow;
+      if (module === "reloaded") {
+        // A separate module instance models loading the step and child from different bundles.
+        vi.resetModules();
+        step = (await import("./and-workflow")).andWorkflow;
+        expect(step).not.toBe(andWorkflow);
+      }
+
+      const { memory } = createTestStores();
+      const snapshots: WorkflowStateEntry[] = [];
+      const child = createWorkflow(
+        { id: "child", name: "child", memory, result: z.string() },
+        andThen({
+          id: "work",
+          execute: async ({ state }) => {
+            const running = await memory.getWorkflowState(state.executionId);
+            if (running) snapshots.push(running);
+            return "done";
+          },
+        }),
+      );
+      const parent = createWorkflow(
+        { id: "parent", name: "parent", memory, result: z.string() },
+        step(child as InternalWorkflow<unknown, unknown, string>),
+      );
+      const original = await parent.run({});
+      expect(original.result).toBe("done");
+
+      // Restore each running snapshot as if the worker exited during the first step.
+      const [first] = snapshots;
+      expect(first).toMatchObject({ workflowId: child.id, status: "running" });
+      await memory.setWorkflowState(first.id, first);
+      expect(await child.restartAllActive()).toEqual({ restarted: [], failed: [] });
+      expect((await child.restart(first.id)).result).toBe("done");
+      expect(snapshots).toHaveLength(2);
+      const [, second] = snapshots;
+      expect(second).toMatchObject({
+        id: first.id,
+        workflowId: child.id,
+        status: "running",
+        metadata: {
+          __voltagent_nested_run: {
+            executionId: first.id,
+            parentExecutionId: original.executionId,
+          },
+        },
+      });
+      await memory.setWorkflowState(second.id, second);
+      expect(await child.restartAllActive()).toEqual({ restarted: [], failed: [] });
+      expect(snapshots).toHaveLength(2);
+    },
+  );
 });

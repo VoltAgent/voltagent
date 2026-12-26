@@ -12,8 +12,8 @@ import type {
 } from "../types";
 import type { InternalExtractWorkflowInputData } from "./types";
 
-// Only the step builder supplies this option. It is never read from user metadata.
-export const PARENT_EXECUTION_ID = Symbol("parentExecutionId");
+// The step and its child may load separate ESM and CommonJS copies of the package.
+export const PARENT_EXECUTION_ID = Symbol.for("voltagent.workflow.parentExecutionId");
 
 export type WorkflowStateStatus =
   | "pending"

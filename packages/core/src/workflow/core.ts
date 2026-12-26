@@ -98,7 +98,10 @@ const isObjectRecord = (value: unknown): value is Record<string, unknown> =>
 
 // Bind the marker to its execution so copied or legacy metadata cannot
 // accidentally exclude an unrelated run from bulk restart.
-const isNestedRun = (marker: unknown, executionId?: string) =>
+const isNestedRun = (
+  marker: unknown,
+  executionId?: string,
+): marker is { executionId: string; parentExecutionId: string } =>
   isObjectRecord(marker) &&
   typeof marker.parentExecutionId === "string" &&
   typeof marker.executionId === "string" &&
@@ -2781,8 +2784,14 @@ export function createWorkflow<
     const effectiveWorkflowState =
       options?.workflowState ?? checkpoint?.workflowState ?? persistedState.workflowState ?? {};
 
+    // Before the first checkpoint, restart creates a fresh running record.
+    // Keep the original parent so another interruption cannot turn this child into a root.
+    const nestedRun = persistedState.metadata?.[NESTED_RUN_KEY];
     const restartOptions: WorkflowRunOptions = {
       ...options,
+      ...(isNestedRun(nestedRun, executionId)
+        ? { [PARENT_EXECUTION_ID]: nestedRun.parentExecutionId }
+        : {}),
       executionId,
       userId: options?.userId ?? persistedState.userId ?? metadataUserId,
       conversationId:
