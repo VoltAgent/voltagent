@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BattleTrainingClient, normalizeBotName, type FetchLike } from "../src/client";
+import { BattleTrainingClient, normalizeBotName, type FetchLike } from "../src/client.js";
 
 /** Offline tests: a stub fetch serves recorded-shape payloads, no network. */
 

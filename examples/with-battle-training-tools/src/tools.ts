@@ -1,6 +1,6 @@
 import { createTool } from "@voltagent/core";
 import { z } from "zod";
-import { BattleTrainingClient } from "./client";
+import { BattleTrainingClient } from "./client.js";
 
 /**
  * VoltAgent tools over the public, read-only battle.training API.

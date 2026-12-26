@@ -1,7 +1,7 @@
 import { Agent, VoltAgent } from "@voltagent/core";
 import { createPinoLogger } from "@voltagent/logger";
 import { honoServer } from "@voltagent/server-hono";
-import { battleTrainingTools } from "./tools";
+import { battleTrainingTools } from "./tools.js";
 
 const logger = createPinoLogger({
   name: "battle-training-scout-agent",
