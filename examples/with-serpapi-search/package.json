@@ -1,5 +1,5 @@
 {
-  "name": "with-serpapi-search",
+  "name": "voltagent-example-with-serpapi-search",
   "author": "",
   "dependencies": {
     "@voltagent/cli": "^0.1.21",

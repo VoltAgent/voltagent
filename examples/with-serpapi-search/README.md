@@ -14,7 +14,7 @@ cp .env.example .env
 Set `OPENAI_API_KEY` and `SERPAPI_API_KEY` in `.env`. If you're working in a fresh VoltAgent checkout, build the example's workspace dependencies before starting the agent:
 
 ```bash
-pnpm --filter 'with-serpapi-search^...' build
+pnpm --filter 'voltagent-example-with-serpapi-search^...' build
 ```
 
 Start the agent:

@@ -9,7 +9,7 @@ const organicResultSchema = z.object({
 
 const searchResponseSchema = z.object({
   organic_results: z.array(z.unknown()).optional(),
-  search_metadata: z.object({ status: z.string() }).optional(),
+  search_metadata: z.object({ status: z.string() }),
   error: z.string().optional(),
 });
 
@@ -59,8 +59,8 @@ export const serpapiSearchTool = createTool({
       const { organic_results: organicResults = [], search_metadata: metadata, error } = payload.data;
       // A successful search can contain an error message when the engine finds no matches.
       if (
-        metadata?.status === "Error" ||
-        (error && !/hasn't returned any results/i.test(error) && metadata?.status !== "Success")
+        metadata.status === "Error" ||
+        (error && !/hasn't returned any results/i.test(error) && metadata.status !== "Success")
       ) {
         return { success: false, error: "SerpApi could not complete the search." };
       }
