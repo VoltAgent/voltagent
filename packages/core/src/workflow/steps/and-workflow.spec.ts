@@ -99,13 +99,39 @@ describe.sequential("andWorkflow", () => {
     const replay = await workflow.timeTravel({ executionId: original.executionId, stepId: "work" });
     const state = await memory.getWorkflowState(replay.executionId);
     expect(state?.metadata).toMatchObject(metadata);
-    const copied = { executionId: "root", parentExecutionId: "other" };
+    const copied = {
+      kind: "voltagent.andWorkflow/v1",
+      executionId: "root",
+      parentExecutionId: "other",
+    };
     await workflow.run({}, { executionId: "root", metadata: { __voltagent_nested_run: copied } });
     await memory.updateWorkflowState(original.executionId, { status: "running" });
     await memory.updateWorkflowState("root", { status: "running" });
     const summary = await workflow.restartAllActive();
     expect(summary.failed).toEqual([]);
     expect(summary.restarted.sort()).toEqual([original.executionId, "root"].sort());
+  });
+
+  it("restarts a stored legacy root even if its metadata names a parent and its own ID", async () => {
+    const { memory } = createTestStores();
+    const workflow = createWorkflow(
+      { id: "independent", name: "independent", memory, result: z.string() },
+      andThen({ id: "work", execute: async () => "ok" }),
+    );
+    // Load a pre-upgrade record directly, bypassing the new run() metadata filter.
+    const executionId = "legacy-root";
+    await memory.setWorkflowState(executionId, {
+      id: executionId,
+      workflowId: workflow.id,
+      workflowName: "independent",
+      input: {},
+      status: "running",
+      metadata: { __voltagent_nested_run: { executionId, parentExecutionId: "other" } },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    expect(await workflow.restartAllActive()).toEqual({ restarted: [executionId], failed: [] });
+    expect((await memory.getWorkflowState(executionId))?.status).toBe("completed");
   });
 
   it("leaves interrupted children to their parent but restarts an independent replay", async () => {
@@ -150,6 +176,9 @@ describe.sequential("andWorkflow", () => {
       restarted: [parent.executionId],
       failed: [],
     });
+    // Parent completion does not prove that an older child attempt has stopped.
+    expect((await recovery.getWorkflowState(calls[0]))?.status).toBe("running");
+    expect(await restored.child.restartAllActive()).toEqual({ restarted: [], failed: [] });
     expect(calls).toHaveLength(4);
   });
 
@@ -241,6 +270,7 @@ describe.sequential("andWorkflow", () => {
         status: "running",
         metadata: {
           __voltagent_nested_run: {
+            kind: "voltagent.andWorkflow/v1",
             executionId: first.id,
             parentExecutionId: original.executionId,
           },

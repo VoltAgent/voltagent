@@ -59,6 +59,7 @@ import type {
 
 export const VOLTAGENT_RESTART_CHECKPOINT_KEY = "__voltagent_restart_checkpoint";
 const NESTED_RUN_KEY = "__voltagent_nested_run";
+const NESTED_RUN_KIND = "voltagent.andWorkflow/v1";
 const workflowReplayLogger = new LoggerProxy({ component: "workflow-core-replay" });
 const WORKFLOW_BAIL_SIGNAL = "WORKFLOW_BAIL_SIGNAL";
 const WORKFLOW_CANCELLED = "WORKFLOW_CANCELLED";
@@ -96,13 +97,14 @@ const isWorkflowAbortSignal = (error: unknown): error is WorkflowAbortSignal =>
 const isObjectRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-// Bind the marker to its execution so copied or legacy metadata cannot
-// accidentally exclude an unrelated run from bulk restart.
+// Older callers could store arbitrary metadata here, including both IDs.
+// Recognize only the versioned marker bound to this execution.
 const isNestedRun = (
   marker: unknown,
   executionId?: string,
 ): marker is { executionId: string; parentExecutionId: string } =>
   isObjectRecord(marker) &&
+  marker.kind === NESTED_RUN_KIND &&
   typeof marker.parentExecutionId === "string" &&
   typeof marker.executionId === "string" &&
   (executionId === undefined || marker.executionId === executionId);
@@ -122,7 +124,7 @@ const getRunMetadata = (
   const metadata = withoutParent(options?.metadata);
   const parent = options?.[PARENT_EXECUTION_ID];
   if (parent !== undefined) {
-    metadata[NESTED_RUN_KEY] = { executionId, parentExecutionId: parent };
+    metadata[NESTED_RUN_KEY] = { kind: NESTED_RUN_KIND, executionId, parentExecutionId: parent };
   }
   return metadata;
 };
@@ -2829,7 +2831,14 @@ export function createWorkflow<
     for (const run of activeRuns) {
       // The parent re-enters andWorkflow on restart. Starting the child as
       // a separate root here could execute the same work twice.
-      if (isNestedRun(run.metadata?.[NESTED_RUN_KEY], run.id)) {
+      const nested = run.metadata?.[NESTED_RUN_KEY];
+      if (isNestedRun(nested, run.id)) {
+        // A different store may hold the parent. We cannot infer from this
+        // sweep whether the child is still active or has been superseded.
+        logger.debug("Leaving nested workflow recovery to its parent", {
+          executionId: run.id,
+          parentExecutionId: nested.parentExecutionId,
+        });
         continue;
       }
       try {
