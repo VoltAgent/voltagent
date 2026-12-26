@@ -1,7 +1,7 @@
 import type { Span } from "@opentelemetry/api";
 import { safeStringify } from "@voltagent/internal/utils";
 import type { LanguageModel, UIMessage } from "ai";
-import { generateText } from "ai";
+import { generateText, getToolName, isToolUIPart } from "ai";
 import type { Memory } from "../memory";
 import { randomUUID } from "../utils/id";
 import type { AgentModelValue, AgentSummarizationOptions, OperationContext } from "./types";
@@ -365,19 +365,18 @@ function extractSummaryText(message: UIMessage): string {
       continue;
     }
 
-    if (part.type === "tool-call") {
-      const toolName = "toolName" in part ? String(part.toolName) : "tool";
-      const input = "input" in part ? summarizePartValue(part.input) : "";
-      const detail = input ? ` ${input}` : "";
-      parts.push(`tool-call ${toolName}:${detail}`);
-      continue;
-    }
-
-    if (part.type === "tool-result") {
-      const toolName = "toolName" in part ? String(part.toolName) : "tool";
-      const output = "output" in part ? summarizePartValue(part.output) : "";
-      const detail = output ? ` ${output}` : "";
-      parts.push(`tool-result ${toolName}:${detail}`);
+    if (typeof part.type === "string" && isToolUIPart(part)) {
+      // UI messages combine the input and output, while older messages store them separately.
+      const name = "toolName" in part ? part.toolName : getToolName(part);
+      const legacyResult = part.type === "tool-result" && "toolName" in part;
+      if ("input" in part && !legacyResult) {
+        parts.push(`tool-call ${name}: ${summarizePartValue(part.input)}`.trimEnd());
+      }
+      if (part.state === "output-error") {
+        parts.push(`tool-error ${name}: ${summarizePartValue(part.errorText)}`.trimEnd());
+      } else if ("output" in part) {
+        parts.push(`tool-result ${name}: ${summarizePartValue(part.output)}`.trimEnd());
+      }
       continue;
     }
 
@@ -389,7 +388,7 @@ function extractSummaryText(message: UIMessage): string {
   return parts.join("\n");
 }
 
-function formatMessageForSummary(message: UIMessage): string {
+export function formatMessageForSummary(message: UIMessage): string {
   const content = extractSummaryText(message).trim();
   if (!content) {
     return "";
