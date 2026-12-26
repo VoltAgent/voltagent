@@ -41,7 +41,7 @@ Options:
 On each request, VoltAgent:
 
 1. Removes any previous summary system message (identified by `<agent_summary>` markers).
-2. Estimates tokens for non-system messages, including tool inputs and results. The estimate and summary prompt use up to 2,000 characters per input or result.
+2. Estimates tokens for non-system messages, including tool inputs, results, and errors. The estimate and summary prompt use up to 2,000 characters per input, result, or error message.
 3. If `nonSystemMessages.length > keepMessages` and the token estimate meets `triggerTokens`, it generates a summary.
 4. Stores the summary state and injects a system message that contains the summary.
 5. Returns `[systemMessages, summaryMessage, tailMessages]` to the model.

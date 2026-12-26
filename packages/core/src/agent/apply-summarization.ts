@@ -368,7 +368,8 @@ function extractSummaryText(message: UIMessage): string {
     if (typeof part.type === "string" && isToolUIPart(part)) {
       // UI messages combine the input and output, while older messages store them separately.
       const name = "toolName" in part ? part.toolName : getToolName(part);
-      if ("input" in part) {
+      const legacyResult = part.type === "tool-result" && "toolName" in part;
+      if ("input" in part && !legacyResult) {
         parts.push(`tool-call ${name}: ${summarizePartValue(part.input)}`.trimEnd());
       }
       if (part.state === "output-error") {
