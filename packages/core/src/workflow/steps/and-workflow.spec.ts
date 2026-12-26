@@ -87,6 +87,26 @@ describe.sequential("andWorkflow", () => {
     });
   });
 
+  it("does not treat caller metadata as a parent assignment", async () => {
+    const { memory } = createTestStores();
+    const workflow = createWorkflow(
+      { id: "independent", name: "independent", memory, result: z.string() },
+      andThen({ id: "work", execute: async () => "ok" }),
+    );
+    const metadata = { __voltagent_nested_run: "legacy-value" };
+    const original = await workflow.run({}, { metadata });
+    const replay = await workflow.timeTravel({ executionId: original.executionId, stepId: "work" });
+    const state = await memory.getWorkflowState(replay.executionId);
+    expect(state?.metadata).toMatchObject(metadata);
+    const copied = { executionId: "root", parentExecutionId: "other" };
+    await workflow.run({}, { executionId: "root", metadata: { __voltagent_nested_run: copied } });
+    await memory.updateWorkflowState(original.executionId, { status: "running" });
+    await memory.updateWorkflowState("root", { status: "running" });
+    const summary = await workflow.restartAllActive();
+    expect(summary.failed).toEqual([]);
+    expect(summary.restarted.sort()).toEqual([original.executionId, "root"].sort());
+  });
+
   it("leaves interrupted children to their parent but restarts an independent replay", async () => {
     const { memory } = createTestStores();
     const recovery = createTestStores().memory;

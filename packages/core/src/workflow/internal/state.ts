@@ -12,7 +12,8 @@ import type {
 } from "../types";
 import type { InternalExtractWorkflowInputData } from "./types";
 
-export const PARENT_EXECUTION_ID_KEY = "__voltagent_parent_execution_id";
+// Only the step builder supplies this option. It is never read from user metadata.
+export const PARENT_EXECUTION_ID = Symbol("parentExecutionId");
 
 export type WorkflowStateStatus =
   | "pending"

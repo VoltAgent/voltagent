@@ -311,7 +311,8 @@ export interface WorkflowRunOptions {
    */
   userId?: string;
   /**
-   * Additional execution metadata persisted with workflow state
+   * Additional execution metadata persisted with workflow state.
+   * The __voltagent_nested_run key is reserved for workflow recovery.
    */
   metadata?: Record<string, unknown>;
   /**

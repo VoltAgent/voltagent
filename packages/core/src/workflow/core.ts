@@ -16,7 +16,7 @@ import {
   isWorkflowGuardrailInput,
   resolveWorkflowGuardrailSets,
 } from "./internal/guardrails";
-import { PARENT_EXECUTION_ID_KEY, createWorkflowStateManager } from "./internal/state";
+import { PARENT_EXECUTION_ID, createWorkflowStateManager } from "./internal/state";
 import type { InternalBaseWorkflowInputSchema } from "./internal/types";
 import {
   convertWorkflowStateToParam,
@@ -58,6 +58,7 @@ import type {
 } from "./types";
 
 export const VOLTAGENT_RESTART_CHECKPOINT_KEY = "__voltagent_restart_checkpoint";
+const NESTED_RUN_KEY = "__voltagent_nested_run";
 const workflowReplayLogger = new LoggerProxy({ component: "workflow-core-replay" });
 const WORKFLOW_BAIL_SIGNAL = "WORKFLOW_BAIL_SIGNAL";
 const WORKFLOW_CANCELLED = "WORKFLOW_CANCELLED";
@@ -94,6 +95,34 @@ const isWorkflowAbortSignal = (error: unknown): error is WorkflowAbortSignal =>
 
 const isObjectRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
+
+// Bind the marker to its execution so copied or legacy metadata cannot
+// accidentally exclude an unrelated run from bulk restart.
+const isNestedRun = (marker: unknown, executionId?: string) =>
+  isObjectRecord(marker) &&
+  typeof marker.parentExecutionId === "string" &&
+  typeof marker.executionId === "string" &&
+  (executionId === undefined || marker.executionId === executionId);
+
+const withoutParent = (source: unknown) => {
+  const metadata = isObjectRecord(source) ? { ...source } : {};
+  if (isNestedRun(metadata[NESTED_RUN_KEY])) {
+    delete metadata[NESTED_RUN_KEY];
+  }
+  return metadata;
+};
+
+const getRunMetadata = (
+  executionId: string,
+  options?: WorkflowRunOptions & { [PARENT_EXECUTION_ID]?: string },
+) => {
+  const metadata = withoutParent(options?.metadata);
+  const parent = options?.[PARENT_EXECUTION_ID];
+  if (parent !== undefined) {
+    metadata[NESTED_RUN_KEY] = { executionId, parentExecutionId: parent };
+  }
+  return metadata;
+};
 
 const serializeStepError = (error: unknown): WorkflowSerializedStepError | null => {
   if (error == null) {
@@ -285,10 +314,9 @@ const metadataForReplay = (
     return undefined;
   }
 
-  const nextMetadata = { ...metadata };
-  delete nextMetadata[VOLTAGENT_RESTART_CHECKPOINT_KEY];
   // Time travel creates an independent execution, even for a nested source.
-  delete nextMetadata[PARENT_EXECUTION_ID_KEY];
+  const nextMetadata = withoutParent(metadata);
+  delete nextMetadata[VOLTAGENT_RESTART_CHECKPOINT_KEY];
   return nextMetadata;
 };
 
@@ -1106,10 +1134,7 @@ export function createWorkflow<
         : options?.context
           ? new Map(Object.entries(options.context))
           : new Map();
-    const optionMetadata =
-      options?.metadata && typeof options.metadata === "object" && !Array.isArray(options.metadata)
-        ? options.metadata
-        : undefined;
+    const optionMetadata = getRunMetadata(executionId, options);
     const workflowStateStore = options?.workflowState ?? {};
 
     // Resolve trace lineage for resume/replay links
@@ -1277,7 +1302,7 @@ export function createWorkflow<
               conversationId: options?.conversationId ?? existingWorkflowState.conversationId,
               metadata: {
                 ...(existingWorkflowState.metadata ?? {}),
-                ...(optionMetadata ?? {}),
+                ...optionMetadata,
                 traceId: rootSpan.spanContext().traceId,
                 spanId: rootSpan.spanContext().spanId,
               },
@@ -1304,7 +1329,7 @@ export function createWorkflow<
             userId: options?.userId,
             conversationId: options?.conversationId,
             metadata: {
-              ...(optionMetadata ?? {}),
+              ...optionMetadata,
               traceId: rootSpan.spanContext().traceId,
               spanId: rootSpan.spanContext().spanId,
             },
@@ -2795,7 +2820,7 @@ export function createWorkflow<
     for (const run of activeRuns) {
       // The parent re-enters andWorkflow on restart. Starting the child as
       // a separate root here could execute the same work twice.
-      if (typeof run.metadata?.[PARENT_EXECUTION_ID_KEY] === "string") {
+      if (isNestedRun(run.metadata?.[NESTED_RUN_KEY], run.id)) {
         continue;
       }
       try {
@@ -3097,12 +3122,7 @@ export function createWorkflow<
           : options?.context
             ? Array.from(Object.entries(options.context))
             : undefined;
-      const optionMetadata =
-        options?.metadata &&
-        typeof options.metadata === "object" &&
-        !Array.isArray(options.metadata)
-          ? options.metadata
-          : undefined;
+      const optionMetadata = getRunMetadata(executionId, options);
 
       await executionMemory.setWorkflowState(executionId, {
         id: executionId,
@@ -3115,7 +3135,7 @@ export function createWorkflow<
         userId: options?.userId,
         conversationId: options?.conversationId,
         metadata: {
-          ...(optionMetadata ?? {}),
+          ...optionMetadata,
         },
         createdAt: startAt,
         updatedAt: startAt,
@@ -3161,7 +3181,7 @@ export function createWorkflow<
               userId: options?.userId,
               conversationId: options?.conversationId,
               metadata: {
-                ...(optionMetadata ?? {}),
+                ...optionMetadata,
                 errorMessage,
               },
               createdAt: startAt,
