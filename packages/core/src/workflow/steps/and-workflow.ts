@@ -43,9 +43,9 @@ export function andWorkflow<INPUT, DATA, RESULT, SUSPEND_DATA = any, RESUME_DATA
     name: workflow.name,
     purpose: workflow.purpose,
     execute: async (context: WorkflowExecuteContext<INPUT, DATA, SUSPEND_DATA, RESUME_DATA>) => {
+      // Let the child allocate its own execution ID. Shared storage keys checkpoints by ID.
       const { result } = await workflow.run(context.data, {
         active: context.state.active,
-        executionId: context.state.executionId,
         conversationId: context.state.conversationId,
         userId: context.state.userId,
         context: context.state.context,

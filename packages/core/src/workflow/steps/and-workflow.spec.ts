@@ -4,8 +4,10 @@ import { Memory } from "../../memory";
 import { InMemoryStorageAdapter } from "../../memory/adapters/storage/in-memory";
 import { createWorkflow } from "../core";
 import { WorkflowRegistry } from "../registry";
+import { andAll } from "./and-all";
 import { andThen } from "./and-then";
 import { andWorkflow } from "./and-workflow";
+import type { InternalWorkflow } from "./types";
 
 describe.sequential("andWorkflow", () => {
   const memoryInstances: Memory[] = [];
@@ -83,5 +85,48 @@ describe.sequential("andWorkflow", () => {
       workflow: "is-nested",
       count: 2,
     });
+  });
+
+  it("restarts a parent after parallel child workflows without rerunning either child", async () => {
+    const { memory } = createTestStores();
+    const recovery = createTestStores().memory;
+    const childIds: string[] = [];
+    const child = (id: string) =>
+      createWorkflow(
+        { id, name: id, memory, result: z.string() },
+        andThen({
+          id: "review",
+          execute: async ({ state }) => {
+            childIds.push(state.executionId);
+            return id;
+          },
+        }),
+      ) as InternalWorkflow<unknown, unknown, string>;
+
+    const parent = createWorkflow(
+      { id: "parent", name: "parent", memory, result: z.array(z.string()) },
+      andAll({
+        id: "reviews",
+        steps: [andWorkflow(child("writer")), andWorkflow(child("editor"))],
+      }),
+      andThen({
+        id: "publish",
+        execute: async ({ data, state }) => {
+          // Copy the durable state at the step boundary, before the parent finishes.
+          const checkpoint = await memory.getWorkflowState(state.executionId);
+          if (checkpoint && !(await recovery.getWorkflowState(state.executionId))) {
+            await recovery.setWorkflowState(state.executionId, checkpoint);
+          }
+          return data;
+        },
+      }),
+    );
+
+    const initial = await parent.run({ topic: "agents" });
+    expect(initial.result).toEqual(["writer", "editor"]);
+    const restarted = await parent.restart(initial.executionId, { memory: recovery });
+    expect(restarted.result).toEqual(initial.result);
+    expect(childIds).toHaveLength(2);
+    expect(new Set([initial.executionId, ...childIds]).size).toBe(3);
   });
 });
