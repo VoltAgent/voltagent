@@ -12,6 +12,8 @@ import type {
 } from "../types";
 import type { InternalExtractWorkflowInputData } from "./types";
 
+export const PARENT_EXECUTION_ID_KEY = "__voltagent_parent_execution_id";
+
 export type WorkflowStateStatus =
   | "pending"
   | "running"

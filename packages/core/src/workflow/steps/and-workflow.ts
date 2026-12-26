@@ -1,3 +1,4 @@
+import { PARENT_EXECUTION_ID_KEY } from "../internal/state";
 import type { WorkflowExecuteContext } from "../internal/types";
 import type { InternalWorkflow, WorkflowStepWorkflow } from "./types";
 
@@ -43,8 +44,9 @@ export function andWorkflow<INPUT, DATA, RESULT, SUSPEND_DATA = any, RESUME_DATA
     name: workflow.name,
     purpose: workflow.purpose,
     execute: async (context: WorkflowExecuteContext<INPUT, DATA, SUSPEND_DATA, RESUME_DATA>) => {
-      // Let the child allocate its own execution ID. Shared storage keys checkpoints by ID.
+      // The child needs its own storage key, but the parent owns recovery.
       const { result } = await workflow.run(context.data, {
+        metadata: { [PARENT_EXECUTION_ID_KEY]: context.state.executionId },
         active: context.state.active,
         conversationId: context.state.conversationId,
         userId: context.state.userId,

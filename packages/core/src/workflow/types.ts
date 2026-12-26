@@ -822,7 +822,8 @@ export type Workflow<
     options?: WorkflowRunOptions,
   ) => Promise<WorkflowExecutionResult<RESULT_SCHEMA, RESUME_SCHEMA>>;
   /**
-   * Restart all active (running) executions for this workflow
+   * Restart running root executions. Skip nested andWorkflow runs because
+   * restarting the parent reruns its unfinished step.
    * This method only operates on this workflow instance.
    * Use `WorkflowRegistry.restartAllActiveWorkflowRuns({ workflowId })` for cross-workflow filtering.
    * @returns Lists of restarted and failed execution IDs

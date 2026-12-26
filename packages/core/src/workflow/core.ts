@@ -16,7 +16,7 @@ import {
   isWorkflowGuardrailInput,
   resolveWorkflowGuardrailSets,
 } from "./internal/guardrails";
-import { createWorkflowStateManager } from "./internal/state";
+import { PARENT_EXECUTION_ID_KEY, createWorkflowStateManager } from "./internal/state";
 import type { InternalBaseWorkflowInputSchema } from "./internal/types";
 import {
   convertWorkflowStateToParam,
@@ -278,7 +278,7 @@ const toContextEntries = (
 ): Array<[string | symbol, unknown]> | undefined =>
   context ? Array.from(context.entries()) : undefined;
 
-const withoutRestartCheckpointMetadata = (
+const metadataForReplay = (
   metadata?: Record<string, unknown>,
 ): Record<string, unknown> | undefined => {
   if (!metadata) {
@@ -287,6 +287,8 @@ const withoutRestartCheckpointMetadata = (
 
   const nextMetadata = { ...metadata };
   delete nextMetadata[VOLTAGENT_RESTART_CHECKPOINT_KEY];
+  // Time travel creates an independent execution, even for a nested source.
+  delete nextMetadata[PARENT_EXECUTION_ID_KEY];
   return nextMetadata;
 };
 
@@ -2791,6 +2793,11 @@ export function createWorkflow<
     const failed: WorkflowRestartAllResult["failed"] = [];
 
     for (const run of activeRuns) {
+      // The parent re-enters andWorkflow on restart. Starting the child as
+      // a separate root here could execute the same work twice.
+      if (typeof run.metadata?.[PARENT_EXECUTION_ID_KEY] === "string") {
+        continue;
+      }
       try {
         await restartExecution(run.id);
         restarted.push(run.id);
@@ -2953,7 +2960,7 @@ export function createWorkflow<
 
     const sourceContext = toValidContextMap(sourceState.context);
     const lineageMetadata = {
-      ...(withoutRestartCheckpointMetadata(sourceState.metadata) ?? {}),
+      ...(metadataForReplay(sourceState.metadata) ?? {}),
       replayedFromExecutionId: timeTravelOptions.executionId,
       replayFromStepId: timeTravelOptions.stepId,
       replayedAt: replayStartAt.toISOString(),

@@ -87,6 +87,51 @@ describe.sequential("andWorkflow", () => {
     });
   });
 
+  it("leaves interrupted children to their parent but restarts an independent replay", async () => {
+    const { memory } = createTestStores();
+    const recovery = createTestStores().memory;
+    const calls: string[] = [];
+    const build = (store: Memory) => {
+      const child = createWorkflow(
+        { id: "child", name: "child", memory: store, result: z.string() },
+        andThen({
+          id: "review",
+          execute: async ({ state }) => {
+            calls.push(state.executionId);
+            // Preserve the running records as a second worker would see them.
+            if (store === memory) {
+              const running = await store.queryWorkflowRuns({ status: "running" });
+              for (const run of running) {
+                await recovery.setWorkflowState(run.id, run);
+              }
+            }
+            return "done";
+          },
+        }),
+      );
+      const parent = createWorkflow(
+        { id: "parent", name: "parent", memory: store, result: z.string() },
+        andWorkflow(child as InternalWorkflow<unknown, unknown, string>),
+      );
+      return { parent, child };
+    };
+
+    const original = build(memory);
+    const parent = await original.parent.run({ topic: "agents" });
+    const replay = await original.child.timeTravel({ executionId: calls[0], stepId: "review" });
+    expect(await recovery.queryWorkflowRuns({ status: "running" })).toHaveLength(3);
+
+    const restored = build(recovery);
+    const summary = await restored.child.restartAllActive();
+    expect(summary).toEqual({ restarted: [replay.executionId], failed: [] });
+    expect(calls).toHaveLength(3);
+    expect(await restored.parent.restartAllActive()).toEqual({
+      restarted: [parent.executionId],
+      failed: [],
+    });
+    expect(calls).toHaveLength(4);
+  });
+
   it("restarts a parent after parallel child workflows without rerunning either child", async () => {
     const { memory } = createTestStores();
     const recovery = createTestStores().memory;
