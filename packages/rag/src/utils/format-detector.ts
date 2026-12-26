@@ -6,13 +6,7 @@ export type DetectedFormat = "markdown" | "html" | "json" | "latex" | "code" | "
 
 const htmlTag =
   /<(html|body|head|div|span|p|h[1-6]|section|article|main|nav|table|ul|ol|li)[^>]*>/i;
-const markdownSignals = [
-  /^#{1,6}\s+/m,
-  /^(\*|-|\+|\d+\.)\s+/m,
-  /^>\s/m,
-  /```[\s\S]*?```/m,
-  /\[.+?\]\(.+?\)/m,
-];
+const markdownSignals = [/^#{1,6}\s+/m, /^(\*|-|\+|\d+\.)\s+/m, /^>\s/m, /\[.+?\]\(.+?\)/m];
 
 export function detectFormat(input: string): DetectedFormat {
   const text = input.trim();
@@ -31,18 +25,22 @@ export function detectFormat(input: string): DetectedFormat {
     }
   }
 
+  // Only markers outside complete code fences describe the surrounding document.
+  const hasFence = text.includes("```");
+  const outsideFences = hasFence ? text.replace(/```[\s\S]*?```/g, " ") : text;
+
   // HTML: doctype or tag presence
-  if (/<!doctype html>/i.test(text) || htmlTag.test(text)) {
+  if (/<!doctype html>/i.test(outsideFences) || htmlTag.test(outsideFences)) {
     return "html";
   }
 
   // LaTeX markers
-  if (/\\(section|subsection|subsubsection|begin\{document\})/.test(text)) {
+  if (/\\(section|subsection|subsubsection|begin\{document\})/.test(outsideFences)) {
     return "latex";
   }
 
   // Code fence
-  if (/```/.test(text)) {
+  if (hasFence) {
     return "code";
   }
 
