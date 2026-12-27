@@ -24,7 +24,7 @@ export function parseLookup(args: string[]) {
 }
 
 type Call = (request: {
-  name: string;
+  name: "bitpont_spotPairSearch" | "bitpont_bridgeRouteSearch";
   arguments: Record<string, unknown>;
 }) => Promise<{ content: unknown }>;
 
@@ -32,22 +32,26 @@ type Call = (request: {
 // catalogue fields and never forward tool text or an arbitrary remote URL.
 const reply = z.object({
   isError: z.literal(false).optional(),
-  structuredContent: z.object({ state: z.literal("available"), data: z.unknown() }),
+  structuredContent: z.object({
+    state: z.literal("available"),
+    data: z.object({
+      total: z.literal(1),
+      nextOffset: z.null(),
+      items: z.tuple([z.unknown()]),
+    }),
+  }),
 });
+const destination = z.object({ chainId: z.literal("evm:8453"), address: z.literal(baseUsdc) });
 const market = z.object({
   network: z.literal("base"),
-  workspace: z.literal(swap),
-  from: z.object({ address: z.literal(eth) }),
-  to: z.object({ address: z.literal(baseUsdc) }),
+  path: z.literal(swap),
+  from: z.object({ chainId: z.literal("evm:8453"), address: z.literal(eth) }),
+  to: destination,
 });
-const routes = z.object({
-  items: z.tuple([
-    z.object({
-      path: z.literal(bridge),
-      from: z.object({ chainId: z.literal("evm:1"), address: z.literal(ethereumUsdc) }),
-      to: z.object({ chainId: z.literal("evm:8453"), address: z.literal(baseUsdc) }),
-    }),
-  ]),
+const route = z.object({
+  path: z.literal(bridge),
+  from: z.object({ chainId: z.literal("evm:1"), address: z.literal(ethereumUsdc) }),
+  to: destination,
 });
 
 export function fundingTool(
@@ -62,10 +66,10 @@ export function fundingTool(
       const { source } = input.parse(params);
       if (selection && source !== selection.source) return { available: false };
       const isSwap = source === "base-eth";
-      const request = isSwap
+      const request: Parameters<Call>[0] = isSwap
         ? {
-            name: "bitpont_swapMarketWorkflow",
-            arguments: { network: "base", from: eth, to: baseUsdc },
+            name: "bitpont_spotPairSearch",
+            arguments: { network: "base", from: eth, to: baseUsdc, limit: 2 },
           }
         : {
             name: "bitpont_bridgeRouteSearch",
@@ -74,12 +78,15 @@ export function fundingTool(
               destinationNetwork: "base",
               from: ethereumUsdc,
               to: baseUsdc,
-              limit: 1,
+              limit: 2,
             },
           };
       const result = reply.safeParse((await call(request)).content);
-      const schema = isSwap ? market : routes;
-      if (!result.success || !schema.safeParse(result.data.structuredContent.data).success) {
+      const schema = isSwap ? market : route;
+      if (
+        !result.success ||
+        !schema.safeParse(result.data.structuredContent.data.items[0]).success
+      ) {
         return { available: false };
       }
       const review: Review = {

@@ -19,6 +19,13 @@ The source defaults to `base-eth`. The `--agent` flag can come before or after t
 
 ## How it works
 
-The [hosted Bitpont MCP server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) uses Streamable HTTP. The example sends only fixed public asset identifiers and network names. It checks the response against the expected assets and page path before returning a URL. An unsupported or ambiguous result produces no link. The example disconnects in a finally block.
+The client connects to the [read-only Bitpont MCP endpoint](https://www.bitpont.com/developers/mcp-endpoints/readonly/) over Streamable HTTP. The agent sees a single tool, `checkBaseUsdcRoute`. Each lookup calls one named method directly, so the example does not need to load the full tool catalogue.
+
+| Source | MCP method | Expected route |
+| --- | --- | --- |
+| `base-eth` | `bitpont_spotPairSearch` | ETH on Base to USDC on Base |
+| `ethereum-usdc` | `bitpont_bridgeRouteSearch` | USDC on Ethereum to USDC on Base |
+
+Each request uses fixed network and token identifiers and asks for up to two matches. A review link requires exactly one match, no further page, and the expected chain IDs, asset addresses and path. The example disconnects in a finally block.
 
 The lookup only checks catalogue coverage. Availability and amounts require a live quote. Bitpont can earn fees if you choose to complete a swap or bridge. Check the recipient, network and costs before approving anything in your own wallet. This example cannot prepare, sign or submit a transaction.

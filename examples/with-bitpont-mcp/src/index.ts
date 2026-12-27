@@ -3,7 +3,7 @@ import { agentLookup, fundingTool, parseLookup } from "./funding.js";
 
 const mcp = new MCPConfiguration({
   servers: {
-    bitpont: { type: "streamable-http", url: "https://www.bitpont.com/api/v1/mcp" },
+    bitpont: { type: "streamable-http", url: "https://www.bitpont.com/api/v1/mcp/readonly" },
   },
 });
 
