@@ -56,6 +56,10 @@ const links = doc.getLinkGraph();
 
 `chunk()` forwards `maxTokens` to the underlying chunker. Chunker-specific options (tokenizer, parser, labels) use chunker defaults; configure those chunkers directly if you need custom tokenization or parsing.
 
+In `auto` mode, HTML and LaTeX detection skips code blocks delimited by lines of three backticks. A fenced HTML snippet in plain prose goes to `CodeChunker` with its tags intact. HTML tags and LaTeX commands outside the fences still take precedence.
+
+For inline, unmatched or longer backtick fences, the detector checks the full text for HTML and LaTeX. If it finds neither, text containing three consecutive backticks still goes to `CodeChunker`.
+
 ## Extractors
 
 Enable any of the following booleans:
