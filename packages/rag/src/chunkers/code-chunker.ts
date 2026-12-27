@@ -25,17 +25,32 @@ type Segment =
     }
   | { type: "text"; content: string; start: number; end: number };
 
+function fenceInfo(text: string, start: number, inner: string): string {
+  // A standalone opener can carry a language followed by attributes.
+  let cursor = start;
+  while (text[cursor - 1] === " " || text[cursor - 1] === "\t") cursor--;
+  if (cursor === 0 || text[cursor - 1] === "\r" || text[cursor - 1] === "\n") {
+    const lineEnd = inner.search(/[`\r\n]/);
+    if (lineEnd !== -1 && inner[lineEnd] !== "`") return inner.slice(0, lineEnd);
+  }
+
+  // Preserve the inline word-prefix syntax when there is no opening line.
+  return inner.match(/^\w+/)?.[0] ?? "";
+}
+
 function splitCodeAndText(text: string): Segment[] {
   const segments: Segment[] = [];
-  const codeFence = /```(\w+)?([\s\S]*?)```/g;
+  const codeFence = /```([\s\S]*?)```/g;
   let lastIndex = 0;
 
   for (let match = codeFence.exec(text); match !== null; match = codeFence.exec(text)) {
     const start = match.index;
     const end = match.index + match[0].length;
-    const language = match[1]?.trim() || undefined;
-    const body = match[2] ?? "";
-    const codeStart = start + match[0].indexOf(body);
+    const inner = match[1] ?? "";
+    const info = fenceInfo(text, start, inner);
+    const language = info.trim().split(/\s+/, 1)[0] || undefined;
+    const body = inner.slice(info.length);
+    const codeStart = start + 3 + info.length;
     const codeEnd = codeStart + body.length;
 
     if (start > lastIndex) {
@@ -206,21 +221,29 @@ export class CodeChunker implements Chunker<CodeChunkerOptions> {
             baseMetadata: options?.baseMetadata,
           });
           chunks.push(
-            ...splitCode.map((chunk, idx) => ({
-              ...chunk,
-              id: `${label}-${chunks.length + idx}`,
-              metadata: buildMetadata({
-                format: "code",
-                sourceType: "code",
-                base: options,
-                extra: {
-                  ...(chunk.metadata ?? {}),
-                  type: "code",
-                  language: segment.language,
-                  fencePosition: fencePositionMeta(segment).position,
-                },
-              }),
-            })),
+            ...splitCode.map((chunk, idx) => {
+              // Match the bounds of the body slice even if a decoded token runs past its end.
+              const start = Math.min(segment.end, segment.start + chunk.start);
+              const end = start + chunk.content.length;
+              return {
+                ...chunk,
+                id: `${label}-${chunks.length + idx}`,
+                start,
+                end,
+                metadata: buildMetadata({
+                  format: "code",
+                  sourceType: "code",
+                  base: options,
+                  extra: {
+                    ...(chunk.metadata ?? {}),
+                    type: "code",
+                    language: segment.language,
+                    ...positionMeta(start, end),
+                    fencePosition: fencePositionMeta(segment).position,
+                  },
+                }),
+              };
+            }),
           );
         }
       } else {

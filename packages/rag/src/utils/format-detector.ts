@@ -4,13 +4,13 @@
  */
 export type DetectedFormat = "markdown" | "html" | "json" | "latex" | "code" | "table" | "text";
 
-const htmlTag =
-  /<(html|body|head|div|span|p|h[1-6]|section|article|main|nav|table|ul|ol|li)[^>]*>/i;
+const htmlTagStart = /<(html|body|head|div|span|p|h[1-6]|section|article|main|nav|table|ul|ol|li)/i;
 const markdownSignals = [/^#{1,6}\s+/m, /^(\*|-|\+|\d+\.)\s+/m, /^>\s/m, /\[.+?\]\(.+?\)/m];
 
 function detectMarkup(text: string): "html" | "latex" | undefined {
-  // HTML: doctype or tag presence
-  if (/<!doctype html>/i.test(text) || htmlTag.test(text)) {
+  // If the first candidate has no closing bracket, no later candidate can have one.
+  const tag = htmlTagStart.exec(text);
+  if (/<!doctype html>/i.test(text) || (tag && text.includes(">", tag.index))) {
     return "html";
   }
 
