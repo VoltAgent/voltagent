@@ -1,0 +1,24 @@
+{
+  "name": "voltagent-example-with-bitpont-mcp",
+  "description": "Check Base USDC funding routes over Streamable HTTP with a read-only VoltAgent tool.",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "test": "tsx --test test/funding.test.ts"
+  },
+  "dependencies": {
+    "@voltagent/core": "^2.11.1",
+    "ai": "^6.0.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.2.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.8.2"
+  }
+}
