@@ -30,6 +30,7 @@ type Call = (request: {
 
 // VoltAgent wraps the full MCP CallToolResult in content. Only use structured
 // catalogue fields and never forward tool text or an arbitrary remote URL.
+const errorReply = z.object({ isError: z.literal(true) });
 const reply = z.object({
   isError: z.literal(false).optional(),
   structuredContent: z.object({
@@ -56,7 +57,7 @@ const route = z.object({
 
 export function fundingTool(
   call: Call,
-  selection?: { source: Source; accept: (r: Review) => void },
+  selection?: { source: Source; accept: (r: Review) => void; fail: () => void },
 ) {
   return createTool({
     name: "checkBaseUsdcRoute",
@@ -81,7 +82,18 @@ export function fundingTool(
               limit: 2,
             },
           };
-      const result = reply.safeParse((await call(request)).content);
+      let content: unknown;
+      try {
+        content = (await call(request)).content;
+        if (errorReply.safeParse(content).success) {
+          throw new Error("Bitpont catalogue lookup failed");
+        }
+      } catch (error) {
+        // Agent runtimes can catch tool errors and continue generating text.
+        selection?.fail();
+        throw error;
+      }
+      const result = reply.safeParse(content);
       const schema = isSwap ? market : route;
       if (
         !result.success ||
@@ -113,18 +125,15 @@ export async function agentLookup(
   let failed = false;
   // The source is fixed for this run. Concurrent calls share one public request.
   let pending: ReturnType<Call> | undefined;
-  const checkedCall: Call = async (request) => {
-    try {
-      pending ??= Promise.resolve().then(() => call(request));
-      return await pending;
-    } catch (error) {
-      // The agent runtime can turn exceptions into ordinary tool results.
-      failed = true;
-      throw error;
-    }
+  const callOnce: Call = (request) => {
+    pending ??= Promise.resolve().then(() => call(request));
+    return pending;
   };
-  const tool = fundingTool(checkedCall, {
+  const tool = fundingTool(callOnce, {
     source,
+    fail: () => {
+      failed = true;
+    },
     accept: (review) => {
       match = review;
     },

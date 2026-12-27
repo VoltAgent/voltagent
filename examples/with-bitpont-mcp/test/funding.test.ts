@@ -21,7 +21,7 @@ function single(item: typeof pair | typeof route) {
   return { total: 1, items: [item], nextOffset: null };
 }
 
-function exercise(source: "base-eth" | "ethereum-usdc", data: unknown, isError = false) {
+function exercise(source: "base-eth" | "ethereum-usdc", data: unknown) {
   const tool = fundingTool(async (request) => {
     const swap = source === "base-eth";
     assert.equal(request.name, swap ? "bitpont_spotPairSearch" : "bitpont_bridgeRouteSearch");
@@ -37,7 +37,7 @@ function exercise(source: "base-eth" | "ethereum-usdc", data: unknown, isError =
             limit: 2,
           },
     );
-    return { content: { isError, structuredContent: { state: "available", data } } };
+    return { content: { isError: false, structuredContent: { state: "available", data } } };
   });
   assert.ok(tool.execute);
   return tool.execute({ source });
@@ -72,7 +72,6 @@ test("a missing or inconsistent catalogue result never yields a link", async () 
       available: false,
     });
   }
-  assert.deepEqual(await exercise("ethereum-usdc", single(route), true), { available: false });
   assert.deepEqual(await exercise("base-eth", null), { available: false });
 });
 
@@ -133,10 +132,49 @@ test("only an exact tool match can produce agent output, regardless of model tex
   assert.deepEqual(matched, await exercise("ethereum-usdc", single(route)));
 });
 
+test("an MCP error reply fails both modes even with matching route data", async () => {
+  const errorReply = async () => ({
+    content: {
+      isError: true,
+      structuredContent: { state: "available", data: single(route) },
+    },
+  });
+  const direct = fundingTool(errorReply);
+  assert.ok(direct.execute);
+  await assert.rejects(
+    Promise.resolve(direct.execute({ source: "ethereum-usdc" })),
+    /Bitpont catalogue lookup failed/,
+  );
+  await assert.rejects(
+    agentLookup("ethereum-usdc", errorReply, async (tool) => {
+      assert.ok(tool.execute);
+      await Promise.allSettled([tool.execute({ source: "ethereum-usdc" })]);
+    }),
+    /Bitpont catalogue lookup failed/,
+  );
+});
+
+test("an empty catalogue reply is a successful lookup without a match", async () => {
+  const data = { total: 0, items: [], nextOffset: null };
+  const empty = async () => ({ content: { structuredContent: { state: "available", data } } });
+  assert.deepEqual(await exercise("base-eth", data), { available: false });
+  const result = await agentLookup("base-eth", empty, async (tool) => {
+    assert.ok(tool.execute);
+    return tool.execute({ source: "base-eth" });
+  });
+  assert.deepEqual(result, { available: false });
+});
+
 test("a transport failure that the agent catches still fails the lookup", async () => {
   const offline = async () => {
     throw new Error("Connection failed");
   };
+  const direct = fundingTool(offline);
+  assert.ok(direct.execute);
+  await assert.rejects(
+    Promise.resolve(direct.execute({ source: "ethereum-usdc" })),
+    /Connection failed/,
+  );
   await assert.rejects(
     agentLookup("ethereum-usdc", offline, async (tool) => {
       assert.ok(tool.execute);

@@ -15,7 +15,7 @@ pnpm build
 
 By default the CLI calls the tool directly. It needs no model key or wallet. Set `OPENAI_API_KEY` in your environment and add `--agent` to either lookup to run the same tool through a model. Model usage can incur charges.
 
-The source defaults to `base-eth`. The `--agent` flag can come before or after the source. Agent mode prints only a validated tool result for your chosen source. If the model skips the tool or chooses the wrong source, the lookup reports that no match was verified.
+The source defaults to `base-eth`. The `--agent` flag can come before or after the source. Agent mode prints only a validated tool result for your chosen source. An empty result, skipped tool or wrong source produces `{ available: false }`. A transport failure or MCP error reply fails the lookup in either mode and the CLI exits with a nonzero status.
 
 ## How it works
 
