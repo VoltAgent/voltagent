@@ -1474,7 +1474,7 @@ export function createWorkflow<
         });
       };
 
-      const saveSuspensionState = async (events = collectedEvents) => {
+      const saveSuspensionState = async (events = [...collectedEvents]) => {
         const suspension = stateManager.state.suspension;
         try {
           await executionMemory.updateWorkflowState(executionId, {

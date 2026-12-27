@@ -841,6 +841,20 @@ describe.sequential("workflow suspend/resume functionality", () => {
       expect(prepare).not.toHaveBeenCalled();
     });
 
+    it("keeps a committed pre-dispatch checkpoint intact when acknowledgement is lost", async () => {
+      const { workflow, memory, failure, prepare } = setup("lost-ack");
+      const controller = createSuspendController();
+      controller.suspend("before dispatch");
+      const result = await workflow.run("start", { suspendController: controller });
+      expect(result.status).toBe("error");
+      expect(result.error).toBe(failure);
+      expect(prepare).not.toHaveBeenCalled();
+      const stored = await memory.getWorkflowState(result.executionId);
+      expect(stored?.status).toBe("suspended");
+      expect(stored?.suspension?.stepIndex).toBe(0);
+      expect(stored?.events?.some((event) => event.type === "workflow-error")).toBe(false);
+    });
+
     it("publishes the stream event only after the checkpoint write resolves", async () => {
       const { workflow, hooks, order } = setup("success");
       const stream = workflow.stream("start");
