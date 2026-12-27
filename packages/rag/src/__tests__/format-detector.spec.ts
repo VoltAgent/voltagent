@@ -98,10 +98,23 @@ describe("chunkByStrategy auto", () => {
 
   it("keeps split ranges inside the fence when the tokenizer splits an emoji", () => {
     const text = "Intro\n```html\n<p>🚀 Ready</p>\n```";
-    const blocks = chunkByStrategy("auto", text, { maxTokens: 5 }).filter(
+    const blocks = chunkByStrategy("auto", text, { maxTokens: 3 }).filter(
       (chunk) => chunk.metadata?.type === "code",
     );
-    expect(blocks.length).toBeGreaterThan(1);
+    const positionAt = (offset: number) => {
+      const prefix = text.slice(0, offset);
+      return { line: prefix.split("\n").length, column: offset - prefix.lastIndexOf("\n") };
+    };
+
+    expect(blocks.length).toBeGreaterThan(2);
+    let start = text.indexOf("\n<p>");
+    for (const block of blocks) {
+      const end = start + block.content.length;
+      expect([block.start, block.end]).toEqual([start, end]);
+      expect(text.slice(block.start, block.end)).toBe(block.content);
+      expect(block.metadata?.position).toEqual({ start: positionAt(start), end: positionAt(end) });
+      start = end;
+    }
     expect(blocks.at(-1)?.end).toBe(text.lastIndexOf("```"));
     expect(blocks.at(-1)?.metadata?.position).toMatchObject({ end: { line: 4, column: 1 } });
   });
