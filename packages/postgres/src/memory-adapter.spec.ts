@@ -720,6 +720,11 @@ describe.sequential("PostgreSQLMemoryAdapter - Core Functionality", () => {
   // ============================================================================
 
   describe("Workflow States", () => {
+    beforeEach(() => {
+      // Ignore the adapter's initialization queries when counting workflow writes.
+      mockPoolQuery.mockClear();
+    });
+
     it("should save and retrieve workflow state", async () => {
       const state = {
         id: "wf-1",
@@ -742,12 +747,30 @@ describe.sequential("PostgreSQLMemoryAdapter - Core Functionality", () => {
         updatedAt: new Date(),
       };
 
-      // Save workflow state
-      const tx = mockTransaction();
-      mockEmptyResult(); // INSERT OR UPDATE
-      tx.commit();
-
+      mockPoolQueryResult([]);
       await adapter.setWorkflowState("wf-1", state);
+      expect(mockPoolQuery).toHaveBeenCalledOnce();
+      const [sql, params] = mockPoolQuery.mock.calls[0];
+      expect(sql).toContain("INSERT INTO test_workflow_states");
+      expect(sql).toContain("ON CONFLICT (id) DO UPDATE");
+      expect(params).toEqual([
+        state.id,
+        state.workflowId,
+        state.workflowName,
+        state.status,
+        JSON.stringify(state.input),
+        JSON.stringify(state.context),
+        JSON.stringify(state.workflowState),
+        JSON.stringify(state.suspension),
+        JSON.stringify(state.events),
+        JSON.stringify(state.output),
+        JSON.stringify(state.cancellation),
+        null,
+        null,
+        JSON.stringify(state.metadata),
+        state.createdAt,
+        state.updatedAt,
+      ]);
 
       // Get workflow state (uses pool.query)
       mockPoolQueryResult({
@@ -781,6 +804,31 @@ describe.sequential("PostgreSQLMemoryAdapter - Core Functionality", () => {
       expect(retrieved?.cancellation).toEqual(state.cancellation);
     });
 
+    it("preserves the original workflow write error when the connection closes", async () => {
+      const shutdown = Object.assign(new Error("terminating connection"), { code: "57P01" });
+      // A disconnected client cannot roll back after the failed upsert.
+      const query = vi
+        .fn()
+        .mockResolvedValueOnce({ rows: [] }) // BEGIN
+        .mockRejectedValueOnce(shutdown)
+        .mockRejectedValueOnce(new Error("Connection terminated unexpectedly"));
+      mockConnect.mockResolvedValue({ query, release: mockRelease });
+      mockPoolQuery.mockRejectedValueOnce(shutdown);
+
+      await expect(
+        adapter.setWorkflowState("wf-disconnect", {
+          id: "wf-disconnect",
+          workflowId: "test-workflow",
+          workflowName: "Test Workflow",
+          status: "suspended",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }),
+      ).rejects.toBe(shutdown);
+      expect(mockPoolQuery).toHaveBeenCalledOnce();
+      expect(query).not.toHaveBeenCalled();
+    });
+
     it("should update workflow state", async () => {
       const initial = {
         id: "wf-2",
@@ -793,10 +841,7 @@ describe.sequential("PostgreSQLMemoryAdapter - Core Functionality", () => {
       };
 
       // Set initial state
-      const tx1 = mockTransaction();
-      mockEmptyResult(); // INSERT OR UPDATE
-      tx1.commit();
-
+      mockPoolQueryResult([]);
       await adapter.setWorkflowState("wf-2", initial);
 
       // Update workflow state
@@ -814,10 +859,7 @@ describe.sequential("PostgreSQLMemoryAdapter - Core Functionality", () => {
       });
 
       // setWorkflowState called internally
-      const tx2 = mockTransaction();
-      mockEmptyResult(); // INSERT OR UPDATE
-      tx2.commit();
-
+      mockPoolQueryResult([]);
       await adapter.updateWorkflowState("wf-2", {
         status: "completed",
         updatedAt: new Date(),
@@ -889,10 +931,7 @@ describe.sequential("PostgreSQLMemoryAdapter - Core Functionality", () => {
 
       // Save all states
       for (const state of states) {
-        const tx = mockTransaction();
-        mockEmptyResult(); // INSERT OR UPDATE
-        tx.commit();
-
+        mockPoolQueryResult([]);
         await adapter.setWorkflowState(state.id, state);
       }
 
