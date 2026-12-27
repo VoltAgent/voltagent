@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { z } from "zod";
-import { fundingTool, input } from "../src/funding.js";
+import { agentLookup, fundingTool, input, parseLookup } from "../src/funding.js";
 
 const usdc = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
 const route = {
@@ -15,10 +15,16 @@ function exercise(source: "base-eth" | "ethereum-usdc", data: unknown, isError =
     const swap = source === "base-eth";
     assert.equal(request.name, swap ? "bitpont_swapMarketWorkflow" : "bitpont_bridgeRouteSearch");
     assert.deepEqual(
-      Object.keys(request.arguments).sort(),
+      request.arguments,
       swap
-        ? ["from", "network", "to"]
-        : ["destinationNetwork", "from", "limit", "sourceNetwork", "to"],
+        ? { network: "base", from: "0x0000000000000000000000000000000000000000", to: usdc }
+        : {
+            sourceNetwork: "ethereum",
+            destinationNetwork: "base",
+            from: route.from.address,
+            to: usdc,
+            limit: 1,
+          },
     );
     return { content: { isError, structuredContent: { state: "available", data } } };
   });
@@ -65,4 +71,40 @@ test("a missing or inconsistent catalogue result never yields a link", async () 
 test("rejects other sources and extra inputs", () => {
   assert.equal(input.safeParse({ source: "other" }).success, false);
   assert.equal(input.safeParse({ source: "base-eth", wallet: "private" }).success, false);
+});
+
+test("the agent flag works on either side of the source and with the default", () => {
+  assert.deepEqual(parseLookup([]), { source: "base-eth", agent: false });
+  assert.deepEqual(parseLookup(["--agent"]), { source: "base-eth", agent: true });
+  for (const source of ["base-eth", "ethereum-usdc"]) {
+    assert.deepEqual(parseLookup(["--agent", source]), { source, agent: true });
+    assert.deepEqual(parseLookup([source, "--agent"]), { source, agent: true });
+  }
+  assert.throws(() => parseLookup(["--unknown"]));
+  assert.throws(() => parseLookup(["base-eth", "ethereum-usdc"]));
+});
+
+test("only an exact tool match can produce agent output, regardless of model text", async () => {
+  const invented = { text: "Confirmed! https://invalid.example/" };
+  let calls = 0;
+  const call = async () => {
+    calls++;
+    return { content: { structuredContent: { state: "available", data: { items: [route] } } } };
+  };
+  const skipped = await agentLookup("ethereum-usdc", call, async () => invented);
+  assert.deepEqual(skipped, { available: false });
+  const wrong = await agentLookup("ethereum-usdc", call, async (tool) => {
+    assert.ok(tool.execute);
+    await tool.execute({ source: "base-eth" });
+    return invented;
+  });
+  assert.deepEqual(wrong, { available: false });
+  assert.equal(calls, 0);
+  const matched = await agentLookup("ethereum-usdc", call, async (tool) => {
+    assert.ok(tool.execute);
+    await tool.execute({ source: "ethereum-usdc" });
+    return invented;
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(matched, await exercise("ethereum-usdc", { items: [route] }));
 });

@@ -15,6 +15,8 @@ pnpm build
 
 By default the CLI calls the tool directly. It needs no model key or wallet. Set `OPENAI_API_KEY` in your environment and add `--agent` to either lookup to run the same tool through a model. Model usage can incur charges.
 
+The source defaults to `base-eth`. The `--agent` flag can come before or after the source. Agent mode prints only a validated tool result for your chosen source. If the model skips the tool or chooses the wrong source, the lookup reports that no match was verified.
+
 ## How it works
 
 The [hosted Bitpont MCP server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) uses Streamable HTTP. The example sends only fixed public asset identifiers and network names. It checks the response against the expected assets and page path before returning a URL. An unsupported or ambiguous result produces no link. The example disconnects in a finally block.

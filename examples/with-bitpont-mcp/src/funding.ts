@@ -1,3 +1,4 @@
+import { parseArgs } from "node:util";
 import { createTool } from "@voltagent/core";
 import { z } from "zod";
 
@@ -8,6 +9,20 @@ const swap = "/swap/base/eth/usdc/";
 const bridge = "/bridge/ethereum/usdc/base/usdc/";
 
 export const input = z.object({ source: z.enum(["base-eth", "ethereum-usdc"]) }).strict();
+type Source = z.infer<typeof input>["source"];
+type Review = { available: true; reviewUrl: string; notice: string };
+
+export function parseLookup(args: string[]) {
+  const { values, positionals } = parseArgs({
+    args,
+    options: { agent: { type: "boolean" } },
+    allowPositionals: true,
+  });
+  if (positionals.length > 1) throw new Error("Specify a single funding source");
+  const { source } = input.parse({ source: positionals[0] ?? "base-eth" });
+  return { source, agent: values.agent ?? false };
+}
+
 type Call = (request: {
   name: string;
   arguments: Record<string, unknown>;
@@ -35,13 +50,17 @@ const routes = z.object({
   ]),
 });
 
-export function fundingTool(call: Call) {
+export function fundingTool(
+  call: Call,
+  selection?: { source: Source; accept: (r: Review) => void },
+) {
   return createTool({
     name: "checkBaseUsdcRoute",
     description: "Check a published route from ETH on Base or USDC on Ethereum to USDC on Base.",
     parameters: input,
     execute: async (params) => {
       const { source } = input.parse(params);
+      if (selection && source !== selection.source) return { available: false };
       const isSwap = source === "base-eth";
       const request = isSwap
         ? {
@@ -63,7 +82,7 @@ export function fundingTool(call: Call) {
       if (!result.success || !schema.safeParse(result.data.structuredContent.data).success) {
         return { available: false };
       }
-      return {
+      const review: Review = {
         available: true,
         reviewUrl: isSwap
           ? "https://www.bitpont.com/swap/base/eth/usdc/"
@@ -71,6 +90,25 @@ export function fundingTool(call: Call) {
         notice:
           "Catalogue match only. Review the live quote, fees and recipient on Bitpont. No funds moved.",
       };
+      selection?.accept({ ...review });
+      return review;
     },
   });
+}
+
+// Keep model-generated prose out of the CLI, even if the model skips the tool.
+export async function agentLookup(
+  source: Source,
+  call: Call,
+  run: (tool: ReturnType<typeof fundingTool>) => Promise<unknown>,
+) {
+  let match: Review | undefined;
+  const tool = fundingTool(call, {
+    source,
+    accept: (review) => {
+      match = review;
+    },
+  });
+  await run(tool);
+  return match ?? { available: false };
 }
