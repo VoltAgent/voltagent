@@ -936,51 +936,6 @@ export function createWorkflow<
   const fallbackMemory = new MemoryV2({ storage: new InMemoryStorageAdapter() });
   let defaultMemory = workflowMemory ?? globalWorkflowMemory ?? fallbackMemory;
 
-  // Helper function to save suspension state to memory
-  const saveSuspensionState = async (
-    suspensionData: any,
-    executionId: string,
-    memory: MemoryV2,
-    logger: Logger,
-    events: Array<{
-      id: string;
-      type: string;
-      name?: string;
-      from?: string;
-      startTime: string;
-      endTime?: string;
-      status?: string;
-      input?: any;
-      output?: any;
-      metadata?: Record<string, unknown>;
-      context?: Record<string, unknown>;
-    }>,
-    workflowState?: WorkflowStateStore,
-  ): Promise<void> => {
-    try {
-      logger.trace(`Storing suspension checkpoint for execution ${executionId}`);
-      await memory.updateWorkflowState(executionId, {
-        status: "suspended",
-        workflowState,
-        suspension: suspensionData
-          ? {
-              suspendedAt: suspensionData.suspendedAt,
-              reason: suspensionData.reason,
-              stepIndex: suspensionData.suspendedStepIndex,
-              lastEventSequence: suspensionData.lastEventSequence,
-              checkpoint: suspensionData.checkpoint,
-              suspendData: suspensionData.suspendData,
-            }
-          : undefined,
-        events,
-        updatedAt: new Date(),
-      });
-      logger.trace(`Successfully stored suspension checkpoint for execution ${executionId}`);
-    } catch (error) {
-      logger.error(`Failed to save suspension state for execution ${executionId}:`, { error });
-    }
-  };
-
   // Create logger for this workflow with LoggerProxy for lazy evaluation
   const logger = new LoggerProxy({
     component: "workflow",
@@ -1057,8 +1012,7 @@ export function createWorkflow<
       context?: Record<string, unknown>;
     }> = [];
 
-    // Helper to emit event and collect for persistence
-    const emitAndCollectEvent = (event: {
+    const toStoredEvent = (event: {
       type: string;
       executionId: string;
       from: string;
@@ -1072,13 +1026,7 @@ export function createWorkflow<
       metadata?: Record<string, any>;
       error?: any;
     }) => {
-      // Emit to stream if available
-      if (streamController) {
-        streamController.emit(event as any);
-      }
-
-      // Collect for persistence (convert to storage format)
-      const collectedEvent = {
+      return {
         id: randomUUID(),
         type: event.type,
         name: event.from,
@@ -1091,7 +1039,11 @@ export function createWorkflow<
         metadata: event.metadata,
         context: event.context as Record<string, unknown> | undefined,
       };
-      collectedEvents.push(collectedEvent);
+    };
+
+    const emitAndCollectEvent = (event: Parameters<typeof toStoredEvent>[0]) => {
+      streamController?.emit(event as any);
+      collectedEvents.push(toStoredEvent(event));
     };
 
     // Get observability instance
@@ -1513,13 +1465,43 @@ export function createWorkflow<
           status: "running",
           context: Array.from(contextMap.entries()),
           workflowState: stateManager.state.workflowState,
-          events: collectedEvents,
+          events: [...collectedEvents],
           metadata: await mergeExecutionMetadata({
             ...(stateManager.state?.usage ? { usage: stateManager.state.usage } : {}),
             [VOLTAGENT_RESTART_CHECKPOINT_KEY]: restartCheckpoint,
           }),
           updatedAt: new Date(),
         });
+      };
+
+      const saveSuspensionState = async (events = collectedEvents) => {
+        const suspension = stateManager.state.suspension;
+        try {
+          await executionMemory.updateWorkflowState(executionId, {
+            status: "suspended",
+            workflowState: stateManager.state.workflowState,
+            suspension: suspension
+              ? {
+                  suspendedAt: suspension.suspendedAt,
+                  reason: suspension.reason,
+                  stepIndex: suspension.suspendedStepIndex,
+                  lastEventSequence: suspension.lastEventSequence,
+                  checkpoint: suspension.checkpoint,
+                  suspendData: suspension.suspendData,
+                }
+              : undefined,
+            events,
+            updatedAt: new Date(),
+          });
+          return undefined;
+        } catch (error) {
+          runLogger.error(`Failed to save suspension state for execution ${executionId}:`, {
+            error,
+          });
+          // The store may have committed before losing the acknowledgement. Leave its
+          // last checkpoint available to resume or restart, without a second write.
+          return { error };
+        }
       };
 
       const effectiveRetryConfig = options?.retryConfig ?? workflowRetryConfig;
@@ -1990,20 +1972,8 @@ export function createWorkflow<
             );
             stateManager.suspend(reason, checkpoint, index);
 
-            // Save suspension state to memory
-            const suspensionData = stateManager.state.suspension;
-            try {
-              await saveSuspensionState(
-                suspensionData,
-                executionId,
-                executionMemory,
-                runLogger,
-                collectedEvents,
-                stateManager.state.workflowState,
-              );
-            } catch (_) {
-              // Error already logged in saveSuspensionState, don't throw
-            }
+            const failure = await saveSuspensionState();
+            if (failure) return completeError(failure.error, { persist: false });
 
             // Update workflow execution status to suspended
             runLogger.trace(`Workflow execution suspended: ${executionId}`);
@@ -2132,11 +2102,6 @@ export function createWorkflow<
           ): Promise<WorkflowExecutionResult<RESULT_SCHEMA, RESUME_SCHEMA>> => {
             runLogger.debug(`Step ${index} suspended during execution`);
 
-            // End step span as suspended with reason
-            traceContext.endStepSpan(span, "suspended", {
-              suspensionReason,
-            });
-
             // Get suspend data if provided
             const suspendData = executionContext.context.get("suspendData");
 
@@ -2164,17 +2129,7 @@ export function createWorkflow<
               (suspensionMetadata as WorkflowSuspensionMetadata<any>).suspendData = suspendData;
             }
 
-            const stepData = executionContext.stepData.get(step.id);
-            if (stepData) {
-              stepData.output = stateManager.state.data;
-              stepData.status = "suspended";
-              stepData.error = null;
-            }
-
-            runLogger.debug(`Workflow suspended at step ${index}`, suspensionMetadata);
-
-            // Emit suspension event to stream
-            emitAndCollectEvent({
+            const event = {
               type: "workflow-suspended",
               executionId,
               from: step.name || step.id,
@@ -2189,7 +2144,27 @@ export function createWorkflow<
                 suspendData,
                 suspension: suspensionMetadata,
               },
-            });
+            } as const;
+            const failure = await saveSuspensionState([...collectedEvents, toStoredEvent(event)]);
+            const stepData = executionContext.stepData.get(step.id);
+            if (failure) {
+              const error =
+                failure.error instanceof Error ? failure.error : new Error(String(failure.error));
+              if (stepData) {
+                stepData.status = "error";
+                stepData.error = error;
+              }
+              traceContext.endStepSpan(span, "error", { error });
+              return completeError(failure.error, { persist: false });
+            }
+
+            if (stepData) {
+              stepData.output = stateManager.state.data;
+              stepData.status = "suspended";
+              stepData.error = null;
+            }
+            traceContext.endStepSpan(span, "suspended", { suspensionReason });
+            streamController?.emit(event);
 
             // Record suspension in trace
             traceContext.recordSuspension(
@@ -2204,20 +2179,6 @@ export function createWorkflow<
 
             // Ensure spans are flushed (critical for serverless environments)
             await safeFlushOnFinish(observability);
-
-            // Save suspension state to workflow's own Memory V2
-            try {
-              await saveSuspensionState(
-                suspensionMetadata,
-                executionId,
-                executionMemory,
-                runLogger,
-                collectedEvents,
-                stateManager.state.workflowState,
-              );
-            } catch (_) {
-              // Error already logged in saveSuspensionState, don't throw
-            }
 
             runLogger.trace(`Workflow execution suspended: ${executionContext.executionId}`);
 
@@ -2639,6 +2600,13 @@ export function createWorkflow<
           );
         }
 
+        return completeError(error);
+      }
+
+      async function completeError(
+        error: unknown,
+        { persist = true } = {},
+      ): Promise<WorkflowExecutionResult<RESULT_SCHEMA, RESUME_SCHEMA>> {
         // End trace with error
         traceContext.end("error", error as Error);
 
@@ -2668,23 +2636,24 @@ export function createWorkflow<
         if (stateManager.state.status !== "completed" && stateManager.state.status !== "failed") {
           stateManager.fail(error);
         }
-        // Persist error status to Memory V2 so /state reflects the failure
-        try {
-          await executionMemory.updateWorkflowState(executionId, {
-            status: "error",
-            workflowState: stateManager.state.workflowState,
-            events: collectedEvents,
-            // Store a lightweight error summary in metadata for debugging
-            metadata: await mergeExecutionMetadata({
-              ...(stateManager.state?.usage ? { usage: stateManager.state.usage } : {}),
-              errorMessage: error instanceof Error ? error.message : String(error),
-            }),
-            updatedAt: new Date(),
-          });
-        } catch (memoryError) {
-          runLogger.warn("Failed to update workflow state to error in Memory V2:", {
-            error: memoryError,
-          });
+        if (persist) {
+          try {
+            await executionMemory.updateWorkflowState(executionId, {
+              status: "error",
+              workflowState: stateManager.state.workflowState,
+              events: collectedEvents,
+              // Store a lightweight error summary in metadata for debugging
+              metadata: await mergeExecutionMetadata({
+                ...(stateManager.state?.usage ? { usage: stateManager.state.usage } : {}),
+                errorMessage: error instanceof Error ? error.message : String(error),
+              }),
+              updatedAt: new Date(),
+            });
+          } catch (memoryError) {
+            runLogger.warn("Failed to update workflow state to error in Memory V2:", {
+              error: memoryError,
+            });
+          }
         }
         await runTerminalHooks("error");
 

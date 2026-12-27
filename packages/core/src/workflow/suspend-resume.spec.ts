@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { Memory } from "../memory";
 import { InMemoryStorageAdapter } from "../memory/adapters/storage/in-memory";
@@ -748,6 +748,110 @@ describe.sequential("workflow suspend/resume functionality", () => {
 
     const storedState = await memory.getWorkflowState(executionId as string);
     expect(storedState?.status).toBe("cancelled");
+  });
+
+  describe("suspension checkpoint acknowledgement", () => {
+    const setup = (write: "reject" | "lost-ack" | "success") => {
+      const { memory } = createTestStores();
+      const failure = new Error("checkpoint unavailable");
+      const hooks = { onSuspend: vi.fn(), onError: vi.fn() };
+      const order: string[] = [];
+      const update = memory.updateWorkflowState.bind(memory);
+      vi.spyOn(memory, "updateWorkflowState").mockImplementation(async (executionId, changes) => {
+        if (changes.status !== "suspended") return update(executionId, changes);
+        if (write === "reject") throw failure;
+        await update(executionId, changes);
+        if (write === "lost-ack") throw failure;
+        order.push("ack");
+      });
+      const prepare = vi.fn(async () => 41);
+      const workflow = createWorkflow(
+        {
+          id: "durable-suspension",
+          name: "Durable suspension",
+          memory,
+          result: z.number(),
+          hooks,
+        },
+        andThen({ id: "prepare", execute: prepare }),
+        andThen({
+          id: "approve",
+          execute: async ({ data, suspend, resumeData }) => {
+            if (!resumeData) await suspend("approval");
+            return data + 1;
+          },
+        }),
+      );
+      registry.registerWorkflow(workflow);
+      return { workflow, memory, failure, hooks, prepare, order };
+    };
+
+    it("does not publish a rejected checkpoint and can restart at the pending step", async () => {
+      const { workflow, memory, failure, hooks, prepare } = setup("reject");
+      const stream = workflow.stream("start");
+      const events: string[] = [];
+      stream.watch((event) => {
+        events.push(event.type);
+      });
+      expect(await stream.status).toBe("error");
+      expect(await stream.error).toBe(failure);
+      expect(await stream.suspension).toBeUndefined();
+      expect(events).not.toContain("workflow-suspended");
+      expect(events.filter((type) => type === "workflow-error")).toHaveLength(1);
+      expect(hooks.onSuspend).not.toHaveBeenCalled();
+      expect(hooks.onError).toHaveBeenCalledOnce();
+      const context = hooks.onError.mock.calls[0]?.[0];
+      expect(context.suspension).toBeUndefined();
+      expect(context.steps.approve).toMatchObject({ status: "error", error: failure });
+      const stored = await memory.getWorkflowState(stream.executionId);
+      expect(stored?.status).toBe("running");
+      expect(stored?.events?.map((event) => event.type)).not.toContain("workflow-suspended");
+      expect(stored?.events?.map((event) => event.type)).not.toContain("workflow-error");
+      expect(stored?.events?.some((event) => event.from === "approve")).toBe(false);
+
+      vi.mocked(memory.updateWorkflowState).mockRestore();
+      const retried = await workflow.restart(stream.executionId);
+      expect(retried.status).toBe("suspended");
+      expect(prepare).toHaveBeenCalledOnce();
+    });
+
+    it("does not overwrite a committed suspension if the acknowledgement is lost", async () => {
+      const { workflow, memory, failure, prepare } = setup("lost-ack");
+      const result = await workflow.run("start");
+      expect(result.status).toBe("error");
+      expect(result.error).toBe(failure);
+      const stored = await memory.getWorkflowState(result.executionId);
+      expect(stored?.status).toBe("suspended");
+      expect(stored?.suspension?.stepIndex).toBe(1);
+      expect(stored?.events?.filter((event) => event.type === "workflow-suspended")).toHaveLength(
+        1,
+      );
+      const resumed = await registry.resumeSuspendedWorkflow(workflow.id, result.executionId, true);
+      expect(resumed?.result).toBe(42);
+      expect(prepare).toHaveBeenCalledOnce();
+    });
+
+    it("handles a rejected checkpoint requested before the first step", async () => {
+      const { workflow, failure, prepare } = setup("reject");
+      const controller = createSuspendController();
+      controller.suspend("before dispatch");
+      const result = await workflow.run("start", { suspendController: controller });
+      expect(result.status).toBe("error");
+      expect(result.error).toBe(failure);
+      expect(prepare).not.toHaveBeenCalled();
+    });
+
+    it("publishes the stream event only after the checkpoint write resolves", async () => {
+      const { workflow, hooks, order } = setup("success");
+      const stream = workflow.stream("start");
+      stream.watch((event) => {
+        if (event.type === "workflow-suspended") order.push("event");
+      });
+      expect(await stream.status).toBe("suspended");
+      expect(order).toEqual(["ack", "event"]);
+      expect(hooks.onSuspend).toHaveBeenCalledOnce();
+      expect(hooks.onError).not.toHaveBeenCalled();
+    });
   });
 
   it("should provide a working resume function on the execution result", async () => {
