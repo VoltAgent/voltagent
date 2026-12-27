@@ -103,12 +103,26 @@ export async function agentLookup(
   run: (tool: ReturnType<typeof fundingTool>) => Promise<unknown>,
 ) {
   let match: Review | undefined;
-  const tool = fundingTool(call, {
+  let failed = false;
+  // The source is fixed for this run. Concurrent calls share one public request.
+  let pending: ReturnType<Call> | undefined;
+  const checkedCall: Call = async (request) => {
+    try {
+      pending ??= Promise.resolve().then(() => call(request));
+      return await pending;
+    } catch (error) {
+      // The agent runtime can turn exceptions into ordinary tool results.
+      failed = true;
+      throw error;
+    }
+  };
+  const tool = fundingTool(checkedCall, {
     source,
     accept: (review) => {
       match = review;
     },
   });
   await run(tool);
+  if (!match && failed) throw new Error("Bitpont catalogue lookup failed");
   return match ?? { available: false };
 }

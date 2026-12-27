@@ -108,3 +108,40 @@ test("only an exact tool match can produce agent output, regardless of model tex
   assert.equal(calls, 1);
   assert.deepEqual(matched, await exercise("ethereum-usdc", { items: [route] }));
 });
+
+test("a transport failure that the agent catches still fails the lookup", async () => {
+  const offline = async () => {
+    throw new Error("Connection failed");
+  };
+  await assert.rejects(
+    agentLookup("ethereum-usdc", offline, async (tool) => {
+      assert.ok(tool.execute);
+      await assert.rejects(
+        Promise.resolve(tool.execute({ source: "ethereum-usdc" })),
+        /Connection failed/,
+      );
+    }),
+    /Bitpont catalogue lookup failed/,
+  );
+});
+
+test("parallel tool calls share one request and a fresh run can retry after failure", async () => {
+  let attempts = 0;
+  const retry = async () => {
+    if (++attempts === 1) throw new Error("Timeout");
+    return { content: { structuredContent: { state: "available", data: { items: [route] } } } };
+  };
+  const run = () =>
+    agentLookup("ethereum-usdc", retry, async (tool) => {
+      assert.ok(tool.execute);
+      await Promise.allSettled([
+        tool.execute({ source: "ethereum-usdc" }),
+        tool.execute({ source: "ethereum-usdc" }),
+      ]);
+    });
+  await assert.rejects(run(), /Bitpont catalogue lookup failed/);
+  assert.equal(attempts, 1);
+  const result = await run();
+  assert.equal(attempts, 2);
+  assert.deepEqual(result, await exercise("ethereum-usdc", { items: [route] }));
+});

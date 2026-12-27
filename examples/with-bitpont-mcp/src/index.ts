@@ -24,6 +24,7 @@ async function main() {
     const agent = new Agent({
       name: "Base USDC route lookup",
       model: "openai/gpt-4o-mini",
+      maxSteps: 1,
       instructions: "Call checkBaseUsdcRoute once with the requested source.",
       tools: [tool],
     });
