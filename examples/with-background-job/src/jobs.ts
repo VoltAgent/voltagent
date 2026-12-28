@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { isDeepStrictEqual } from "node:util";
 import type { Jobs } from "@primitivesystemsdev/sdk";
 import { createTool, createWorkflowChain } from "@voltagent/core";
 import { z } from "zod";
 
 const request = z.object({ requestId: z.string().uuid() });
-const decision = z.object({ approved: z.boolean() }).strict();
 const simulation = z
   .object({
     seed: z.number().int().min(1).max(2147483646),
@@ -13,6 +13,7 @@ const simulation = z
     trials: z.number().int().min(1).max(1000000),
   })
   .strict();
+const decision = request.extend({ input: simulation, approved: z.boolean() }).strict();
 const phase = z.enum(["waiting", "denied", "unknown", "accepted"]);
 
 // The SDK checks IDs synchronously when it builds a run URL.
@@ -71,15 +72,28 @@ export function backgroundJob(db: DatabaseSync, jobs: Jobs) {
         if (!row) throw new Error("Request unavailable");
         if (row.phase !== "waiting") return { phase: phase.parse(row.phase) };
         const input = simulation.parse({ seed: row.seed, stock: row.stock, trials: row.trials });
-        if (!resumeData)
-          return suspend("Approve one potentially billable inventory run?", { requestId, input });
-        const { approved } = decision.parse(resumeData);
+        const current = { requestId, input };
+        if (!resumeData) return suspend("Approve one potentially billable inventory run?", current);
+        const { approved, ...reviewed } = decision.parse(resumeData);
+        if (!isDeepStrictEqual(reviewed, current))
+          return suspend(
+            "Request changed. Review again before approving a potentially billable run.",
+            current,
+          );
         // Commit before sending. Another execution of this step cannot send a second POST.
         const claim = db
           .prepare(
-            "UPDATE simulations SET phase = ? WHERE id = ? AND owner = ? AND phase = 'waiting'",
+            `UPDATE simulations SET phase = ? WHERE id = ? AND owner = ? AND phase = 'waiting'
+             AND seed = ? AND stock = ? AND trials = ?`,
           )
-          .run(approved ? "unknown" : "denied", requestId, row.owner);
+          .run(
+            approved ? "unknown" : "denied",
+            requestId,
+            row.owner,
+            input.seed,
+            input.stock,
+            input.trials,
+          );
         if (!claim.changes || !approved)
           return { phase: phase.parse(lookup(requestId, state.userId)?.phase) };
 

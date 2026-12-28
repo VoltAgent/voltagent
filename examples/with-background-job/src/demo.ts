@@ -58,7 +58,8 @@ async function ask(saved: { requestId: string }) {
   assert.equal(posts.length, before);
   const suspension = pending.suspension;
   assert.ok(suspension);
-  assert.deepEqual(suspension.suspendData, { ...saved, input });
+  const reviewed = structuredClone(suspension.suspendData);
+  assert.deepEqual(reviewed, { ...saved, input });
   return (approved: boolean) =>
     submit.run(saved, {
       ...owner,
@@ -66,7 +67,7 @@ async function ask(saved: { requestId: string }) {
         executionId: pending.executionId,
         checkpoint: suspension.checkpoint,
         resumeStepIndex: suspension.suspendedStepIndex,
-        resumeData: { approved },
+        resumeData: { ...reviewed, approved },
       },
     });
 }
@@ -75,6 +76,14 @@ try {
   const denied = prepare(owner.userId, input);
   const decline = await ask(denied);
   assert.deepEqual((await decline(false)).result, { phase: "denied" });
+  assert.equal(posts.length, 0);
+
+  const changed = prepare(owner.userId, input);
+  const stale = await ask(changed);
+  db.prepare("UPDATE simulations SET stock = stock + 1 WHERE id = ?").run(changed.requestId);
+  const again = await stale(true);
+  assert.equal(again.status, "suspended");
+  assert.deepEqual(again.suspension?.suspendData, { ...changed, input: { ...input, stock: 301 } });
   assert.equal(posts.length, 0);
 
   const saved = prepare(owner.userId, input);
