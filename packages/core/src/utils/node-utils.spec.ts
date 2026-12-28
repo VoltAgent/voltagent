@@ -214,4 +214,69 @@ describe("node-utils", () => {
       stepName: "parallel_0",
     });
   });
+
+  it("stamps the format version when a non-func step name looks like a legacy parallel index", () => {
+    expect(
+      extractWorkflowStepInfo(
+        createWorkflowStepNodeId("parallel-all", 3, "order-flow", { stepName: "parallel_0" }),
+      ),
+    ).toEqual({
+      stepType: "parallel-all",
+      stepIndex: 3,
+      workflowId: "order-flow",
+      stepName: "parallel_0",
+    });
+    expect(
+      extractWorkflowStepInfo(
+        createWorkflowStepNodeId("parallel-race", 2, "order-flow", { stepName: "parallel_12" }),
+      ),
+    ).toEqual({
+      stepType: "parallel-race",
+      stepIndex: 2,
+      workflowId: "order-flow",
+      stepName: "parallel_12",
+    });
+    expect(
+      createWorkflowStepNodeId("parallel-all", 3, "order-flow", { stepName: "parallel_0" }),
+    ).toBe("workflow_parallel_all_step_v3_parallel-all_3_order-flow_parallel_0");
+    expect(
+      extractWorkflowStepInfo(
+        createWorkflowStepNodeId("parallel-all", 3, "order-flow", { stepId: "parallel_0" }),
+      ),
+    ).toEqual({
+      stepType: "parallel-all",
+      stepIndex: 3,
+      workflowId: "order-flow",
+      stepName: "parallel_0",
+    });
+  });
+
+  it("round-trips marker-prefixed step names on non-func step types", () => {
+    const stepTypes = ["parallel-all", "parallel-race", "tap", "conditional-when"] as const;
+    for (const stepType of stepTypes) {
+      for (const stepName of ["v3l_writer", "v3p_1", "v3l_v3p_1"]) {
+        expect(
+          extractWorkflowStepInfo(
+            createWorkflowStepNodeId(stepType, 1, "order-flow", { stepName }),
+          ),
+        ).toEqual({
+          stepType,
+          stepIndex: 1,
+          workflowId: "order-flow",
+          stepName,
+        });
+      }
+    }
+  });
+
+  it("keeps parsing legacy unversioned parallel indexes", () => {
+    expect(
+      extractWorkflowStepInfo("workflow_parallel_all_step_parallel-all_3_order-flow_parallel_0"),
+    ).toEqual({
+      stepType: "parallel-all",
+      stepIndex: 3,
+      workflowId: "order-flow",
+      parallelIndex: 0,
+    });
+  });
 });

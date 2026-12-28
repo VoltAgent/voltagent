@@ -89,6 +89,7 @@ const FORMAT_V3 = "v3";
 const PARALLEL_INDEX_MARKER = "v3p_";
 const LITERAL_MARKER = "v3l_";
 const PARALLEL_INDEX_PATTERN = /^v3p_(\d+)$/;
+const LEGACY_PARALLEL_PATTERN = /^parallel_\d+$/;
 
 const hasStepMarker = (identifier: string): boolean =>
   identifier.startsWith(PARALLEL_INDEX_MARKER) || identifier.startsWith(LITERAL_MARKER);
@@ -130,8 +131,16 @@ export const createWorkflowStepNodeId = (
   // drop it, and an optional identifier that repeats the base is still part of the step.
   // An identifier that carries a suffix marker stamps the ID with the format version, placed
   // before the escape marker and the step type, outside every user-controlled field.
+  // An identifier also stamps the ID when its literal value would be misread under the
+  // rules for unversioned IDs: a "parallel_<n>" literal on a step type whose unversioned
+  // form reads that suffix as a legacy parallel index.
+  const needsFormatVersion = (identifier: string): boolean =>
+    hasStepMarker(identifier) ||
+    (stepType !== "agent" &&
+      stepType !== "func" &&
+      LEGACY_PARALLEL_PATTERN.test(identifier));
   const withIdentifier = (identifier: string): string => {
-    const version = hasStepMarker(identifier) ? `${FORMAT_V3}_` : "";
+    const version = needsFormatVersion(identifier) ? `${FORMAT_V3}_` : "";
     return `${nodeType}_${version}${baseIdentifier}_${identifier}`;
   };
 
@@ -248,7 +257,7 @@ export const extractWorkflowStepInfo = (
 
         if (stepType === "agent") {
           (result as any).agentId = value;
-        } else if (stepType === "func") {
+        } else {
           (result as any).stepName = value;
         }
       }
