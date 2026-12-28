@@ -79,6 +79,21 @@ export type WorkflowStepType =
   | "branch"
   | "map";
 
+// A parallel index carries a marker of its own because a literal stepName or agentId can read
+// like one ("parallel_0"). A literal value that starts with either marker is prefixed with the
+// literal marker, so the suffix of an ID always parses back to the value it was built from.
+const PARALLEL_INDEX_MARKER = "v3p_";
+const LITERAL_MARKER = "v3l_";
+const PARALLEL_INDEX_PATTERN = /^v3p_(\d+)$/;
+
+const encodeStepIdentifier = (value: string): string =>
+  value.startsWith(PARALLEL_INDEX_MARKER) || value.startsWith(LITERAL_MARKER)
+    ? `${LITERAL_MARKER}${value}`
+    : value;
+
+const decodeStepIdentifier = (value: string): string =>
+  value.startsWith(LITERAL_MARKER) ? value.slice(LITERAL_MARKER.length) : value;
+
 /**
  * Create a workflow step node ID with consistent pattern
  * @param stepType Type of workflow step
@@ -106,21 +121,25 @@ export const createWorkflowStepNodeId = (
   const escaped = workflowId.includes("_");
   const workflowPart = escaped ? workflowId.replace(/%/g, "%25").replace(/_/g, "%5F") : workflowId;
   const baseIdentifier = `${escaped ? "v2_" : ""}${stepType}_${stepIndex}_${workflowPart}`;
+  // The identifier is appended even when it equals the base: createNodeId's owner dedupe would
+  // drop it, and an optional identifier that repeats the base is still part of the step.
+  const withIdentifier = (identifier: string): string =>
+    `${nodeType}_${baseIdentifier}_${identifier}`;
 
   // Add specific identifiers based on step type and options
   if (stepType === "agent" && options?.agentId) {
-    return createNodeId(nodeType, baseIdentifier, options.agentId);
+    return withIdentifier(encodeStepIdentifier(options.agentId));
   }
   if (options?.parallelIndex !== undefined) {
-    return createNodeId(nodeType, baseIdentifier, `parallel_${options.parallelIndex}`);
+    return withIdentifier(`${PARALLEL_INDEX_MARKER}${options.parallelIndex}`);
   }
   if (options?.stepName) {
     // ✅ FIXED: stepName can be used for ALL step types (func, conditional-when, etc.)
-    return createNodeId(nodeType, baseIdentifier, options.stepName);
+    return withIdentifier(encodeStepIdentifier(options.stepName));
   }
   if (options?.stepId) {
     // ❌ stepId should be last fallback only
-    return createNodeId(nodeType, baseIdentifier, options.stepId);
+    return withIdentifier(encodeStepIdentifier(options.stepId));
   }
 
   return createNodeId(nodeType, baseIdentifier);
@@ -204,15 +223,23 @@ export const extractWorkflowStepInfo = (
   // Extract additional identifiers
   if (rest.length > 0) {
     const identifier = rest.join("_");
+    const parallelMatch = PARALLEL_INDEX_PATTERN.exec(identifier);
 
-    if (stepType === "agent") {
-      (result as any).agentId = identifier;
-    } else if (stepType === "func") {
-      (result as any).stepName = identifier;
-    } else if (identifier.startsWith("parallel_")) {
-      const parallelIndex = Number.parseInt(identifier.replace("parallel_", ""));
-      if (!Number.isNaN(parallelIndex)) {
-        (result as any).parallelIndex = parallelIndex;
+    if (parallelMatch) {
+      (result as any).parallelIndex = Number.parseInt(parallelMatch[1], 10);
+    } else {
+      const value = decodeStepIdentifier(identifier);
+
+      if (stepType === "agent") {
+        (result as any).agentId = value;
+      } else if (stepType === "func") {
+        (result as any).stepName = value;
+      } else if (value.startsWith("parallel_")) {
+        // IDs written before parallel indexes had their own marker
+        const parallelIndex = Number.parseInt(value.replace("parallel_", ""));
+        if (!Number.isNaN(parallelIndex)) {
+          (result as any).parallelIndex = parallelIndex;
+        }
       }
     }
   }

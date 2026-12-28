@@ -61,4 +61,79 @@ describe("node-utils", () => {
       parallelIndex: 1,
     });
   });
+
+  it("keeps an optional identifier that repeats the encoded base", () => {
+    const agentId = "v2_agent_0_order%5Fflow";
+    expect(
+      extractWorkflowStepInfo(createWorkflowStepNodeId("agent", 0, "order_flow", { agentId })),
+    ).toEqual({ stepType: "agent", stepIndex: 0, workflowId: "order_flow", agentId });
+
+    const stepName = "v2_func_3_order%5Fflow";
+    expect(
+      extractWorkflowStepInfo(createWorkflowStepNodeId("func", 3, "order_flow", { stepName })),
+    ).toEqual({ stepType: "func", stepIndex: 3, workflowId: "order_flow", stepName });
+
+    const stepId = "v2_workflow_1_order%5Fflow";
+    expect(createWorkflowStepNodeId("workflow", 1, "order_flow", { stepId })).toBe(
+      `workflow_workflow_step_${stepId}_${stepId}`,
+    );
+  });
+
+  it("keeps a parallel index apart from identifiers that look like one", () => {
+    expect(
+      extractWorkflowStepInfo(
+        createWorkflowStepNodeId("func", 3, "order-flow", { parallelIndex: 0 }),
+      ),
+    ).toEqual({ stepType: "func", stepIndex: 3, workflowId: "order-flow", parallelIndex: 0 });
+
+    expect(
+      extractWorkflowStepInfo(
+        createWorkflowStepNodeId("func", 3, "order-flow", { stepName: "parallel_0" }),
+      ),
+    ).toEqual({
+      stepType: "func",
+      stepIndex: 3,
+      workflowId: "order-flow",
+      stepName: "parallel_0",
+    });
+
+    expect(
+      extractWorkflowStepInfo(
+        createWorkflowStepNodeId("agent", 0, "order-flow", { agentId: "parallel_writer" }),
+      ),
+    ).toEqual({
+      stepType: "agent",
+      stepIndex: 0,
+      workflowId: "order-flow",
+      agentId: "parallel_writer",
+    });
+  });
+
+  it("round-trips identifiers that start with a marker", () => {
+    const stepName = "v3p_1";
+    const agentId = "v3l_writer";
+    expect(
+      extractWorkflowStepInfo(createWorkflowStepNodeId("func", 1, "order-flow", { stepName })),
+    ).toEqual({ stepType: "func", stepIndex: 1, workflowId: "order-flow", stepName });
+    expect(
+      extractWorkflowStepInfo(createWorkflowStepNodeId("agent", 1, "order-flow", { agentId })),
+    ).toEqual({ stepType: "agent", stepIndex: 1, workflowId: "order-flow", agentId });
+  });
+
+  it("still reads IDs written before parallel indexes had a marker", () => {
+    expect(
+      extractWorkflowStepInfo("workflow_parallel_all_step_parallel-all_3_order-flow_parallel_1"),
+    ).toEqual({
+      stepType: "parallel-all",
+      stepIndex: 3,
+      workflowId: "order-flow",
+      parallelIndex: 1,
+    });
+    expect(extractWorkflowStepInfo("workflow_func_step_func_3_order-flow_parallel_0")).toEqual({
+      stepType: "func",
+      stepIndex: 3,
+      workflowId: "order-flow",
+      stepName: "parallel_0",
+    });
+  });
 });
