@@ -1,0 +1,25 @@
+{
+  "name": "voltagent-example-with-background-job",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/VoltAgent/voltagent.git",
+    "directory": "examples/with-background-job"
+  },
+  "scripts": {
+    "dev": "node src/demo.ts",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@primitivesystemsdev/sdk": "0.2.0",
+    "@voltagent/core": "^2.11.1",
+    "ai": "^6.0.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.2.1",
+    "typescript": "^5.8.2"
+  }
+}
