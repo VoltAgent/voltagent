@@ -109,6 +109,21 @@ describe("node-utils", () => {
     });
   });
 
+  it("stamps the format version only on IDs that carry a suffix marker", () => {
+    expect(createWorkflowStepNodeId("func", 3, "order-flow", { parallelIndex: 0 })).toBe(
+      "workflow_func_step_v3_func_3_order-flow_v3p_0",
+    );
+    expect(createWorkflowStepNodeId("func", 1, "order-flow", { stepName: "v3p_1" })).toBe(
+      "workflow_func_step_v3_func_1_order-flow_v3l_v3p_1",
+    );
+    expect(createWorkflowStepNodeId("agent", 1, "order_flow", { agentId: "v3l_writer" })).toBe(
+      "workflow_agent_step_v3_v2_agent_1_order%5Fflow_v3l_v3l_writer",
+    );
+    expect(createWorkflowStepNodeId("agent", 0, "order-flow", { agentId: "writer" })).toBe(
+      "workflow_agent_step_agent_0_order-flow_writer",
+    );
+  });
+
   it("round-trips identifiers that start with a marker", () => {
     const stepName = "v3p_1";
     const agentId = "v3l_writer";
@@ -118,6 +133,69 @@ describe("node-utils", () => {
     expect(
       extractWorkflowStepInfo(createWorkflowStepNodeId("agent", 1, "order-flow", { agentId })),
     ).toEqual({ stepType: "agent", stepIndex: 1, workflowId: "order-flow", agentId });
+  });
+
+  it("round-trips marker-prefixed identifiers for every step shape", () => {
+    for (const workflowId of ["order-flow", "order_flow"]) {
+      for (const value of ["v3p_1", "v3l_writer", "v3l_v3p_1", "v3_v2_writer", "parallel_0"]) {
+        const agent = createWorkflowStepNodeId("agent", 0, workflowId, { agentId: value });
+        expect(extractWorkflowStepInfo(agent)).toEqual({
+          stepType: "agent",
+          stepIndex: 0,
+          workflowId,
+          agentId: value,
+        });
+        const func = createWorkflowStepNodeId("func", 1, workflowId, { stepName: value });
+        expect(extractWorkflowStepInfo(func)).toEqual({
+          stepType: "func",
+          stepIndex: 1,
+          workflowId,
+          stepName: value,
+        });
+      }
+      const stepId = createWorkflowStepNodeId("func", 2, workflowId, { stepId: "v3l_id" });
+      expect(extractWorkflowStepInfo(stepId)).toEqual({
+        stepType: "func",
+        stepIndex: 2,
+        workflowId,
+        stepName: "v3l_id",
+      });
+      expect(
+        extractWorkflowStepInfo(
+          createWorkflowStepNodeId("parallel-race", 4, workflowId, { parallelIndex: 7 }),
+        ),
+      ).toEqual({ stepType: "parallel-race", stepIndex: 4, workflowId, parallelIndex: 7 });
+    }
+  });
+
+  it("keeps a legacy ID with a marker-looking identifier literal", () => {
+    expect(extractWorkflowStepInfo("workflow_agent_step_agent_0_order-flow_v3p_1")).toEqual({
+      stepType: "agent",
+      stepIndex: 0,
+      workflowId: "order-flow",
+      agentId: "v3p_1",
+    });
+    expect(extractWorkflowStepInfo("workflow_func_step_func_3_order-flow_v3l_writer")).toEqual({
+      stepType: "func",
+      stepIndex: 3,
+      workflowId: "order-flow",
+      stepName: "v3l_writer",
+    });
+    const escaped = "workflow_agent_step_v2_agent_0_order%5Fflow_v3l_writer";
+    expect(extractWorkflowStepInfo(escaped)).toEqual({
+      stepType: "agent",
+      stepIndex: 0,
+      workflowId: "order_flow",
+      agentId: "v3l_writer",
+    });
+    expect(
+      extractWorkflowStepInfo("workflow_parallel_all_step_parallel-all_3_order-flow_parallel_2"),
+    ).toEqual({
+      stepType: "parallel-all",
+      stepIndex: 3,
+      workflowId: "order-flow",
+      parallelIndex: 2,
+    });
   });
 
   it("still reads IDs written before parallel indexes had a marker", () => {
