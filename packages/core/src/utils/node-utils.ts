@@ -139,10 +139,15 @@ export const createWorkflowStepNodeId = (
     (stepType !== "agent" &&
       stepType !== "func" &&
       LEGACY_PARALLEL_PATTERN.test(identifier));
-  const withIdentifier = (identifier: string): string => {
-    const version = needsFormatVersion(identifier) ? `${FORMAT_V3}_` : "";
+  const withIdentifier = (identifier: string, forceVersion = false): string => {
+    const version = forceVersion || needsFormatVersion(identifier) ? `${FORMAT_V3}_` : "";
     return `${nodeType}_${version}${baseIdentifier}_${identifier}`;
   };
+
+  // Unversioned IDs read a stepName only on func steps ("agent" reads it as agentId, and any
+  // other step type reads only a legacy "parallel_<n>" index), so on every other step type a
+  // step name is preserved only when the ID carries the format version.
+  const versionsStepName = stepType !== "agent" && stepType !== "func";
 
   // Add specific identifiers based on step type and options
   if (stepType === "agent" && options?.agentId) {
@@ -153,7 +158,7 @@ export const createWorkflowStepNodeId = (
   }
   if (options?.stepName) {
     // ✅ FIXED: stepName can be used for ALL step types (func, conditional-when, etc.)
-    return withIdentifier(encodeStepIdentifier(options.stepName));
+    return withIdentifier(encodeStepIdentifier(options.stepName), versionsStepName);
   }
   if (options?.stepId) {
     // ❌ stepId should be last fallback only

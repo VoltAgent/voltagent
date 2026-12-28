@@ -269,6 +269,44 @@ describe("node-utils", () => {
     }
   });
 
+  it("round-trips plain and parallel-looking step names on non-func step types", () => {
+    const stepTypes = [
+      "tap",
+      "parallel-all",
+      "parallel-race",
+      "conditional-when",
+      "workflow",
+      "sleep",
+      "sleep-until",
+      "foreach",
+      "loop",
+      "branch",
+      "map",
+    ] as const;
+    for (const workflowId of ["order-flow", "order_flow"]) {
+      for (const stepType of stepTypes) {
+        for (const stepName of ["writer", "parallel_writer", "parallel_1_draft"]) {
+          expect(
+            extractWorkflowStepInfo(
+              createWorkflowStepNodeId(stepType, 1, workflowId, { stepName }),
+            ),
+          ).toEqual({
+            stepType,
+            stepIndex: 1,
+            workflowId,
+            stepName,
+          });
+        }
+      }
+    }
+    expect(createWorkflowStepNodeId("tap", 1, "order-flow", { stepName: "writer" })).toBe(
+      "workflow_tap_step_v3_tap_1_order-flow_writer",
+    );
+    expect(
+      createWorkflowStepNodeId("parallel-all", 2, "order-flow", { stepName: "parallel_1_draft" }),
+    ).toBe("workflow_parallel_all_step_v3_parallel-all_2_order-flow_parallel_1_draft");
+  });
+
   it("keeps parsing legacy unversioned parallel indexes", () => {
     expect(
       extractWorkflowStepInfo("workflow_parallel_all_step_parallel-all_3_order-flow_parallel_0"),
