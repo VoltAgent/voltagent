@@ -5,7 +5,7 @@
 export type DetectedFormat = "markdown" | "html" | "json" | "latex" | "code" | "table" | "text";
 
 const htmlTag =
-  /<(html|body|head|div|span|p|h[1-6]|section|article|main|nav|table|ul|ol|li)[^>]*>/i;
+  /<(html|body|head|header|div|span|p|pre|picture|progress|param|h[1-6]|section|article|main|nav|table|ul|ol|li|link)(?=[\s/>])[^>]*>/i;
 const markdownSignals = [
   /^#{1,6}\s+/m,
   /^(\*|-|\+|\d+\.)\s+/m,
