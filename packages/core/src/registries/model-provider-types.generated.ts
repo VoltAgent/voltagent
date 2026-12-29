@@ -488,6 +488,15 @@ export type ProviderModelsMap = {
     "zai-org/GLM-4.6",
     "zai-org/GLM-4.7",
   ];
+  readonly bf16: readonly [
+    "deepseek/deepseek-v4.1-flash-uncensored",
+    "deepseek/deepseek-v4.1-flash-uncensored-fast",
+    "moonshotai/kimi-k3.1-pro-uncensored",
+    "qwen/qwen4-35b-a3b-uncensored",
+    "zai-org/glm-5.3-flash-uncensored",
+    "zai-org/glm-5.3-uncensored",
+    "zai-org/glm-5.4-uncensored",
+  ];
   readonly cerebras: readonly [
     "gpt-oss-120b",
     "qwen-3-235b-a22b-instruct-2507",

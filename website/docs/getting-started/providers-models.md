@@ -231,11 +231,12 @@ These providers are created and maintained by the open-source community:
 
 For providers that follow the OpenAI API specification:
 
-| Provider                      | Documentation                                                             | Description                    |
-| ----------------------------- | ------------------------------------------------------------------------- | ------------------------------ |
-| **LM Studio**                 | [Docs](https://ai-sdk.dev/providers/openai-compatible-providers/lmstudio) | Local model execution with GUI |
-| **Baseten**                   | [Docs](https://ai-sdk.dev/providers/openai-compatible-providers/baseten)  | Model deployment platform      |
-| **Any OpenAI-compatible API** | [Docs](https://ai-sdk.dev/providers/openai-compatible-providers)          | Custom endpoints               |
+| Provider                      | Documentation                                                                   | Description                                  |
+| ----------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------- |
+| **LM Studio**                 | [Docs](https://ai-sdk.dev/providers/openai-compatible-providers/lmstudio)       | Local model execution with GUI               |
+| **Baseten**                   | [Docs](https://ai-sdk.dev/providers/openai-compatible-providers/baseten)        | Model deployment platform                    |
+| **bf16.ai**                   | [Docs](/models-docs/providers/bf16) ([API keys](https://bf16.ai/docs/api-keys)) | OpenAI-compatible API for open-weight models |
+| **Any OpenAI-compatible API** | [Docs](https://ai-sdk.dev/providers/openai-compatible-providers)                | Custom endpoints                             |
 
 ## Model Capabilities
 
@@ -339,6 +340,9 @@ GOOGLE_GENERATIVE_AI_API_KEY=your-key
 
 # Groq
 GROQ_API_KEY=your-key
+
+# bf16.ai
+BF16_API_KEY=your-key
 
 # And so on...
 ```
