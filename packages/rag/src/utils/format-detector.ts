@@ -4,8 +4,9 @@
  */
 export type DetectedFormat = "markdown" | "html" | "json" | "latex" | "code" | "table" | "text";
 
+// Keep matching longer tag names like <path> and <profile-card>, but exclude email autolinks.
 const htmlTag =
-  /<(html|body|head|header|div|span|p|pre|picture|progress|param|h[1-6]|section|article|main|nav|table|ul|ol|li|link)(?:\s[^>]*)?\/?>/i;
+  /<(html|body|head|div|span|p|h[1-6]|section|article|main|nav|table|ul|ol|li)[\w.-]*(?:\s[^>]*)?\/?>/i;
 const markdownSignals = [
   /^#{1,6}\s+/m,
   /^(\*|-|\+|\d+\.)\s+/m,
