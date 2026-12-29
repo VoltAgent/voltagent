@@ -35,7 +35,7 @@ function normalizeHtml(html: string): string {
     "h6",
     "br",
   ];
-  const blockRegex = new RegExp(`</?(${blockTags.join("|")})[^>]*>`, "gi");
+  const blockRegex = new RegExp(`^</?(?:${blockTags.join("|")})(?=[\\s/>])`, "i");
   const entityMap: Record<string, string> = {
     "&nbsp;": " ",
     "&amp;": "&",
@@ -45,10 +45,14 @@ function normalizeHtml(html: string): string {
     "&#39;": "'",
   };
 
-  let text = html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "");
-  text = text.replace(blockRegex, "\n");
-  text = text.replace(/<br\s*\/?>/gi, "\n");
-  text = text.replace(/<[^>]+>/g, "");
+  // Consume comments, raw text and tags in source order. A comment marker in
+  // a quoted attribute or script must not hide the text after that element.
+  const attributes = String.raw`(?:[^<>"']|"[^"]*"|'[^']*')*`;
+  const markup = new RegExp(
+    String.raw`<!--[\s\S]*?--!?>|<(script|style)(?=[\s/>])${attributes}>[\s\S]*?<\/\1\s*>|<[!?/a-z]${attributes}>`,
+    "gi",
+  );
+  let text = html.replace(markup, (match) => (blockRegex.test(match) ? "\n" : ""));
   // Decode common named entities
   Object.entries(entityMap).forEach(([k, v]) => {
     text = text.replace(new RegExp(k, "g"), v);
