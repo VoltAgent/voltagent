@@ -3,9 +3,12 @@ import { chunkByStrategy } from "../document/transformers";
 import { detectFormat } from "../utils/format-detector";
 
 describe("detectFormat", () => {
-  it.each(["paul", "saul", "p"])("detects Markdown containing <%s@example.com>", (name) => {
-    expect(detectFormat(`# Contact\n\nEmail <${name}@example.com>`)).toBe("markdown");
-  });
+  it.each(["paul", "saul", "p", "p/foo"])(
+    "detects Markdown containing <%s@example.com>",
+    (name) => {
+      expect(detectFormat(`# Contact\n\nEmail <${name}@example.com>`)).toBe("markdown");
+    },
+  );
 
   it.each(["<p>", '<p class="intro">', "<p/>", "<pre>", "<header>", "<link>"])(
     "recognizes the HTML tag %s",
@@ -29,10 +32,13 @@ describe("detectFormat", () => {
 });
 
 describe("chunkByStrategy auto", () => {
-  it("preserves Markdown email autolinks that start with an HTML tag name", () => {
-    const chunks = chunkByStrategy("auto", "# Contact\n\nEmail <paul@example.com>");
-    expect(chunks.map((chunk) => chunk.content).join("\n")).toContain("<paul@example.com>");
-  });
+  it.each(["<paul@example.com>", "<p/foo@example.com>"])(
+    "preserves Markdown email autolink %s",
+    (link) => {
+      const chunks = chunkByStrategy("auto", `# Contact\n\nEmail ${link}`);
+      expect(chunks.map((chunk) => chunk.content).join("\n")).toContain(link);
+    },
+  );
 
   it("routes a top-level JSON array to the JSON chunker", () => {
     const chunks = chunkByStrategy("auto", '[{"name":"alice"},{"name":"bob"}]');
