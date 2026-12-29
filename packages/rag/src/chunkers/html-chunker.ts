@@ -46,6 +46,7 @@ function normalizeHtml(html: string): string {
   };
 
   let text = html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "");
+  text = text.replace(/<!--[\s\S]*?-->/g, "");
   text = text.replace(blockRegex, "\n");
   text = text.replace(/<br\s*\/?>/gi, "\n");
   text = text.replace(/<[^>]+>/g, "");
