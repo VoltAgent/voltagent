@@ -1,6 +1,6 @@
 import type { CallToolResult, Tool as MCPTool } from "@modelcontextprotocol/sdk/types.js";
 import type { OperationContext, Tool } from "@voltagent/core";
-import { safeStringify } from "@voltagent/internal/utils";
+import { isPlainObject, safeStringify } from "@voltagent/internal/utils";
 import { type ElicitationRequestHandler, createStubOperationContext } from "../constants";
 import { toJsonSchema } from "../utils/json-schema";
 
@@ -49,13 +49,24 @@ async function executeTool(
   const result = await tool.execute(args as Record<string, unknown>, operationContext);
   const text = typeof result === "string" ? result : safeStringify(result, { indentation: 2 });
 
+  const content = [{ type: "text" as const, text }];
+  if (!tool.outputSchema) {
+    return { content };
+  }
+
+  // Use the same snapshot for both formats so cycles never reach the transport.
+  try {
+    const snapshot: unknown = typeof result === "string" ? undefined : JSON.parse(text);
+    if (isPlainObject(snapshot)) {
+      return { content, structuredContent: snapshot };
+    }
+  } catch {
+    // safeStringify returns diagnostic text when serialization fails.
+  }
+
   return {
-    content: [
-      {
-        type: "text",
-        text,
-      },
-    ],
+    isError: true,
+    content: [{ type: "text", text: "Tool output could not be serialized as a JSON object." }],
   };
 }
 

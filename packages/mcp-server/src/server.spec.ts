@@ -42,12 +42,36 @@ function createMcpServer(httpTransportOptions?: MCPStreamableHTTPTransportOption
     parameters: z.object({ message: z.string() }),
     execute: async ({ message }) => ({ echoed: message }),
   });
+  const quote = createTool({
+    name: "quote",
+    description: "Look up a price.",
+    parameters: z.object({ symbol: z.string() }),
+    outputSchema: z.object({ symbol: z.string(), price: z.number() }),
+    execute: async ({ symbol }) => ({ symbol, price: 12.5 }),
+  });
+  class Snapshot {
+    payload = 42;
+  }
+  const snapshot = createTool({
+    name: "snapshot",
+    description: "Returns a value that needs JSON normalization.",
+    parameters: z.object({ kind: z.string() }),
+    outputSchema: z.unknown(),
+    execute: async ({ kind }) => {
+      if (kind === "instance") return new Snapshot();
+      if (kind === "string") return '{"payload":42}';
+      if (kind === "bigint") return { payload: BigInt(42) };
+      const payload: Record<string, unknown> = {};
+      payload.self = payload;
+      return { payload };
+    },
+  });
   const server = new MCPServer({
     name: "VoltAgent Test MCP Server",
     version: "1.0.0",
     protocols: { http: true, sse: false, stdio: false },
     httpTransportOptions,
-    tools: { echo },
+    tools: { echo, quote, snapshot },
   });
 
   server.initialize({
@@ -138,6 +162,7 @@ describe("MCPServer Streamable HTTP", () => {
     expect(listed.tools.map((tool) => tool.name)).toContain("echo");
 
     const result = await client.callTool({ name: "echo", arguments: { message: "hello" } });
+    expect(result.structuredContent).toBeUndefined();
     const text = result.content.find((item) => item.type === "text");
     expect(text?.type === "text" ? JSON.parse(text.text) : undefined).toEqual({ echoed: "hello" });
 
@@ -150,6 +175,57 @@ describe("MCPServer Streamable HTTP", () => {
     expect(records.every((record) => record.requestSessionId === undefined)).toBe(true);
     expect(records.every((record) => record.responseSessionId === undefined)).toBe(true);
   });
+
+  it("returns structured and text results for a tool advertising an output schema", async () => {
+    const { url } = await exposeHttpServer(createMcpServer());
+    const { client } = await connectClient(url);
+
+    const { tools } = await client.listTools();
+    expect(tools.find((tool) => tool.name === "quote")?.outputSchema).toBeDefined();
+
+    const result = await client.callTool({ name: "quote", arguments: { symbol: "ACME" } });
+    expect(result.structuredContent).toEqual({ symbol: "ACME", price: 12.5 });
+    const text = result.content.find((item) => item.type === "text");
+    expect(text?.type === "text" ? JSON.parse(text.text) : undefined).toEqual(
+      result.structuredContent,
+    );
+  });
+
+  it("uses the same JSON snapshot for structured and text results with cycles", async () => {
+    const { url } = await exposeHttpServer(createMcpServer());
+    const { client } = await connectClient(url);
+    await client.listTools();
+
+    const result = await client.callTool({ name: "snapshot", arguments: { kind: "cycle" } });
+    expect(result.structuredContent).toEqual({ payload: { self: "[Circular]" } });
+    const text = result.content.find((item) => item.type === "text");
+    expect(text?.type === "text" ? JSON.parse(text.text) : undefined).toEqual(
+      result.structuredContent,
+    );
+  });
+
+  it("returns the JSON object of a class instance as structured content", async () => {
+    const { url } = await exposeHttpServer(createMcpServer());
+    const { client } = await connectClient(url);
+    await client.listTools();
+
+    const result = await client.callTool({ name: "snapshot", arguments: { kind: "instance" } });
+    expect(result.structuredContent).toEqual({ payload: 42 });
+  });
+
+  it.each(["bigint", "string"])(
+    "returns a tool error when a %s result cannot provide a JSON object",
+    async (kind) => {
+      const { url } = await exposeHttpServer(createMcpServer());
+      const { client } = await connectClient(url);
+      await client.listTools();
+
+      const result = await client.callTool({ name: "snapshot", arguments: { kind } });
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toBeUndefined();
+      expect(result.content).toEqual([{ type: "text", text: expect.stringContaining("JSON") }]);
+    },
+  );
 
   it("treats an explicitly undefined sessionIdGenerator as stateless", async () => {
     const mcpServer = createMcpServer();

@@ -20,6 +20,10 @@ pnpm build --filter @voltagent/mcp-server
 
 When an agent is exposed through MCP, its `purpose` field is used as the MCP tool description. Provide a concise, user-facing explanation in `purpose` so MCP clients display helpful copy. If `purpose` is empty, the adapter falls back to the agent instructions.
 
+## Tool results
+
+When a tool declares an object `outputSchema`, the server sends the same JSON object as text and as `structuredContent`. Circular references become `"[Circular]"` in both. If serialization fails or the result does not serialize to an object, the server returns a tool error. A string containing JSON is still a string. Tools without an output schema continue to return text only.
+
 ## Streamable HTTP
 
 `startHTTP` supports stateless Streamable HTTP requests while keeping stateful sessions as the default. For horizontally scaled or serverless deployments, enable `serverless` so each request uses a fresh MCP server and transport instance without issuing an `mcp-session-id`:
