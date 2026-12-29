@@ -42,22 +42,22 @@ function normalizeHtml(html: string): string {
     "&lt;": "<",
     "&gt;": ">",
     "&quot;": '"',
-    "&#39;": "'",
   };
 
   let text = html.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, "");
   text = text.replace(blockRegex, "\n");
   text = text.replace(/<br\s*\/?>/gi, "\n");
   text = text.replace(/<[^>]+>/g, "");
-  // Decode common named entities
-  Object.entries(entityMap).forEach(([k, v]) => {
-    text = text.replace(new RegExp(k, "g"), v);
+  // Decode in one pass so replacement text is not interpreted as another entity.
+  text = text.replace(/&(?:nbsp|amp|lt|gt|quot|#\d+|#x[0-9a-fA-F]+);/g, (entity) => {
+    if (entity.startsWith("&#x")) {
+      return String.fromCharCode(Number.parseInt(entity.slice(3, -1), 16));
+    }
+    if (entity.startsWith("&#")) {
+      return String.fromCharCode(Number(entity.slice(2, -1)));
+    }
+    return entityMap[entity] ?? entity;
   });
-  // Decode numeric entities
-  text = text.replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
-  text = text.replace(/&#x([0-9a-fA-F]+);/g, (_, code) =>
-    String.fromCharCode(Number.parseInt(code, 16)),
-  );
   text = text.replace(/\s+\n/g, "\n").replace(/\n\s+/g, "\n");
   return text.trim();
 }
