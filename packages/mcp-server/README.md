@@ -22,7 +22,7 @@ When an agent is exposed through MCP, its `purpose` field is used as the MCP too
 
 ## Tool results
 
-When a tool declares an object `outputSchema` and returns a plain object, the server sends that object in `structuredContent` alongside its JSON text. Tools without an output schema continue to return text only.
+When a tool declares an object `outputSchema` and returns a plain object, the server sends the same JSON representation as text and as `structuredContent`. Circular references become `"[Circular]"` in both. If the result cannot be serialized as a JSON object, the tool returns an error. Tools without an output schema continue to return text only.
 
 ## Streamable HTTP
 

@@ -49,14 +49,24 @@ async function executeTool(
   const result = await tool.execute(args as Record<string, unknown>, operationContext);
   const text = typeof result === "string" ? result : safeStringify(result, { indentation: 2 });
 
+  const content = [{ type: "text" as const, text }];
+  if (!tool.outputSchema || !isPlainObject(result)) {
+    return { content };
+  }
+
+  // Use the same snapshot for both formats so cycles never reach the transport.
+  try {
+    const snapshot: unknown = JSON.parse(text);
+    if (isPlainObject(snapshot)) {
+      return { content, structuredContent: snapshot };
+    }
+  } catch {
+    // safeStringify returns diagnostic text when serialization fails.
+  }
+
   return {
-    ...(tool.outputSchema && isPlainObject(result) ? { structuredContent: result } : {}),
-    content: [
-      {
-        type: "text",
-        text,
-      },
-    ],
+    isError: true,
+    content: [{ type: "text", text: "Tool output could not be serialized as a JSON object." }],
   };
 }
 
