@@ -18,4 +18,10 @@ describe("HtmlChunker", () => {
     expect(chunks[0]?.content).toContain("Tom & Jerry");
     expect(chunks.every((c) => !c.content.includes("alert(1)"))).toBe(true);
   });
+
+  it("keeps commented-out markup out of the indexed text", () => {
+    const html = "<p>Before<!--\n<strong>Old instructions</strong>\n--> and after</p>";
+    const chunks = new HtmlChunker().chunk(html);
+    expect(chunks.map((chunk) => chunk.content)).toEqual(["Before and after"]);
+  });
 });
