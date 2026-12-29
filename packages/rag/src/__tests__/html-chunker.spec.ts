@@ -24,4 +24,19 @@ describe("HtmlChunker", () => {
     const chunks = new HtmlChunker().chunk(html);
     expect(chunks.map((chunk) => chunk.content)).toEqual(["Before and after"]);
   });
+
+  it.each([
+    ['<p title="<!--">Visible</p><!-- remove -->tail', "Visible\ntail"],
+    [
+      "Before<!-- <script> -->visible<script>hidden</script><!-- next -->after",
+      "Beforevisibleafter",
+    ],
+    ["Before<!-- <b>hidden</b> --!>after", "Beforeafter"],
+    [
+      'Before<script>const marker = "<!--";</script>visible<!-- remove -->after',
+      "Beforevisibleafter",
+    ],
+  ])("respects comment boundaries in %s", (html, expected) => {
+    expect(new HtmlChunker().chunk(html).map((chunk) => chunk.content)).toEqual([expected]);
+  });
 });
