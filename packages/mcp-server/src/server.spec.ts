@@ -49,13 +49,18 @@ function createMcpServer(httpTransportOptions?: MCPStreamableHTTPTransportOption
     outputSchema: z.object({ symbol: z.string(), price: z.number() }),
     execute: async ({ symbol }) => ({ symbol, price: 12.5 }),
   });
+  class Snapshot {
+    payload = 42;
+  }
   const snapshot = createTool({
     name: "snapshot",
     description: "Returns a value that needs JSON normalization.",
-    parameters: z.object({ circular: z.boolean() }),
-    outputSchema: z.object({ payload: z.any() }),
-    execute: async ({ circular }) => {
-      if (!circular) return { payload: BigInt(42) };
+    parameters: z.object({ kind: z.string() }),
+    outputSchema: z.unknown(),
+    execute: async ({ kind }) => {
+      if (kind === "instance") return new Snapshot();
+      if (kind === "string") return '{"payload":42}';
+      if (kind === "bigint") return { payload: BigInt(42) };
       const payload: Record<string, unknown> = {};
       payload.self = payload;
       return { payload };
@@ -191,7 +196,7 @@ describe("MCPServer Streamable HTTP", () => {
     const { client } = await connectClient(url);
     await client.listTools();
 
-    const result = await client.callTool({ name: "snapshot", arguments: { circular: true } });
+    const result = await client.callTool({ name: "snapshot", arguments: { kind: "cycle" } });
     expect(result.structuredContent).toEqual({ payload: { self: "[Circular]" } });
     const text = result.content.find((item) => item.type === "text");
     expect(text?.type === "text" ? JSON.parse(text.text) : undefined).toEqual(
@@ -199,16 +204,28 @@ describe("MCPServer Streamable HTTP", () => {
     );
   });
 
-  it("returns a tool error when a BigInt prevents creating a JSON snapshot", async () => {
+  it("returns the JSON object of a class instance as structured content", async () => {
     const { url } = await exposeHttpServer(createMcpServer());
     const { client } = await connectClient(url);
     await client.listTools();
 
-    const result = await client.callTool({ name: "snapshot", arguments: { circular: false } });
-    expect(result.isError).toBe(true);
-    expect(result.structuredContent).toBeUndefined();
-    expect(result.content).toEqual([{ type: "text", text: expect.stringContaining("JSON") }]);
+    const result = await client.callTool({ name: "snapshot", arguments: { kind: "instance" } });
+    expect(result.structuredContent).toEqual({ payload: 42 });
   });
+
+  it.each(["bigint", "string"])(
+    "returns a tool error when a %s result cannot provide a JSON object",
+    async (kind) => {
+      const { url } = await exposeHttpServer(createMcpServer());
+      const { client } = await connectClient(url);
+      await client.listTools();
+
+      const result = await client.callTool({ name: "snapshot", arguments: { kind } });
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent).toBeUndefined();
+      expect(result.content).toEqual([{ type: "text", text: expect.stringContaining("JSON") }]);
+    },
+  );
 
   it("treats an explicitly undefined sessionIdGenerator as stateless", async () => {
     const mcpServer = createMcpServer();

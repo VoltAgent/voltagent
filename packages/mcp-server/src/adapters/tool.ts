@@ -50,13 +50,13 @@ async function executeTool(
   const text = typeof result === "string" ? result : safeStringify(result, { indentation: 2 });
 
   const content = [{ type: "text" as const, text }];
-  if (!tool.outputSchema || !isPlainObject(result)) {
+  if (!tool.outputSchema) {
     return { content };
   }
 
   // Use the same snapshot for both formats so cycles never reach the transport.
   try {
-    const snapshot: unknown = JSON.parse(text);
+    const snapshot: unknown = typeof result === "string" ? undefined : JSON.parse(text);
     if (isPlainObject(snapshot)) {
       return { content, structuredContent: snapshot };
     }
