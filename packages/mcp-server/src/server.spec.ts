@@ -42,12 +42,19 @@ function createMcpServer(httpTransportOptions?: MCPStreamableHTTPTransportOption
     parameters: z.object({ message: z.string() }),
     execute: async ({ message }) => ({ echoed: message }),
   });
+  const quote = createTool({
+    name: "quote",
+    description: "Look up a price.",
+    parameters: z.object({ symbol: z.string() }),
+    outputSchema: z.object({ symbol: z.string(), price: z.number() }),
+    execute: async ({ symbol }) => ({ symbol, price: 12.5 }),
+  });
   const server = new MCPServer({
     name: "VoltAgent Test MCP Server",
     version: "1.0.0",
     protocols: { http: true, sse: false, stdio: false },
     httpTransportOptions,
-    tools: { echo },
+    tools: { echo, quote },
   });
 
   server.initialize({
@@ -138,6 +145,7 @@ describe("MCPServer Streamable HTTP", () => {
     expect(listed.tools.map((tool) => tool.name)).toContain("echo");
 
     const result = await client.callTool({ name: "echo", arguments: { message: "hello" } });
+    expect(result.structuredContent).toBeUndefined();
     const text = result.content.find((item) => item.type === "text");
     expect(text?.type === "text" ? JSON.parse(text.text) : undefined).toEqual({ echoed: "hello" });
 
@@ -149,6 +157,21 @@ describe("MCPServer Streamable HTTP", () => {
     expect(records.every((record, index) => record.instanceIndex === index % 2)).toBe(true);
     expect(records.every((record) => record.requestSessionId === undefined)).toBe(true);
     expect(records.every((record) => record.responseSessionId === undefined)).toBe(true);
+  });
+
+  it("returns structured and text results for a tool advertising an output schema", async () => {
+    const { url } = await exposeHttpServer(createMcpServer());
+    const { client } = await connectClient(url);
+
+    const { tools } = await client.listTools();
+    expect(tools.find((tool) => tool.name === "quote")?.outputSchema).toBeDefined();
+
+    const result = await client.callTool({ name: "quote", arguments: { symbol: "ACME" } });
+    expect(result.structuredContent).toEqual({ symbol: "ACME", price: 12.5 });
+    const text = result.content.find((item) => item.type === "text");
+    expect(text?.type === "text" ? JSON.parse(text.text) : undefined).toEqual(
+      result.structuredContent,
+    );
   });
 
   it("treats an explicitly undefined sessionIdGenerator as stateless", async () => {

@@ -1,6 +1,6 @@
 import type { CallToolResult, Tool as MCPTool } from "@modelcontextprotocol/sdk/types.js";
 import type { OperationContext, Tool } from "@voltagent/core";
-import { safeStringify } from "@voltagent/internal/utils";
+import { isPlainObject, safeStringify } from "@voltagent/internal/utils";
 import { type ElicitationRequestHandler, createStubOperationContext } from "../constants";
 import { toJsonSchema } from "../utils/json-schema";
 
@@ -50,6 +50,7 @@ async function executeTool(
   const text = typeof result === "string" ? result : safeStringify(result, { indentation: 2 });
 
   return {
+    ...(tool.outputSchema && isPlainObject(result) ? { structuredContent: result } : {}),
     content: [
       {
         type: "text",
