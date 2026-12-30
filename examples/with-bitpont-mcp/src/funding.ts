@@ -31,6 +31,12 @@ type Call = (request: {
 // VoltAgent wraps the full MCP CallToolResult in content. Only use structured
 // catalogue fields and never forward tool text or an arbitrary remote URL.
 const errorReply = z.object({ isError: z.literal(true) });
+
+function assertSuccessfulContent(content: unknown): asserts content is Record<string, unknown> {
+  if (errorReply.safeParse(content).success) {
+    throw new Error("Bitpont catalogue lookup failed");
+  }
+}
 const reply = z.object({
   isError: z.literal(false).optional(),
   structuredContent: z.object({
@@ -85,9 +91,7 @@ export function fundingTool(
       let content: unknown;
       try {
         content = (await call(request)).content;
-        if (errorReply.safeParse(content).success) {
-          throw new Error("Bitpont catalogue lookup failed");
-        }
+        assertSuccessfulContent(content);
       } catch (error) {
         // Agent runtimes can catch tool errors and continue generating text.
         selection?.fail();
@@ -126,7 +130,14 @@ export async function agentLookup(
   // The source is fixed for this run. Concurrent calls share one public request.
   let pending: ReturnType<Call> | undefined;
   const callOnce: Call = (request) => {
-    pending ??= Promise.resolve().then(() => call(request));
+    pending ??= Promise.resolve()
+      .then(() => call(request))
+      .then((response) => {
+        // Validate the MCP envelope before VoltAgent can convert a tool error
+        // into a normal tool result during agent execution.
+        assertSuccessfulContent(response.content);
+        return response;
+      });
     return pending;
   };
   const tool = fundingTool(callOnce, {
