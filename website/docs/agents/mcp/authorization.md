@@ -262,6 +262,10 @@ The context is converted to a `Map` and passed to your `can` function.
 
 ## Examples
 
+### Read-only email tools
+
+The [Atomic Mail inbox example](https://github.com/VoltAgent/voltagent/tree/main/examples/with-atomic-mail) uses the same allowlist for discovery and execution. An agent can search email and read messages, but it cannot send replies. Any new server tools stay unavailable until you explicitly allow them.
+
 ### Role-Based Access
 
 ```typescript

@@ -1,0 +1,30 @@
+{
+  "name": "voltagent-example-with-atomic-mail",
+  "dependencies": {
+    "@voltagent/core": "^2.11.1",
+    "ai": "^6.0.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.2.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.2.4"
+  },
+  "keywords": ["agent", "atomic-mail", "email", "mcp", "voltagent"],
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/VoltAgent/voltagent.git",
+    "directory": "examples/with-atomic-mail"
+  },
+  "scripts": {
+    "build": "tsc",
+    "check:inbox": "tsx --env-file=.env src/index.ts --check",
+    "dev": "tsx --env-file=.env src/index.ts",
+    "start": "node --env-file=.env dist/index.js",
+    "test": "vitest run"
+  },
+  "type": "module"
+}
