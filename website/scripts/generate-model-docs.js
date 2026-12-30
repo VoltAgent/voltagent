@@ -126,17 +126,19 @@ const parseExtraRegistry = (source) => {
   return parsed;
 };
 
+const unescapeStringLiteral = (value) => value.replace(/\\(['"\\])/g, "$1");
+
 const parseProviderModels = (source) => {
   const providerRegex =
-    /readonly\s+(?:["']([^"']+)["']|([A-Za-z0-9_$-]+)):\s+readonly\s+\[([\s\S]*?)\];/g;
+    /readonly\s+(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([A-Za-z0-9_$-]+)):\s+readonly\s+\[([\s\S]*?)\];/g;
   const modelRegex = /(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')/g;
   const map = {};
   for (const match of source.matchAll(providerRegex)) {
-    const providerId = match[1] ?? match[2];
-    const block = match[3];
+    const providerId = unescapeStringLiteral(match[1] ?? match[2] ?? match[3]);
+    const block = match[4];
     const models = [];
     for (const modelMatch of block.matchAll(modelRegex)) {
-      models.push(modelMatch[1] ?? modelMatch[2]);
+      models.push(unescapeStringLiteral(modelMatch[1] ?? modelMatch[2]));
     }
     map[providerId] = models;
   }
@@ -425,12 +427,22 @@ const envNoteByProvider = {
   "google-vertex": vertexExpressNote,
 };
 
+const ollamaBaseUrlNote =
+  "The model router uses Ollama's default local endpoint; pass a configured `createOllama` model directly to override it.";
+
+const baseUrlNoteByProvider = {
+  ollama: ollamaBaseUrlNote,
+};
+
 const buildProviderDoc = (providerId, entry, models) => {
   const name = entry?.name ?? providerId;
   const docLink = entry?.doc ? `- ${entry.doc}` : "- Not available.";
   const envBlock = formatEnvList(entry?.env);
   const baseUrlEnv = `${providerId.toUpperCase().replace(/-/g, "_")}_BASE_URL`;
   const baseUrl = entry?.api && entry.api.trim().length > 0 ? `\`${entry.api}\`` : "Not listed.";
+  const baseUrlNote =
+    baseUrlNoteByProvider[providerId] ??
+    `You can override the base URL by setting \`${baseUrlEnv}\`.`;
   const usesOpenAICompatible = entry?.npm === "@ai-sdk/openai-compatible";
   const providerPackage = entry?.npm ? `\`${entry.npm}\`` : "Not listed.";
   const fallbackModel = models?.[0];
@@ -477,7 +489,7 @@ ${usesOpenAICompatible ? "This provider uses the OpenAI-compatible adapter." : "
 
 ${baseUrl}
 
-You can override the base URL by setting \`${baseUrlEnv}\`.
+${baseUrlNote}
 
 ## Provider docs
 

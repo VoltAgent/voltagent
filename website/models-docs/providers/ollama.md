@@ -32,7 +32,7 @@ None listed.
 
 Not listed.
 
-You can override the base URL by setting `OLLAMA_BASE_URL`.
+The model router uses Ollama's default local endpoint; pass a configured `createOllama` model directly to override it.
 
 ## Provider docs
 
