@@ -131,6 +131,7 @@ Create a multi-agent research workflow where different AI agents collaborate to 
 - [RAG Chatbot](./with-rag-chatbot) — A conversational bot grounded in your documents with citations.
 - [Retrieval](./with-retrieval) — Minimal retrieval helpers demonstrating the retriever API.
 - [VoltOps Retrieval](./with-voltops-retrieval) — Use VoltOps Knowledge Bases as a retriever via @voltagent/core.
+- [SearchApi](./with-searchapi) — Research agent that answers with sources from Google Search and Google News.
 - [Sub‑agents](./with-subagents) — Supervisor orchestrates focused sub‑agents to divide tasks.
 - [Supabase](./with-supabase) — Use Supabase auth/database in tools and server endpoints.
 - [Tavily Search](./with-tavily-search) — Augment answers with web results from Tavily.
