@@ -8,6 +8,10 @@ const registryPath = path.join(
   repoRoot,
   "packages/core/src/registries/model-provider-registry.generated.ts",
 );
+const extraRegistryPath = path.join(
+  repoRoot,
+  "packages/core/src/registries/model-provider-registry.ts",
+);
 const modelsPath = path.join(
   repoRoot,
   "packages/core/src/registries/model-provider-types.generated.ts",
@@ -16,6 +20,72 @@ const docsRoot = path.join(repoRoot, "website/models-docs");
 const providersDir = path.join(docsRoot, "providers");
 
 const readFile = (filePath) => fs.readFileSync(filePath, "utf8");
+
+const extractBalancedLiteral = (source, startIndex, openChar, closeChar) => {
+  let depth = 0;
+  let quote = null;
+  let inLineComment = false;
+  let inBlockComment = false;
+
+  for (let i = startIndex; i < source.length; i += 1) {
+    const ch = source[i];
+    const next = source[i + 1];
+
+    if (inLineComment) {
+      if (ch === "\n") {
+        inLineComment = false;
+      }
+      continue;
+    }
+
+    if (inBlockComment) {
+      if (ch === "*" && next === "/") {
+        inBlockComment = false;
+        i += 1;
+      }
+      continue;
+    }
+
+    if (quote) {
+      if (ch === "\\") {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+
+    if (ch === "/" && next === "/") {
+      inLineComment = true;
+      i += 1;
+      continue;
+    }
+
+    if (ch === "/" && next === "*") {
+      inBlockComment = true;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+
+    if (ch === openChar) {
+      depth += 1;
+    } else if (ch === closeChar) {
+      depth -= 1;
+      if (depth === 0) {
+        return source.slice(startIndex, i + 1);
+      }
+    }
+  }
+
+  return null;
+};
 
 const parseRegistry = (source) => {
   const marker = "MODEL_PROVIDER_REGISTRY";
@@ -32,16 +102,43 @@ const parseRegistry = (source) => {
   return new Function(`return ${objectLiteral};`)();
 };
 
+const parseExtraRegistry = (source) => {
+  const declaration = source.match(/\b(?:export\s+)?const\s+EXTRA_PROVIDER_REGISTRY\b/);
+  if (!declaration || declaration.index === undefined) {
+    return [];
+  }
+  const equalsIndex = source.indexOf("=", declaration.index + declaration[0].length);
+  if (equalsIndex === -1) {
+    throw new Error("Unable to locate EXTRA_PROVIDER_REGISTRY assignment.");
+  }
+  const bracketStart = source.indexOf("[", equalsIndex);
+  if (bracketStart === -1) {
+    throw new Error("Unable to locate EXTRA_PROVIDER_REGISTRY array.");
+  }
+  const arrayLiteral = extractBalancedLiteral(source, bracketStart, "[", "]");
+  if (!arrayLiteral) {
+    throw new Error("Unable to parse EXTRA_PROVIDER_REGISTRY array.");
+  }
+  const parsed = new Function(`return ${arrayLiteral};`)();
+  if (!Array.isArray(parsed)) {
+    throw new Error("EXTRA_PROVIDER_REGISTRY must evaluate to an array.");
+  }
+  return parsed;
+};
+
+const unescapeStringLiteral = (value) => value.replace(/\\(['"\\])/g, "$1");
+
 const parseProviderModels = (source) => {
-  const providerRegex = /readonly\s+'([^']+)':\s+readonly\s+\[\n([\s\S]*?)\n\s*\];/g;
-  const modelRegex = /'([^']+)'/g;
+  const providerRegex =
+    /readonly\s+(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([A-Za-z0-9_$-]+)):\s+readonly\s+\[([\s\S]*?)\];/g;
+  const modelRegex = /(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')/g;
   const map = {};
   for (const match of source.matchAll(providerRegex)) {
-    const providerId = match[1];
-    const block = match[2];
+    const providerId = unescapeStringLiteral(match[1] ?? match[2] ?? match[3]);
+    const block = match[4];
     const models = [];
     for (const modelMatch of block.matchAll(modelRegex)) {
-      models.push(modelMatch[1]);
+      models.push(unescapeStringLiteral(modelMatch[1] ?? modelMatch[2]));
     }
     map[providerId] = models;
   }
@@ -330,12 +427,22 @@ const envNoteByProvider = {
   "google-vertex": vertexExpressNote,
 };
 
+const ollamaBaseUrlNote =
+  "The model router uses Ollama's default local endpoint; pass a configured `createOllama` model directly to override it.";
+
+const baseUrlNoteByProvider = {
+  ollama: ollamaBaseUrlNote,
+};
+
 const buildProviderDoc = (providerId, entry, models) => {
   const name = entry?.name ?? providerId;
   const docLink = entry?.doc ? `- ${entry.doc}` : "- Not available.";
   const envBlock = formatEnvList(entry?.env);
   const baseUrlEnv = `${providerId.toUpperCase().replace(/-/g, "_")}_BASE_URL`;
   const baseUrl = entry?.api && entry.api.trim().length > 0 ? `\`${entry.api}\`` : "Not listed.";
+  const baseUrlNote =
+    baseUrlNoteByProvider[providerId] ??
+    `You can override the base URL by setting \`${baseUrlEnv}\`.`;
   const usesOpenAICompatible = entry?.npm === "@ai-sdk/openai-compatible";
   const providerPackage = entry?.npm ? `\`${entry.npm}\`` : "Not listed.";
   const fallbackModel = models?.[0];
@@ -382,7 +489,7 @@ ${usesOpenAICompatible ? "This provider uses the OpenAI-compatible adapter." : "
 
 ${baseUrl}
 
-You can override the base URL by setting \`${baseUrlEnv}\`.
+${baseUrlNote}
 
 ## Provider docs
 
@@ -394,11 +501,24 @@ ${formatModelList(models)}
 `;
 };
 
+const isManuallyMaintainedDoc = (filePath) =>
+  fs.existsSync(filePath) && !readFile(filePath).includes(autoGeneratedNotice);
+
 const main = () => {
   const registrySource = readFile(registryPath);
+  const extraRegistrySource = readFile(extraRegistryPath);
   const modelsSource = readFile(modelsPath);
 
-  const registry = parseRegistry(registrySource);
+  const registry = { ...parseRegistry(registrySource) };
+  for (const entry of parseExtraRegistry(extraRegistrySource)) {
+    if (entry && typeof entry.id === "string" && entry.id.trim().length > 0) {
+      const normalizedId = entry.id.trim().toLowerCase();
+      registry[normalizedId] = {
+        ...entry,
+        id: normalizedId,
+      };
+    }
+  }
   const providerModels = parseProviderModels(modelsSource);
   const providerIds = Object.keys(registry).sort((a, b) => a.localeCompare(b));
   const providerCount = providerIds.length;
@@ -420,10 +540,14 @@ const main = () => {
   );
 
   for (const providerId of providerIds) {
+    const providerDocPath = path.join(providersDir, `${providerId}.md`);
+    if (isManuallyMaintainedDoc(providerDocPath)) {
+      continue;
+    }
     const entry = registry[providerId];
     const models = providerModels[providerId] ?? [];
     const content = buildProviderDoc(providerId, entry, models);
-    fs.writeFileSync(path.join(providersDir, `${providerId}.md`), content, "utf8");
+    fs.writeFileSync(providerDocPath, content, "utf8");
   }
 
   // eslint-disable-next-line no-console

@@ -160,6 +160,14 @@ const EXTRA_PROVIDER_REGISTRY: ModelProviderRegistryEntry[] = [
     env: ["MINIMAX_API_KEY"],
     doc: "https://platform.minimaxi.com/docs/api-reference/api-overview",
   },
+  {
+    id: "bf16",
+    name: "bf16.ai",
+    npm: "@ai-sdk/openai-compatible",
+    api: "https://api.bf16.ai/v1",
+    env: ["BF16_API_KEY"],
+    doc: "https://bf16.ai/docs/api-keys",
+  },
 ];
 
 // EXTRA entries first so they take precedence over auto-generated entries
