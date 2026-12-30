@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, mock, test } from "node:test";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { searchNewsTool, searchWebTool } from "./tools.js";
 
 const image = "data:image/png;base64,iVBORw0KGgo=";
@@ -18,7 +17,7 @@ const search_metadata = { status: "Success" };
 
 /** Answers every request with this body instead of calling SearchApi. */
 const reply = (body: unknown, status = 200) =>
-  mock.method(globalThis, "fetch", async () => Response.json(body, { status }));
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(body, { status }));
 
 const searchWeb = (abortSignal?: AbortSignal) =>
   searchWebTool.execute?.(
@@ -31,7 +30,7 @@ beforeEach(() => {
   process.env.SEARCHAPI_API_KEY = " test-key\n";
 });
 afterEach(() => {
-  mock.restoreAll();
+  vi.restoreAllMocks();
 });
 
 test("sends the request and returns only the fields the agent needs", async () => {
@@ -43,14 +42,13 @@ test("sends the request and returns only the fields the agent needs", async () =
 
     const output = await tool.execute?.({ query: "voltagent", timePeriod: "last_week" });
 
-    const [url, init] = request.mock.calls[0].arguments;
-    assert.equal(
-      String(url),
+    const [url, init] = request.mock.lastCall ?? [];
+    expect(String(url)).toBe(
       `https://www.searchapi.io/api/v1/search?engine=${engine}&q=voltagent&time_period=last_week`,
     );
-    assert.deepEqual(init?.headers, { Authorization: "Bearer test-key" });
+    expect(init?.headers).toStrictEqual({ Authorization: "Bearer test-key" });
     // The images of the row are not in the output, so they never reach the model.
-    assert.deepEqual(output, {
+    expect(output).toStrictEqual({
       results: [
         {
           title: "VoltAgent",
@@ -72,7 +70,7 @@ test("keeps a result that has only a link and skips one without a usable link", 
       { ...row, link: "about:blank" },
     ],
   });
-  assert.deepEqual(await searchWeb(), {
+  expect(await searchWeb()).toStrictEqual({
     results: [
       { title: row.link, url: row.link, site: undefined, date: undefined, snippet: undefined },
     ],
@@ -81,7 +79,7 @@ test("keeps a result that has only a link and skips one without a usable link", 
 
 test("returns an empty list when nothing matches", async () => {
   reply({ search_metadata, error: "Google didn't return any results." });
-  assert.deepEqual(await searchWeb(), { results: [] });
+  expect(await searchWeb()).toStrictEqual({ results: [] });
 });
 
 test("returns a short reason when the search fails", async () => {
@@ -95,33 +93,35 @@ test("returns a short reason when the search fails", async () => {
   ];
   for (const [body, status, error] of failures) {
     reply(body, status);
-    assert.deepEqual(await searchWeb(), { error });
+    expect(await searchWeb()).toStrictEqual({ error });
   }
 });
 
 test("stops a search that is cancelled or takes too long", async () => {
   const stopped: unknown[] = [];
-  mock.method(globalThis, "fetch", async (_url: URL, init: RequestInit) => {
-    stopped.push(init.signal?.aborted);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    stopped.push(init?.signal?.aborted);
     throw new Error("stopped");
   });
-  assert.deepEqual(await searchWeb(AbortSignal.abort()), { error: "The search was cancelled." });
+  expect(await searchWeb(AbortSignal.abort())).toStrictEqual({
+    error: "The search was cancelled.",
+  });
 
-  mock.method(AbortSignal, "timeout", () => AbortSignal.abort());
-  assert.deepEqual(await searchWeb(), { error: "SearchApi did not answer within 30 seconds." });
-  assert.deepEqual(stopped, [true, true]);
+  vi.spyOn(AbortSignal, "timeout").mockImplementation(() => AbortSignal.abort());
+  expect(await searchWeb()).toStrictEqual({ error: "SearchApi did not answer within 30 seconds." });
+  expect(stopped).toStrictEqual([true, true]);
 });
 
 test("makes no request without a usable key or a query", async () => {
   const request = reply({});
   process.env.SEARCHAPI_API_KEY = " ";
-  assert.deepEqual(await searchWeb(), {
+  expect(await searchWeb()).toStrictEqual({
     error: "SEARCHAPI_API_KEY is not set. Add it to .env and restart the example.",
   });
   process.env.SEARCHAPI_API_KEY = "two words";
-  assert.deepEqual(await searchWeb(), {
+  expect(await searchWeb()).toStrictEqual({
     error: "SEARCHAPI_API_KEY has characters that an API key can't have. Check .env.",
   });
-  assert.equal(request.mock.callCount(), 0);
-  assert.equal(searchWebTool.parameters.safeParse({ query: " " }).success, false);
+  expect(request).not.toHaveBeenCalled();
+  expect(searchWebTool.parameters.safeParse({ query: " " }).success).toBe(false);
 });
