@@ -44,11 +44,18 @@ describe("bf16.ai provider registry", () => {
     createOpenAICompatibleCalls = [];
     requestedModelIds = [];
     (globalThis as Record<string, unknown>).___voltagent_model_provider_registry = undefined;
-    process.env = { ...originalEnv, NODE_ENV: "production" };
+    process.env = {
+      ...Object.fromEntries(
+        Object.entries(originalEnv).filter(
+          ([key]) => key !== "BF16_API_KEY" && key !== "BF16_BASE_URL",
+        ),
+      ),
+      NODE_ENV: "production",
+    };
   });
 
   afterEach(() => {
-    process.env = originalEnv;
+    process.env = { ...originalEnv };
     (globalThis as Record<string, unknown>).___voltagent_model_provider_registry = undefined;
   });
 
@@ -93,10 +100,6 @@ describe("bf16.ai provider registry", () => {
   });
 
   it("should throw if BF16_API_KEY is not set", async () => {
-    process.env = Object.fromEntries(
-      Object.entries(process.env).filter(([key]) => key !== "BF16_API_KEY"),
-    );
-
     const { ModelProviderRegistry } = await import("./model-provider-registry");
     const registry = ModelProviderRegistry.getInstance();
 
