@@ -61,7 +61,7 @@ Understanding the purpose of each package helps in directing your contributions 
 
 ### Cloning the Repository
 
-Fork the VoltAgent repository (link-to-your-repo/fork) and clone your fork:
+[Fork the VoltAgent repository](https://github.com/VoltAgent/voltagent/fork) and clone your fork:
 
 ```sh
 git clone https://github.com/<your-github-username>/VoltAgent.git # Replace with your fork
@@ -215,7 +215,7 @@ Fixes #789
 ### Creating a Pull Request
 
 1. Push your changes (including the changeset file) to your forked repository.
-2. Create a Pull Request against the `main` branch of the main VoltAgent repository (link-to-your-repo).
+2. Create a pull request against the `main` branch of the [VoltAgent repository](https://github.com/VoltAgent/voltagent).
 3. Ensure your PR title and description are clear. Reference any related issues.
 4. CI checks (linting, tests, commitlint, changeset validation) will run automatically. Please address any failures.
 5. Maintainers will review your PR. Be responsive to feedback.
