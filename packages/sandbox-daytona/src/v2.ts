@@ -22,6 +22,7 @@ import {
   SandboxTerminalStateError,
   SandboxWakingError,
   ServiceUnavailableError,
+  type WaitOptions,
   type WaitResult,
 } from "@daytona/sdk/v2";
 import {
@@ -164,11 +165,8 @@ const sendStdin = async (handle: ProcessHandle, stdin?: string): Promise<void> =
 /** Resolves to `undefined` as soon as `signal` aborts. `action` goes on without the caller. */
 const untilAborted = async <T>(
   action: () => Promise<T>,
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ): Promise<T | undefined> => {
-  if (!signal) {
-    return await action();
-  }
   if (signal.aborted) {
     return undefined;
   }
@@ -292,7 +290,6 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     try {
       const sandbox = await this.requestSandbox(v2, image, options, deadline);
       this.ownedId = sandbox.id;
-      this.throwIfDestroyed();
       if (sandbox.state !== "started") {
         await this.startSandbox(sandbox, deadline);
       }
@@ -316,13 +313,14 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     deadline = this.startDeadline(),
   ): Promise<void> {
     const secondsLeft = () => Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
+    const waitFor = async (until: WaitOptions["until"]) => {
+      this.throwIfDestroyed();
+      await sandbox.wait({ until, timeoutSeconds: secondsLeft() + CLIENT_MARGIN_SECONDS });
+    };
 
     await sandbox.refreshData();
     if (sandbox.state === "stopping" || sandbox.state === "pausing") {
-      await sandbox.wait({
-        until: ["started", "stopped", "paused"],
-        timeoutSeconds: secondsLeft() + CLIENT_MARGIN_SECONDS,
-      });
+      await waitFor(["started", "stopped", "paused"]);
     }
     // A sandbox that waits for capacity can still read `stopped`. A second start would be refused.
     if (!sandbox.startPending && !STARTING_STATES.includes(sandbox.state)) {
@@ -340,10 +338,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
         }
       }
     }
-    await sandbox.wait({
-      until: "started",
-      timeoutSeconds: secondsLeft() + CLIENT_MARGIN_SECONDS,
-    });
+    await waitFor("started");
   }
 
   /** Commands that find the sandbox stopped at the same time share one start. */
@@ -425,7 +420,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
   async destroy(): Promise<void> {
     this.destroying.abort();
     await this.deleteOwned();
-    // From here on, `createSandbox()` deletes what it gets, also a create that is still on its way.
+    // A create that is still on its way does not start its sandbox anymore.
     await this.sandboxPromise?.catch(() => undefined);
     if (this.lostCreate) {
       // The same request returns the sandbox, if there is one.
@@ -445,11 +440,13 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     options: ProcessStartOptions,
     signal?: AbortSignal,
   ): Promise<ProcessHandle | undefined> {
-    const sandbox = await untilAborted(() => this.resolveSandbox(), signal);
+    const { signal: destroying } = this.destroying;
+    const ended = AbortSignal.any(signal ? [signal, destroying] : [destroying]);
+    const sandbox = await untilAborted(() => this.resolveSandbox(), ended);
+    this.throwIfDestroyed();
     if (!sandbox || signal?.aborted) {
       return undefined;
     }
-    this.throwIfDestroyed();
     if (sandbox.state === "started") {
       try {
         return await sandbox.process.start(commandLine, options);
@@ -459,11 +456,11 @@ export class DaytonaSandbox implements WorkspaceSandbox {
         }
       }
     }
-    await untilAborted(() => this.restartSandbox(sandbox), signal);
+    await untilAborted(() => this.restartSandbox(sandbox), ended);
+    this.throwIfDestroyed();
     if (signal?.aborted) {
       return undefined;
     }
-    this.throwIfDestroyed();
     return await sandbox.process.start(commandLine, options);
   }
 
@@ -583,15 +580,9 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     }
 
     const reading = new AbortController();
-    const signals = signal ? [signal, reading.signal] : [reading.signal];
+    const ended = AbortSignal.any(signal ? [signal, reading.signal] : [reading.signal]);
     try {
-      const following = this.followCommand(
-        handle,
-        stdout,
-        stderr,
-        timeoutMs,
-        AbortSignal.any(signals),
-      );
+      const following = this.followCommand(handle, stdout, stderr, timeoutMs, ended);
       // Only a failure counts here: stdin that is still on its way does not hold back the result.
       const sending = sendStdin(handle, stdin).then(() => following);
       return buildResult(await Promise.race([following, sending]));

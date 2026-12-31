@@ -1108,25 +1108,37 @@ describe("stop and destroy", () => {
     await command;
     expect(running.process.start).not.toHaveBeenCalled();
 
-    for (const slow of ["refreshData", "start"] as const) {
-      const mine = new FakeSandbox("sbx_mine", "stopped");
-      let finish = () => {};
-      mine[slow].mockImplementationOnce(async () => {
-        await new Promise<void>((resolve) => {
-          finish = resolve;
-        });
-        mine.become(slow === "start" ? "started" : "stopped");
-      });
+    for (const state of ["stopped", "stopping", "starting"] as const) {
+      const mine = new FakeSandbox("sbx_mine", state);
+      let refreshed = () => {};
+      mine.refreshData.mockReturnValueOnce(
+        new Promise((resolve) => {
+          refreshed = resolve;
+        }),
+      );
       const sandbox = new DaytonaSandbox({ sandbox: asSandbox(mine) });
       const waiting = expect(sandbox.execute({ command: "ls" })).rejects.toThrow("destroyed");
-      await vi.waitFor(() => expect(mine[slow]).toHaveBeenCalled());
+      await vi.waitFor(() => expect(mine.refreshData).toHaveBeenCalled());
       await sandbox.destroy();
-      finish();
-
       await waiting;
-      expect(mine.start).toHaveBeenCalledTimes(slow === "start" ? 1 : 0);
+      refreshed();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+
+      expect(mine.start).not.toHaveBeenCalled();
+      expect(mine.wait).not.toHaveBeenCalled();
       expect(mine.process.start).not.toHaveBeenCalled();
     }
+  });
+
+  it("ends a command that waits for a passed-in sandbox", async () => {
+    const mine = new FakeSandbox("sbx_mine", "starting");
+    mine.wait.mockReturnValue(new Promise(() => undefined));
+    const sandbox = new DaytonaSandbox({ sandbox: asSandbox(mine) });
+    const waiting = expect(sandbox.execute({ command: "ls" })).rejects.toThrow("destroyed");
+    await vi.waitFor(() => expect(mine.wait).toHaveBeenCalled());
+
+    await sandbox.destroy();
+    await waiting;
   });
 
   it("uses a sandbox that was passed in, and never deletes or replaces it", async () => {
