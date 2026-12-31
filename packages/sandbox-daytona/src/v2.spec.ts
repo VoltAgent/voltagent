@@ -1091,11 +1091,42 @@ describe("stop and destroy", () => {
     );
     await vi.waitFor(() => expect(create).toHaveBeenCalled());
     const destroying = sandbox.destroy();
-    answer(asSandbox(new FakeSandbox("sbx_late", "creating")));
+    const late = new FakeSandbox("sbx_late", "queued");
+    answer(asSandbox(late));
 
     await destroying;
     await running;
     expect(deleteById).toHaveBeenCalledExactlyOnceWith("sbx_late");
+    expect(late.wait).not.toHaveBeenCalled();
+  });
+
+  it("does not send a command or start a sandbox after destroy()", async () => {
+    const running = new FakeSandbox("sbx_mine");
+    const provider = new DaytonaSandbox({ sandbox: asSandbox(running) });
+    const command = expect(provider.execute({ command: "ls" })).rejects.toThrow("destroyed");
+    await provider.destroy();
+    await command;
+    expect(running.process.start).not.toHaveBeenCalled();
+
+    for (const slow of ["refreshData", "start"] as const) {
+      const mine = new FakeSandbox("sbx_mine", "stopped");
+      let finish = () => {};
+      mine[slow].mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        mine.become(slow === "start" ? "started" : "stopped");
+      });
+      const sandbox = new DaytonaSandbox({ sandbox: asSandbox(mine) });
+      const waiting = expect(sandbox.execute({ command: "ls" })).rejects.toThrow("destroyed");
+      await vi.waitFor(() => expect(mine[slow]).toHaveBeenCalled());
+      await sandbox.destroy();
+      finish();
+
+      await waiting;
+      expect(mine.start).toHaveBeenCalledTimes(slow === "start" ? 1 : 0);
+      expect(mine.process.start).not.toHaveBeenCalled();
+    }
   });
 
   it("uses a sandbox that was passed in, and never deletes or replaces it", async () => {

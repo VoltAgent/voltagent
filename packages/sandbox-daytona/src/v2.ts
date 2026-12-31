@@ -226,6 +226,12 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     return this.destroying.signal.aborted;
   }
 
+  private throwIfDestroyed(): void {
+    if (this.destroyed) {
+      throw new Error(DESTROYED_MESSAGE);
+    }
+  }
+
   private startDeadline(): number {
     return Date.now() + this.createTimeoutSeconds * 1000;
   }
@@ -286,9 +292,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     try {
       const sandbox = await this.requestSandbox(v2, image, options, deadline);
       this.ownedId = sandbox.id;
-      if (this.destroyed) {
-        throw new Error(DESTROYED_MESSAGE);
-      }
+      this.throwIfDestroyed();
       if (sandbox.state !== "started") {
         await this.startSandbox(sandbox, deadline);
       }
@@ -325,6 +329,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
       const queueTimeoutSeconds = secondsLeft();
       const timeoutSeconds = queueTimeoutSeconds + CLIENT_MARGIN_SECONDS;
       const options = { queueTimeoutSeconds, timeoutSeconds };
+      this.throwIfDestroyed();
       try {
         await (sandbox.state === "paused" ? sandbox.resume(options) : sandbox.start(options));
         return;
@@ -369,9 +374,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
   }
 
   private async resolveSandbox(): Promise<DaytonaSandboxInstance> {
-    if (this.destroyed) {
-      throw new Error(DESTROYED_MESSAGE);
-    }
+    this.throwIfDestroyed();
     this.sandboxPromise ??= this.createSandbox().catch((error) => {
       this.sandboxPromise = undefined;
       throw error;
@@ -446,6 +449,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     if (!sandbox || signal?.aborted) {
       return undefined;
     }
+    this.throwIfDestroyed();
     if (sandbox.state === "started") {
       try {
         return await sandbox.process.start(commandLine, options);
@@ -459,6 +463,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     if (signal?.aborted) {
       return undefined;
     }
+    this.throwIfDestroyed();
     return await sandbox.process.start(commandLine, options);
   }
 
