@@ -1,15 +1,19 @@
 import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
+import { tmpdir } from "node:os";
 import { win32 as path } from "node:path";
 import { promisify } from "node:util";
 import { safeStringify } from "@voltagent/internal";
 import type { LocalSandboxIsolationOptions } from "./local";
+import type { WorkspaceSandboxResult } from "./types";
 
 const MXC_DOCS_URL = "https://voltagent.dev/docs/workspaces/sandbox/#windows-mxc";
 const MXC_REQUIRED_TIER = "base-container";
 const MXC_PROBE_TIMEOUT_MS = 30000;
 // Windows' limit for the value of one environment variable.
 const MXC_MAX_CONFIG_LENGTH = 32766;
+// MXC writes this record only to its log file, and only when the command itself has exited.
+const MXC_PROCESS_EXITED = /^\[\d+\] \{"event":"mxc\.ProcessExited",/m;
 
 // Variables Node.js always passes to a child process on Windows, plus LOCALAPPDATA,
 // which MXC requires and replaces with a private folder.
@@ -115,7 +119,7 @@ export const quoteWindowsArgument = (value: string): string => {
 };
 
 export const buildMxcEnv = (
-  env: Record<string, string>,
+  envLayers: Record<string, string>[],
   hostEnv: Record<string, string | undefined>,
 ): Record<string, string> => {
   const result: Record<string, string> = {};
@@ -125,7 +129,7 @@ export const buildMxcEnv = (
     }
   }
   // Names are case-insensitive on Windows, so the last value given wins.
-  for (const [key, value] of Object.entries(env)) {
+  for (const [key, value] of envLayers.flatMap((layer) => Object.entries(layer))) {
     result[key.toUpperCase()] = value;
   }
   return result;
@@ -196,7 +200,7 @@ const splitPath = (value: string | undefined): string[] =>
     .map((entry) => entry.trim().replace(/^"|"$/g, ""))
     .filter(isDrivePath);
 
-const findWxcExec = async (): Promise<string> => {
+export const findWxcExec = async (): Promise<string> => {
   const folders = splitPath(process.env.PATH);
   const binDir = process.env.MXC_BIN_DIR?.trim();
   if (binDir && isDrivePath(binDir)) {
@@ -209,7 +213,7 @@ const findWxcExec = async (): Promise<string> => {
     }
   }
   throw new Error(
-    `mxc isolation needs wxc-exec.exe. Install MXC, then add it to PATH or set MXC_BIN_DIR. See ${MXC_DOCS_URL}`,
+    `mxc isolation needs wxc-exec.exe. Install MXC on a path with a drive letter, then add it to PATH or set MXC_BIN_DIR. See ${MXC_DOCS_URL}`,
   );
 };
 
@@ -249,13 +253,39 @@ const resolveRealPath = async (target: string): Promise<string> => {
 const resolveWritablePath = async (target: string): Promise<string> => {
   // With Developer Mode on, a command can replace a writable folder with a link. Following it
   // would open the link's target to the next command.
-  const stats = await fs.lstat(target).catch(() => undefined);
-  if (stats?.isSymbolicLink()) {
+  if (await isLink(target)) {
     throw new Error(
       `mxc isolation cannot make '${target}' writable, because it is a link. Use the real folder.`,
     );
   }
   return await resolveRealPath(target);
+};
+
+const isLink = async (target: string): Promise<boolean> => {
+  try {
+    return (await fs.lstat(target)).isSymbolicLink();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return false;
+    }
+    throw error;
+  }
+};
+
+/** Commands can replace a link in a writable folder, and so choose which folder a rule opens. */
+const assertNoReplaceableLink = async (target: string, writablePaths: string[]): Promise<void> => {
+  for (let entry = target; path.dirname(entry) !== entry; entry = path.dirname(entry)) {
+    if (!(await isLink(entry))) {
+      continue;
+    }
+    const parent = await resolveRealPath(path.dirname(entry));
+    if (writablePaths.some((writablePath) => isWithin(writablePath, parent))) {
+      throw new Error(
+        `mxc isolation cannot use '${target}', because '${entry}' is a link in a writable folder. Use the real folder.`,
+      );
+    }
+    await assertNoReplaceableLink(path.resolve(parent, await fs.readlink(entry)), writablePaths);
+  }
 };
 
 const resolveCommand = async (
@@ -276,7 +306,7 @@ const resolveCommand = async (
     }
   }
   throw new Error(
-    `Command '${command}' was not found. Run shell built-ins and .cmd files through 'cmd /c'.`,
+    `Command '${command}' was not found on a path with a drive letter. Run shell built-ins and .cmd files through 'cmd /c'.`,
   );
 };
 
@@ -284,12 +314,18 @@ export const buildMxcCommand = async (params: {
   command: string;
   args: string[];
   cwd: string;
-  env: Record<string, string>;
+  envLayers: Record<string, string>[];
   rootDir: string;
   readWritePaths: string[];
   readOnlyPaths: string[];
   isolation: LocalSandboxIsolationOptions;
-}): Promise<{ command: string; args: string[]; cwd: string; env: Record<string, string> }> => {
+}): Promise<{
+  command: string;
+  args: string[];
+  cwd: string;
+  env: Record<string, string>;
+  finish: (run: Promise<WorkspaceSandboxResult>) => Promise<WorkspaceSandboxResult>;
+}> => {
   if (process.platform !== "win32") {
     throw new Error("mxc isolation is only supported on Windows.");
   }
@@ -303,6 +339,9 @@ export const buildMxcCommand = async (params: {
     [params.rootDir, ...params.readWritePaths].map(resolveWritablePath),
   );
   const readOnlyPaths = await Promise.all(params.readOnlyPaths.map(resolveRealPath));
+  for (const entry of [params.rootDir, ...params.readWritePaths, ...params.readOnlyPaths]) {
+    await assertNoReplaceableLink(entry, [rootDir, ...readWritePaths]);
+  }
   if (isolation.allowSystemBinaries) {
     readOnlyPaths.push(...getSystemPaths());
   }
@@ -326,7 +365,7 @@ export const buildMxcCommand = async (params: {
 
   await probeWxcExec(executable);
 
-  const env = buildMxcEnv(params.env, process.env);
+  const env = buildMxcEnv(params.envLayers, process.env);
   const command = await resolveCommand(params.command, cwd, env.PATH);
   const config = encodeMxcRequest({
     commandLine: [command, ...params.args].map(quoteWindowsArgument).join(" "),
@@ -336,11 +375,28 @@ export const buildMxcCommand = async (params: {
     allowNetwork: isolation.allowNetwork === true,
   });
 
+  const logDir = await fs.mkdtemp(path.join(tmpdir(), "voltagent-mxc-log-"));
+  const logFile = path.join(logDir, "mxc.log");
+
   return {
     command: executable,
-    args: ["--config-env"],
+    args: ["--config-env", "--log-file", logFile],
     // The launcher is not sandboxed: keep it out of the workspace and away from the command's env.
     cwd: path.dirname(executable),
     env: { MXC_CONFIG_BASE64: config },
+    finish: async (run) => {
+      try {
+        const result = await run;
+        if (result.exitCode !== 0 && !result.timedOut && !result.aborted) {
+          const log = await fs.readFile(logFile, "utf-8").catch(() => "");
+          if (!MXC_PROCESS_EXITED.test(log)) {
+            throw new Error(`MXC could not run the command: ${result.stderr.trim()}`);
+          }
+        }
+        return result;
+      } finally {
+        await fs.rm(logDir, { recursive: true, force: true }).catch(() => {});
+      }
+    },
   };
 };

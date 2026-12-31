@@ -315,12 +315,13 @@ const buildSandboxedCommand = async (params: {
   cwd?: string;
   isolation?: LocalSandboxIsolationOptions;
   rootDir?: string;
-  env: Record<string, string>;
+  envLayers: Record<string, string>[];
 }): Promise<{
   command: string;
   args: string[];
   cwd?: string;
   env?: Record<string, string>;
+  finish?: (run: Promise<WorkspaceSandboxResult>) => Promise<WorkspaceSandboxResult>;
 }> => {
   const provider = normalizeIsolationProvider(params.isolation?.provider);
   if (provider === "none") {
@@ -333,7 +334,7 @@ const buildSandboxedCommand = async (params: {
       command: params.command,
       args: params.args,
       cwd: params.cwd ?? rootDir,
-      env: params.env,
+      envLayers: params.envLayers,
       rootDir,
       readWritePaths: resolveIsolationPaths(params.isolation?.readWritePaths, rootDir),
       readOnlyPaths: resolveIsolationPaths(params.isolation?.readOnlyPaths, rootDir),
@@ -553,11 +554,8 @@ export class LocalSandbox implements WorkspaceSandbox {
         : Math.max(0, options.maxOutputBytes);
 
     const envBase = this.inheritProcessEnv ? normalizeEnv(process.env) : resolvePathEnv();
-    const envMerged = {
-      ...envBase,
-      ...this.env,
-      ...normalizeEnv(options.env),
-    };
+    const envLayers = [envBase, this.env, normalizeEnv(options.env)];
+    const envMerged: Record<string, string> = Object.assign({}, ...envLayers);
 
     const stdoutBuffer = initOutputBuffer();
     const stderrBuffer = initOutputBuffer();
@@ -570,10 +568,10 @@ export class LocalSandbox implements WorkspaceSandbox {
       cwd,
       isolation: this.isolation,
       rootDir: this.rootDir,
-      env: envMerged,
+      envLayers,
     });
 
-    return await new Promise<WorkspaceSandboxResult>((resolve, reject) => {
+    const run = new Promise<WorkspaceSandboxResult>((resolve, reject) => {
       const proc = spawn(launch.command, launch.args, {
         cwd: launch.cwd ?? cwd,
         env: launch.env ?? envMerged,
@@ -669,5 +667,6 @@ export class LocalSandbox implements WorkspaceSandbox {
       }
       proc.stdin?.end();
     });
+    return await (launch.finish ? launch.finish(run) : run);
   }
 }

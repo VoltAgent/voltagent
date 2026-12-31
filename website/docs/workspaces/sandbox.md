@@ -111,9 +111,9 @@ Official MXC builds send required telemetry to Microsoft that cannot be turned o
 Requirements:
 
 - Windows 11 build 26100.9278 (24H2), 26200.9278 (25H2), 26300.9550, 28000.2804 (26H1) or later. On older versions, commands are refused with an error.
-- `wxc-exec.exe`, from `mxc-release-binaries.zip` on the [MXC releases page](https://github.com/microsoft/mxc/releases) or from the `bin` folder of the [`@microsoft/mxc-sdk`](https://www.npmjs.com/package/@microsoft/mxc-sdk) npm package. Set `MXC_BIN_DIR` to the folder that contains `x64` and `arm64`, or add the folder with `wxc-exec.exe` to `PATH`. Keep it outside the writable folders.
+- `wxc-exec.exe`, from `mxc-release-binaries.zip` on the [MXC releases page](https://github.com/microsoft/mxc/releases) or from the `bin` folder of the [`@microsoft/mxc-sdk`](https://www.npmjs.com/package/@microsoft/mxc-sdk) npm package. Set `MXC_BIN_DIR` to the folder that contains `x64` and `arm64`, or add the folder with `wxc-exec.exe` to `PATH`. Keep it outside the writable folders and on a path with a drive letter. MXC and commands on network (UNC) paths are not supported.
 
-Once you choose `mxc`, commands never run unprotected. If MXC is missing, Windows is too old, or a setting cannot be enforced, `execute()` throws.
+Once you choose `mxc`, commands never run unprotected. If MXC is missing, Windows is too old, a setting cannot be enforced, or MXC cannot start the command, `execute()` throws.
 
 How the options work with MXC:
 
@@ -121,7 +121,7 @@ How the options work with MXC:
 - Commands can read all drives by default, like with the other providers. To limit reads, set `allowSystemBinaries: true` (Windows and Program Files) or list `readOnlyPaths`. Windows itself stays readable.
 - With limited reads, tools installed or configured elsewhere need a `readOnlyPaths` entry. For example, Git needs your `.gitconfig`.
 - A `readOnlyPaths` entry inside a writable folder stays read-only. It must be directly under that folder, or under another read-only folder. Otherwise a command could rename the folder above it, so LocalSandbox refuses to run.
-- Writable folders are checked for links just before each command starts. This cannot rule out a change made at the same moment by another running command, so avoid running untrusted commands in parallel in the same folder.
+- Links inside writable folders cannot be used in `readWritePaths` or `readOnlyPaths`, because a command could change where they point. LocalSandbox checks for them just before each command starts. This cannot rule out a change made at the same moment by another running command, so avoid running untrusted commands in parallel in the same folder.
 - `profile`, `seatbeltProfilePath` and `bwrapArgs` are refused.
 - Run shell built-ins and `.cmd` files such as `npm` through `cmd /c`.
 - Git Bash does not start with current stable Git for Windows releases. It needs version 2.98 or later.

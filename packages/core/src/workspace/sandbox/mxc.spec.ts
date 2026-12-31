@@ -14,25 +14,22 @@ import {
   assertMxcProbe,
   buildMxcEnv,
   encodeMxcRequest,
+  findWxcExec,
   quoteWindowsArgument,
   resolveMxcRules,
 } from "./mxc";
 
 const isWindows = process.platform === "win32";
 
-const findMxc = (): string | undefined => {
-  const binDir = process.env.MXC_BIN_DIR;
-  if (!isWindows || !binDir) {
-    return undefined;
-  }
-  const executable = path.join(binDir, process.arch === "arm64" ? "arm64" : "x64", "wxc-exec.exe");
+const hasMxc = async (): Promise<boolean> => {
   try {
-    assertMxcProbe(execFileSync(executable, ["--probe"], { encoding: "utf-8" }));
-    return executable;
+    assertMxcProbe(execFileSync(await findWxcExec(), ["--probe"], { encoding: "utf-8" }));
+    return true;
   } catch {
-    return undefined;
+    return false;
   }
 };
+const mxcAvailable = isWindows && (await hasMxc());
 
 const decode = (config: string) => JSON.parse(Buffer.from(config, "base64").toString("utf-8"));
 
@@ -133,11 +130,17 @@ describe("mxc request", () => {
 
   it("adds only the base Windows variables from the host", () => {
     expect(
-      buildMxcEnv(
-        { Path: "C:\\bin", TOKEN: "given" },
-        { Path: "C:\\host", SystemRoot: "C:\\Windows", HOST_SECRET: "dummy" },
-      ),
+      buildMxcEnv([{ Path: "C:\\bin", TOKEN: "given" }], {
+        Path: "C:\\host",
+        SystemRoot: "C:\\Windows",
+        HOST_SECRET: "dummy",
+      }),
     ).toEqual({ PATH: "C:\\bin", SYSTEMROOT: "C:\\Windows", TOKEN: "given" });
+  });
+
+  it("prefers the value of a single call when names differ only by case", () => {
+    const layers = [{ PATH: "C:\\base" }, { Path: "C:\\sandbox" }, { PATH: "C:\\call" }];
+    expect(buildMxcEnv(layers, {})).toEqual({ PATH: "C:\\call" });
   });
 
   it.each([
@@ -208,6 +211,14 @@ describe.runIf(isWindows)("LocalSandbox mxc isolation on Windows", () => {
       await expect(run(writeMarker)).rejects.toThrow("mxc isolation needs wxc-exec.exe");
     });
 
+    it("finds wxc-exec.exe through PATH", async () => {
+      const executable = path.join(baseDir, "wxc-exec.exe");
+      await fs.writeFile(executable, "not a program");
+      vi.stubEnv("MXC_BIN_DIR", "");
+      vi.stubEnv("PATH", baseDir);
+      expect(await findWxcExec()).toBe(executable);
+    });
+
     it("does not run the command when the probe fails", async () => {
       const arch = process.arch === "arm64" ? "arm64" : "x64";
       await fs.mkdir(path.join(baseDir, "bin", arch), { recursive: true });
@@ -240,7 +251,7 @@ describe.runIf(isWindows)("LocalSandbox mxc isolation on Windows", () => {
     });
   });
 
-  describe.runIf(findMxc())("with MXC installed", { timeout: 30000 }, () => {
+  describe.runIf(mxcAvailable)("with MXC installed", { timeout: 30000 }, () => {
     it("runs normal work in the workspace and returns its result", async () => {
       const sandbox = new LocalSandbox({ rootDir, isolation: { provider: "mxc" } });
       const result = await sandbox.execute({
@@ -325,6 +336,62 @@ describe.runIf(isWindows)("LocalSandbox mxc isolation on Windows", () => {
       await fs.mkdir(target);
       await fs.symlink(target, link, "junction");
       await expect(run("echo ok", { readWritePaths: [link] })).rejects.toThrow("it is a link");
+    });
+
+    it("does not make a folder outside writable when a folder in the workspace becomes a link", async () => {
+      const outside = path.join(baseDir, "outside");
+      await fs.mkdir(path.join(outside, "b"), { recursive: true });
+      await fs.writeFile(path.join(outside, "b", "a.txt"), "original");
+      await fs.mkdir(path.join(rootDir, "a", "b"), { recursive: true });
+      const sandbox = new LocalSandbox({
+        rootDir,
+        isolation: { provider: "mxc", readWritePaths: ["a\\b"] },
+      });
+      const write = { command: "cmd", args: ["/d", "/c", "echo changed> ..\\outside\\b\\a.txt"] };
+      expect((await sandbox.execute(write)).stderr).toContain("Access is denied");
+
+      await fs.rm(path.join(rootDir, "a"), { recursive: true });
+      await fs.symlink(outside, path.join(rootDir, "a"), "junction");
+      await expect(sandbox.execute(write)).rejects.toThrow("is a link in a writable folder");
+      expect(await fs.readFile(path.join(outside, "b", "a.txt"), "utf-8")).toBe("original");
+    });
+
+    it("does not make a folder outside readable through a link in the workspace", async () => {
+      const outside = path.join(baseDir, "outside");
+      await fs.mkdir(outside);
+      await fs.writeFile(path.join(outside, "a.txt"), "hidden-text");
+      await fs.symlink(outside, path.join(rootDir, "docs"), "junction");
+      await expect(run("type ..\\outside\\a.txt", { readOnlyPaths: ["docs"] })).rejects.toThrow(
+        "is a link in a writable folder",
+      );
+    });
+
+    it("still works below a link that commands cannot change", async () => {
+      const link = path.join(baseDir, "link");
+      await fs.symlink(baseDir, link, "junction");
+      await fs.mkdir(path.join(rootDir, "config"));
+      const sandbox = new LocalSandbox({
+        rootDir: path.join(link, path.basename(rootDir)),
+        isolation: { provider: "mxc", readOnlyPaths: ["config"] },
+      });
+      const result = await sandbox.execute({ command: "cmd", args: ["/d", "/c", "echo ok"] });
+      expect(result.stdout.trim()).toBe("ok");
+    });
+
+    it("throws when MXC cannot start the command, but not when the command fails", async () => {
+      await fs.writeFile(path.join(rootDir, "broken.exe"), "not a program");
+      const sandbox = new LocalSandbox({ rootDir, isolation: { provider: "mxc" } });
+      await expect(sandbox.execute({ command: ".\\broken.exe" })).rejects.toThrow(
+        "MXC could not run the command",
+      );
+
+      const lookalike = '{"error":{"code":"backend_error"}}';
+      const result = await sandbox.execute({
+        command: "node",
+        args: ["-e", "console.error(process.argv[1]); process.exit(-1)", lookalike],
+      });
+      expect(result.stderr).toContain(lookalike);
+      expect(result.exitCode).toBe(4294967295);
     });
 
     it("blocks the network unless allowNetwork is set", async () => {
