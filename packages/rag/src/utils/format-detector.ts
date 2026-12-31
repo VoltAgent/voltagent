@@ -9,12 +9,19 @@ const htmlTag =
 // Markdown email autolinks (e.g. <paul@example.com>) are not HTML tags,
 // even when the address starts with a tag name such as "p".
 const emailAutolink = /<[^\s<>@]+@[^\s<>@]+>/g;
+// Non-global twin for .test(): a global regex would carry lastIndex
+// between calls and intermittently miss.
+const emailAutolinkSignal = /<[^\s<>@]+@[^\s<>@]+>/;
 const markdownSignals = [
   /^#{1,6}\s+/m,
   /^(\*|-|\+|\d+\.)\s+/m,
   /^>\s/m,
   /```[\s\S]*?```/m,
   /\[.+?\]\(.+?\)/m,
+  // An email autolink is Markdown syntax, so a document whose only
+  // Markdown signal is an autolink is still Markdown, not plain text.
+  // This runs after the HTML check, so real tags still win.
+  emailAutolinkSignal,
 ];
 
 export function detectFormat(input: string): DetectedFormat {

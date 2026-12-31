@@ -23,6 +23,11 @@ describe("detectFormat", () => {
     expect(detectFormat("# Contact\n\nEmail <liam@example.com>")).toBe("markdown");
   });
 
+  it("detects a lone Markdown email autolink as markdown", () => {
+    expect(detectFormat("<paul@example.com>")).toBe("markdown");
+    expect(detectFormat("Email <paul@example.com>")).toBe("markdown");
+  });
+
   it("still detects real HTML paragraph tags", () => {
     expect(detectFormat("<p>Email paul@example.com</p>")).toBe("html");
     expect(detectFormat('<p class="contact">Email <paul@example.com></p>')).toBe("html");
