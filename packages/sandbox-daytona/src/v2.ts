@@ -13,6 +13,8 @@ import {
   QueueTimeoutError,
   RateLimitError,
   type Sandbox,
+  SandboxCreateConnectionError,
+  SandboxCreateRequestTimeoutError,
   SandboxNotRunningError,
   type SandboxState,
   SandboxTerminalStateError,
@@ -195,6 +197,8 @@ export class DaytonaSandbox implements WorkspaceSandbox {
   private sandbox?: DaytonaSandboxInstance;
   private sandboxPromise?: Promise<DaytonaSandboxInstance>;
   private restartPromise?: Promise<void>;
+  /** Set when the reply to a create was lost: the same request returns the sandbox, if there is one. */
+  private lostCreate?: () => Promise<DaytonaSandboxInstance>;
   private readonly destroying = new AbortController();
 
   constructor(options: DaytonaSandboxOptions = {}) {
@@ -229,8 +233,16 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     let pauseMs = 1000;
     while (true) {
       try {
-        return await v2.create(image, options);
+        const sandbox = await v2.create(image, options);
+        this.lostCreate = undefined;
+        return sandbox;
       } catch (error) {
+        if (
+          error instanceof SandboxCreateConnectionError ||
+          error instanceof SandboxCreateRequestTimeoutError
+        ) {
+          this.lostCreate = () => v2.create(image, options);
+        }
         if (!isRefusedForNow(error)) {
           throw error;
         }
@@ -402,6 +414,16 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     await this.deleteSandbox();
     // `createSandbox()` deletes a sandbox whose create request was still on its way, if it can.
     await this.sandboxPromise?.catch(() => undefined);
+    if (this.lostCreate) {
+      try {
+        this.sandbox = await this.lostCreate();
+      } catch (error) {
+        if (!isGone(error)) {
+          throw error;
+        }
+      }
+      this.lostCreate = undefined;
+    }
     await this.deleteSandbox();
     this.sandboxPromise = undefined;
     await this.client?.close();
@@ -414,7 +436,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     signal?: AbortSignal,
   ): Promise<ProcessHandle | undefined> {
     const sandbox = await untilAborted(() => this.resolveSandbox(), signal);
-    if (!sandbox) {
+    if (!sandbox || signal?.aborted) {
       return undefined;
     }
     if (sandbox.state === "started") {
@@ -546,11 +568,10 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     }
 
     try {
-      const [end] = await Promise.all([
-        this.followCommand(handle, stdout, stderr, timeoutMs, signal),
-        sendStdin(handle, stdin),
-      ]);
-      return buildResult(end);
+      const following = this.followCommand(handle, stdout, stderr, timeoutMs, signal);
+      // Only a failure counts here: stdin that is still on its way does not hold back the result.
+      const sending = sendStdin(handle, stdin).then(() => following);
+      return buildResult(await Promise.race([following, sending]));
     } catch (error) {
       if (signal?.aborted) {
         await stopCommand(handle);

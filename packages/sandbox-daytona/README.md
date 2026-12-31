@@ -96,12 +96,12 @@ Use `getSandbox()` to get the running Daytona SDK sandbox for APIs beyond `execu
 
 ### Sandbox lifetime
 
-- The first command creates the sandbox. Daytona stops it after 15 idle minutes, or after 24 hours, and keeps its files. The next command starts it again.
-- `createParams.lifecyclePolicy` changes these timers. With `createParams.persistent: false`, the sandbox is deleted instead of stopped.
+- The first command creates the sandbox. Daytona stops it after 15 idle minutes, or after 24 hours. Its files are kept, but not its running processes. The next command starts it again.
+- `createParams.lifecyclePolicy` changes these timers. With `createParams.persistent: false`, the sandbox is deleted instead of stopped: the next command fails, because the files are gone, and the one after it gets a new sandbox.
 - `stop()` stops the sandbox right away. `destroy()` deletes it, unless you passed it in as `sandbox`. A stopped sandbox is kept until you delete it.
 - With a `createParams.name`, the same name and options lead back to the same sandbox, also after your process restarts. Daytona refuses the name with other options until that sandbox is deleted.
 - When Daytona has no free capacity, a command waits for the sandbox for up to `createTimeoutSeconds`, and about 10 seconds more for Daytona's answer. Then it fails with an error from the SDK, usually `QueueTimeoutError`, or `RequestTimeoutError` if no answer came.
-- A new sandbox that did not start in time is deleted. One with a `name` is kept if it can still start, and so is a stopped one: the next command uses it, and `destroy()` deletes it.
+- A new sandbox that did not start in time is deleted (if that fails, `destroy()` tries again). One with a `name` is kept if it can still start, and so is a stopped one: the next command uses it, and `destroy()` deletes it.
 
 ### Moving from v0 to v2
 
