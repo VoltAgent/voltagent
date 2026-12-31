@@ -28,6 +28,12 @@ describe("detectFormat", () => {
     expect(detectFormat("Email <paul@example.com>")).toBe("markdown");
   });
 
+  it("still detects pre, header and picture fragments as HTML", () => {
+    expect(detectFormat("<pre>const x = 1;</pre>")).toBe("html");
+    expect(detectFormat("<header>Site title</header>")).toBe("html");
+    expect(detectFormat('<picture><img src="cat.jpg" alt="Cat"></picture>')).toBe("html");
+  });
+
   it("still detects real HTML paragraph tags", () => {
     expect(detectFormat("<p>Email paul@example.com</p>")).toBe("html");
     expect(detectFormat('<p class="contact">Email <paul@example.com></p>')).toBe("html");

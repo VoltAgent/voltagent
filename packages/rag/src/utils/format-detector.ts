@@ -5,7 +5,7 @@
 export type DetectedFormat = "markdown" | "html" | "json" | "latex" | "code" | "table" | "text";
 
 const htmlTag =
-  /<(html|body|head|div|span|p|h[1-6]|section|article|main|nav|table|ul|ol|li)(?=[\s/>])[^>]*>/i;
+  /<(html|body|header|head|div|span|pre|picture|p|h[1-6]|section|article|main|nav|table|ul|ol|li)(?=[\s/>])[^>]*>/i;
 // Markdown email autolinks (e.g. <paul@example.com>) are not HTML tags,
 // even when the address starts with a tag name such as "p".
 const emailAutolink = /<[^\s<>@]+@[^\s<>@]+>/g;
