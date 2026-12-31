@@ -44,9 +44,9 @@ const workspace = new Workspace({
 });
 ```
 
-## Isolation (macOS + Linux)
+## Isolation
 
-LocalSandbox supports OS-level isolation via `sandbox-exec` on macOS and `bwrap` (bubblewrap) on Linux:
+LocalSandbox supports OS-level isolation via `sandbox-exec` on macOS, `bwrap` (bubblewrap) on Linux and, as a separate opt-in, [`mxc` on Windows](#windows-mxc):
 
 ```ts
 const workspace = new Workspace({
@@ -84,6 +84,47 @@ const workspace = new Workspace({
 ```
 
 Note: `bwrap` requires bubblewrap to be installed and unprivileged user namespaces enabled.
+
+`detectIsolation()` returns `"none"` on Windows. It never picks MXC for you, see below.
+
+### Windows (MXC)
+
+On Windows, LocalSandbox can run commands in [MXC](https://github.com/microsoft/mxc), Microsoft's open-source sandbox. You have to choose it yourself:
+
+```ts
+const workspace = new Workspace({
+  sandbox: new LocalSandbox({
+    rootDir: "C:\\work\\voltagent",
+    isolation: {
+      provider: "mxc",
+      allowNetwork: false,
+      allowSystemBinaries: true,
+    },
+  }),
+});
+```
+
+:::warning Telemetry
+Official MXC builds send required telemetry to Microsoft that cannot be turned off. This is why MXC is a separate opt-in, is off by default and is never auto-detected. See [MXC diagnostic data](https://github.com/microsoft/mxc/blob/main/docs/telemetry.md).
+:::
+
+Requirements:
+
+- Windows 11 build 26100.9278 (24H2), 26200.9278 (25H2), 26300.9550, 28000.2804 (26H1) or later. On older versions, commands are refused with an error.
+- `wxc-exec.exe`, from `mxc-release-binaries.zip` on the [MXC releases page](https://github.com/microsoft/mxc/releases) or from the `bin` folder of the [`@microsoft/mxc-sdk`](https://www.npmjs.com/package/@microsoft/mxc-sdk) npm package. Set `MXC_BIN_DIR` to the folder that contains `x64` and `arm64`, or add the folder with `wxc-exec.exe` to `PATH`. Keep it outside the writable folders.
+
+Once you choose `mxc`, commands never run unprotected. If MXC is missing, Windows is too old, or a setting cannot be enforced, `execute()` throws.
+
+How the options work with MXC:
+
+- Commands can write to `rootDir` and `readWritePaths`, and to a private temp folder. `rootDir` and `readWritePaths` cannot be links or whole drives.
+- Commands can read all drives by default, like with the other providers. To limit reads, set `allowSystemBinaries: true` (Windows and Program Files) or list `readOnlyPaths`. Windows itself stays readable.
+- With limited reads, tools installed or configured elsewhere need a `readOnlyPaths` entry. For example, Git needs your `.gitconfig`.
+- A `readOnlyPaths` entry inside a writable folder stays read-only. It must be directly under that folder, or under another read-only folder. Otherwise a command could rename the folder above it, so LocalSandbox refuses to run.
+- Writable folders are checked for links just before each command starts. This cannot rule out a change made at the same moment by another running command, so avoid running untrusted commands in parallel in the same folder.
+- `profile`, `seatbeltProfilePath` and `bwrapArgs` are refused.
+- Run shell built-ins and `.cmd` files such as `npm` through `cmd /c`.
+- Git Bash does not start with current stable Git for Windows releases. It needs version 2.98 or later.
 
 ### Native config overrides
 
