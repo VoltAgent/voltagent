@@ -110,6 +110,28 @@ const response = await agent.generateText("List all files in my Desktop folder",
 await mcpConfig.disconnect();
 ```
 
+## Listing MCP Resources
+
+`getTools()` returns actions an agent can call. To discover data a server makes available, get its client and call `listResources()`. This returns resource metadata, such as names and URIs; it does not read the contents or add them to the agent's context.
+
+For example, if your `MCPConfiguration` has a server named `docs` that supports resource listing:
+
+```ts
+try {
+  const client = await mcpConfig.getClient("docs");
+  if (!client) {
+    throw new Error("Could not connect to the docs server");
+  }
+
+  const { resources } = await client.listResources();
+  for (const { name, uri } of resources) {
+    console.log(name, uri);
+  }
+} finally {
+  await mcpConfig.disconnect();
+}
+```
+
 ## Event Handling
 
 Access individual clients to listen for events:
