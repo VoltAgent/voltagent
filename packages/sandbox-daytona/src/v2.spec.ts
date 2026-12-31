@@ -30,7 +30,7 @@ vi.mock("node:timers/promises", () => ({ setTimeout: vi.fn(async () => undefined
 
 type SandboxApi = Pick<
   Sandbox,
-  "delete" | "id" | "refreshData" | "resume" | "start" | "startPending" | "stop" | "wait"
+  "id" | "refreshData" | "resume" | "start" | "startPending" | "stop" | "wait"
 > & { process: Pick<ProcessService, "start">; state: SandboxState };
 
 type HandleApi = Pick<ProcessHandle, "closeStdin" | "kill" | "streamLogs" | "wait" | "writeStdin">;
@@ -77,7 +77,6 @@ class FakeSandbox implements SandboxApi {
   startPending = false;
   process = { start: vi.fn<ProcessService["start"]>(async () => asHandle(fakeHandle())) };
   refreshData = vi.fn<SandboxApi["refreshData"]>(async () => undefined);
-  delete = vi.fn<SandboxApi["delete"]>(async () => this.become("destroyed"));
   resume = vi.fn<SandboxApi["resume"]>(async () => this.become("started"));
   start = vi.fn<SandboxApi["start"]>(async () => this.become("started"));
   stop = vi.fn<SandboxApi["stop"]>(async () => this.become("stopped"));
@@ -265,12 +264,14 @@ describe("creating the sandbox", () => {
   it("lets destroy() delete a sandbox that could not be deleted after a failed start", async () => {
     const booting = new FakeSandbox("sbx_booting", "creating");
     booting.wait.mockRejectedValue(new ConnectionError("network down"));
-    deleteById.mockRejectedValue(new ConnectionError("network down"));
+    deleteById.mockRejectedValueOnce(new ConnectionError("network down"));
     const sandbox = created(booting);
 
     await expect(sandbox.execute({ command: "ls" })).rejects.toThrow("network down");
+    expect(deleteById).toHaveBeenCalledOnce();
     await sandbox.destroy();
-    expect(booting.delete).toHaveBeenCalledOnce();
+    await sandbox.destroy();
+    expect(deleteById.mock.calls).toEqual([["sbx_booting"], ["sbx_booting"]]);
   });
 
   it("asks for the same sandbox again after the reply to a create was lost", async () => {
@@ -297,25 +298,32 @@ describe("creating the sandbox", () => {
     expect(create).toHaveBeenCalledTimes(3);
     expect(create.mock.calls[1]).toEqual(create.mock.calls[0]);
     expect(create.mock.calls[2]).toEqual(create.mock.calls[0]);
-    expect(lost.delete).toHaveBeenCalledOnce();
+    expect(deleteById).toHaveBeenCalledExactlyOnceWith("sbx_lost");
   });
 
-  it("does not repeat a lost create when its sandbox was found or has failed", async () => {
+  it("does not repeat a lost create after the next command found its sandbox", async () => {
     create.mockRejectedValueOnce(new SandboxCreateConnectionError("key", "socket hang up"));
-    const found = created(new FakeSandbox());
-    await expect(found.execute({ command: "ls" })).rejects.toThrow("socket hang up");
-    await found.execute({ command: "ls" });
-    await found.destroy();
-    expect(create).toHaveBeenCalledTimes(2);
+    const sandbox = created(new FakeSandbox());
+    await expect(sandbox.execute({ command: "ls" })).rejects.toThrow("socket hang up");
+    await sandbox.execute({ command: "ls" });
+    await sandbox.destroy();
 
-    create.mockReset();
-    create.mockRejectedValueOnce(new SandboxCreateConnectionError("key", "socket hang up"));
-    create.mockRejectedValueOnce(new SandboxTerminalStateError("sbx_failed", "error"));
-    const failed = new DaytonaSandbox();
-    await expect(failed.execute({ command: "ls" })).rejects.toThrow("socket hang up");
-    await failed.destroy();
-    await failed.destroy();
     expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["has failed", new SandboxTerminalStateError("sbx_failed", "error"), [["sbx_failed"]]],
+    ["never existed", new NotFoundError("image not found"), []],
+  ])("ends destroy() when the sandbox of a lost create %s", async (_, answer, deleted) => {
+    create.mockRejectedValueOnce(new SandboxCreateConnectionError("key", "socket hang up"));
+    create.mockRejectedValueOnce(answer);
+    const sandbox = new DaytonaSandbox({ createParams: { name: "tenant-1" } });
+    await expect(sandbox.execute({ command: "ls" })).rejects.toThrow("socket hang up");
+    await sandbox.destroy();
+    await sandbox.destroy();
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(deleteById.mock.calls).toEqual(deleted);
   });
 
   it("starts the stopped sandbox that a name leads back to", async () => {
@@ -342,10 +350,13 @@ describe("creating the sandbox", () => {
 
   it("deletes a named sandbox that failed, because its name would return it forever", async () => {
     create.mockRejectedValue(new SandboxTerminalStateError("sbx_failed", "error"));
+    deleteById.mockRejectedValueOnce(new ConnectionError("network down"));
     const sandbox = new DaytonaSandbox({ createParams: { name: "tenant-1" } });
 
     await expect(sandbox.execute({ command: "ls" })).rejects.toThrow("sbx_failed");
     expect(deleteById).toHaveBeenCalledExactlyOnceWith("sbx_failed");
+    await sandbox.destroy();
+    expect(deleteById).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -715,7 +726,7 @@ describe("running a command", () => {
     const controller = new AbortController();
     const { signal } = controller;
     const running = run(handle).sandbox.execute({ command: "serve", timeoutMs: 0, signal });
-    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+    await vi.advanceTimersByTimeAsync(100 * 24 * 60 * 60 * 1000);
     expect(handle.streamLogs).toHaveBeenCalledOnce();
 
     controller.abort();
@@ -862,7 +873,6 @@ describe("a sandbox that stopped", () => {
     await expect(sandbox.execute({ command: "second" })).rejects.toBeInstanceOf(QueueTimeoutError);
     expect(fake.start).toHaveBeenCalledOnce();
     expect(fake.process.start).toHaveBeenCalledTimes(2);
-    expect(fake.delete).not.toHaveBeenCalled();
     expect(deleteById).not.toHaveBeenCalled();
 
     await expect(sandbox.execute({ command: "third" })).resolves.toMatchObject({ exitCode: 0 });
@@ -889,7 +899,7 @@ describe("a sandbox that stopped", () => {
     fake.wait.mockRejectedValueOnce(new SandboxTerminalStateError("sbx_1", "error"));
 
     await expect(sandbox.execute({ command: "second" })).rejects.toThrow("sbx_1");
-    expect(fake.delete).toHaveBeenCalledOnce();
+    expect(deleteById).toHaveBeenCalledExactlyOnceWith("sbx_1");
     await sandbox.execute({ command: "third" });
     expect(create).toHaveBeenCalledTimes(2);
   });
@@ -953,13 +963,12 @@ describe("stop and destroy", () => {
   });
 
   it("deletes the sandbox and refuses further commands", async () => {
-    const fake = new FakeSandbox();
-    const sandbox = created(fake);
+    const sandbox = created(new FakeSandbox());
     await sandbox.execute({ command: "ls" });
     await sandbox.destroy();
     await sandbox.destroy();
 
-    expect(fake.delete).toHaveBeenCalledOnce();
+    expect(deleteById).toHaveBeenCalledExactlyOnceWith("sbx_1");
     expect(close).toHaveBeenCalled();
     await expect(sandbox.execute({ command: "ls" })).rejects.toThrow("Sandbox has been destroyed");
     await expect(sandbox.getSandbox()).rejects.toThrow("Sandbox has been destroyed");
@@ -967,20 +976,18 @@ describe("stop and destroy", () => {
   });
 
   it("reports a failed delete, and can be called again", async () => {
-    const fake = new FakeSandbox();
-    fake.delete.mockRejectedValueOnce(new ConnectionError("network down"));
-    const sandbox = created(fake);
+    deleteById.mockRejectedValueOnce(new ConnectionError("network down"));
+    const sandbox = created(new FakeSandbox());
     await sandbox.execute({ command: "ls" });
 
     await expect(sandbox.destroy()).rejects.toThrow("network down");
     await sandbox.destroy();
-    expect(fake.delete).toHaveBeenCalledTimes(2);
+    expect(deleteById).toHaveBeenCalledTimes(2);
   });
 
   it("does not mind that the sandbox is already gone", async () => {
-    const fake = new FakeSandbox();
-    fake.delete.mockRejectedValueOnce(new NotFoundError("not found"));
-    const sandbox = created(fake);
+    deleteById.mockRejectedValueOnce(new NotFoundError("not found"));
+    const sandbox = created(new FakeSandbox());
     await sandbox.execute({ command: "ls" });
 
     await sandbox.destroy();
@@ -992,7 +999,7 @@ describe("stop and destroy", () => {
     queued.wait.mockImplementation(
       () =>
         new Promise((_, reject) => {
-          queued.delete.mockImplementation(async () =>
+          deleteById.mockImplementation(async () =>
             reject(new SandboxTerminalStateError("sbx_queued", "destroyed")),
           );
         }),
@@ -1005,7 +1012,7 @@ describe("stop and destroy", () => {
 
     await sandbox.destroy();
     await running;
-    expect(queued.delete).toHaveBeenCalledOnce();
+    expect(deleteById).toHaveBeenCalledWith("sbx_queued");
   });
 
   it("ends the pause before a refused create is repeated", async () => {
@@ -1056,6 +1063,6 @@ describe("stop and destroy", () => {
     await sandbox.destroy();
 
     expect(create).not.toHaveBeenCalled();
-    expect(mine.delete).not.toHaveBeenCalled();
+    expect(deleteById).not.toHaveBeenCalled();
   });
 });

@@ -190,15 +190,15 @@ export class DaytonaSandbox implements WorkspaceSandbox {
   private readonly cwd?: string;
   private readonly defaultTimeoutMs: number;
   private readonly maxOutputBytes: number;
-  private readonly providedSandbox?: DaytonaSandboxInstance;
   /** If the reply to a create is lost, the next create with this key returns the same sandbox. */
   private readonly idempotencyKey = randomUUID();
   private client?: Daytona;
-  private sandbox?: DaytonaSandboxInstance;
   private sandboxPromise?: Promise<DaytonaSandboxInstance>;
   private restartPromise?: Promise<void>;
-  /** Set when the reply to a create was lost: the same request returns the sandbox, if there is one. */
-  private lostCreate?: () => Promise<DaytonaSandboxInstance>;
+  /** The sandbox that this provider created and has to delete. */
+  private ownedId?: string;
+  /** Set when the reply to a create was lost, so that Daytona may have a sandbox without a known ID. */
+  private lostCreate?: SandboxCreateConnectionError | SandboxCreateRequestTimeoutError;
   private readonly destroying = new AbortController();
 
   constructor(options: DaytonaSandboxOptions = {}) {
@@ -210,8 +210,6 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     this.cwd = options.cwd;
     this.defaultTimeoutMs = options.defaultTimeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
-    this.providedSandbox = options.sandbox;
-    this.sandbox = options.sandbox;
     this.sandboxPromise = options.sandbox && Promise.resolve(options.sandbox);
   }
 
@@ -241,7 +239,10 @@ export class DaytonaSandbox implements WorkspaceSandbox {
           error instanceof SandboxCreateConnectionError ||
           error instanceof SandboxCreateRequestTimeoutError
         ) {
-          this.lostCreate = () => v2.create(image, options);
+          this.lostCreate = error;
+        } else if (isGone(error)) {
+          // There is no sandbox, or the error has the ID of a failed one.
+          this.lostCreate = undefined;
         }
         if (!isRefusedForNow(error)) {
           throw error;
@@ -273,10 +274,9 @@ export class DaytonaSandbox implements WorkspaceSandbox {
       // With a `name`, the SDK derives the key from it.
       idempotencyKey: params.name ? undefined : this.idempotencyKey,
     };
-    let sandbox: DaytonaSandboxInstance | undefined;
     try {
-      sandbox = await this.requestSandbox(v2, image, options, deadline);
-      this.sandbox = sandbox;
+      const sandbox = await this.requestSandbox(v2, image, options, deadline);
+      this.ownedId = sandbox.id;
       if (this.destroyed) {
         throw new Error(DESTROYED_MESSAGE);
       }
@@ -286,16 +286,12 @@ export class DaytonaSandbox implements WorkspaceSandbox {
       return sandbox;
     } catch (error) {
       const terminal = error instanceof SandboxTerminalStateError ? error : undefined;
-      const id = sandbox?.id ?? terminal?.sandboxId;
+      this.ownedId = terminal?.sandboxId ?? this.ownedId;
       // Left alone, a sandbox that is not up yet can still start, unused, and cost money. One with a
       // `name` is found again by the next create, so it is deleted only if it can never start.
-      if (id && (!params.name || this.destroyed || terminal?.state === "error")) {
-        try {
-          await v2.delete(id);
-          this.sandbox = undefined;
-        } catch {
-          // `destroy()` tries again.
-        }
+      if (!params.name || this.destroyed || terminal?.state === "error") {
+        // `destroy()` tries again if this fails.
+        await this.deleteOwned().catch(() => undefined);
       }
       throw this.destroyed ? new Error(DESTROYED_MESSAGE) : asCreateError(error);
     }
@@ -351,15 +347,12 @@ export class DaytonaSandbox implements WorkspaceSandbox {
 
   /** Lets the next command create a new sandbox if this one can never run again. */
   private async forgetIfGone(sandbox: DaytonaSandboxInstance, error: unknown): Promise<void> {
-    if (!isGone(error) || sandbox === this.providedSandbox) {
+    if (!isGone(error) || sandbox.id !== this.ownedId) {
       return;
     }
     // Frees its name.
-    await sandbox.delete().catch(() => undefined);
-    if (this.sandbox === sandbox) {
-      this.sandbox = undefined;
-      this.sandboxPromise = undefined;
-    }
+    await this.deleteOwned().catch(() => undefined);
+    this.sandboxPromise = undefined;
   }
 
   private async resolveSandbox(): Promise<DaytonaSandboxInstance> {
@@ -397,34 +390,32 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     await sandbox?.stop();
   }
 
-  private async deleteSandbox(): Promise<void> {
-    if (this.sandbox && this.sandbox !== this.providedSandbox) {
-      await this.sandbox.delete().catch((error) => {
-        if (!(error instanceof NotFoundError)) {
-          throw error;
-        }
-      });
-      this.sandbox = undefined;
+  private async deleteOwned(): Promise<void> {
+    if (!this.ownedId) {
+      return;
     }
+    await this.client?.v2.delete(this.ownedId).catch((error) => {
+      if (!(error instanceof NotFoundError)) {
+        throw error;
+      }
+    });
+    this.ownedId = undefined;
   }
 
   /** Deletes the sandbox, also while it is still being created. Can be called again if it fails. */
   async destroy(): Promise<void> {
     this.destroying.abort();
-    await this.deleteSandbox();
-    // `createSandbox()` deletes a sandbox whose create request was still on its way, if it can.
+    await this.deleteOwned();
+    // From here on, `createSandbox()` deletes what it gets, also a create that is still on its way.
     await this.sandboxPromise?.catch(() => undefined);
     if (this.lostCreate) {
-      try {
-        this.sandbox = await this.lostCreate();
-      } catch (error) {
-        if (!isGone(error)) {
-          throw error;
-        }
-      }
-      this.lostCreate = undefined;
+      // The same request returns the sandbox, if there is one.
+      await this.createSandbox().catch(() => undefined);
     }
-    await this.deleteSandbox();
+    if (this.lostCreate) {
+      throw this.lostCreate;
+    }
+    await this.deleteOwned();
     this.sandboxPromise = undefined;
     await this.client?.close();
   }
@@ -475,7 +466,10 @@ export class DaytonaSandbox implements WorkspaceSandbox {
       const stop = new AbortController();
       const stopIn = (ms: number) => setTimeout(() => stop.abort(), Math.min(ms, MAX_TIMER_MS));
       // The sandbox stops the command at its deadline. If that is not reported, the connection is dead.
-      let timer = stopIn(Math.max(0, endsAt - Date.now()) + CLIENT_MARGIN_SECONDS * 1000);
+      let timer =
+        timeoutMs > 0
+          ? stopIn(Math.max(0, endsAt - Date.now()) + CLIENT_MARGIN_SECONDS * 1000)
+          : undefined;
       const signals = signal ? [signal, stop.signal] : [stop.signal];
       try {
         for await (const event of handle.streamLogs({ cursor, signal: AbortSignal.any(signals) })) {
