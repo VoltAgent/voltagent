@@ -5,7 +5,10 @@
 export type DetectedFormat = "markdown" | "html" | "json" | "latex" | "code" | "table" | "text";
 
 const htmlTag =
-  /<(html|body|head|div|span|p|h[1-6]|section|article|main|nav|table|ul|ol|li)[^>]*>/i;
+  /<(html|body|head|div|span|p|h[1-6]|section|article|main|nav|table|ul|ol|li)(?=[\s/>])[^>]*>/i;
+// Markdown email autolinks (e.g. <paul@example.com>) are not HTML tags,
+// even when the address starts with a tag name such as "p".
+const emailAutolink = /<[^\s<>@]+@[^\s<>@]+>/g;
 const markdownSignals = [
   /^#{1,6}\s+/m,
   /^(\*|-|\+|\d+\.)\s+/m,
@@ -31,8 +34,8 @@ export function detectFormat(input: string): DetectedFormat {
     }
   }
 
-  // HTML: doctype or tag presence
-  if (/<!doctype html>/i.test(text) || htmlTag.test(text)) {
+  // HTML: doctype or tag presence (ignoring email autolinks)
+  if (/<!doctype html>/i.test(text) || htmlTag.test(text.replace(emailAutolink, ""))) {
     return "html";
   }
 

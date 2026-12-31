@@ -15,6 +15,18 @@ describe("detectFormat", () => {
     expect(detectFormat("[unclosed]")).toBe("text");
     expect(detectFormat("{not json")).toBe("text");
   });
+
+  it("does not treat a Markdown email autolink as an HTML tag", () => {
+    expect(detectFormat("# Contact\n\nEmail <paul@example.com>")).toBe("markdown");
+    expect(detectFormat("# Contact\n\nEmail <saul@example.com>")).toBe("markdown");
+    expect(detectFormat("# Contact\n\nEmail <divya@example.com>")).toBe("markdown");
+    expect(detectFormat("# Contact\n\nEmail <liam@example.com>")).toBe("markdown");
+  });
+
+  it("still detects real HTML paragraph tags", () => {
+    expect(detectFormat("<p>Email paul@example.com</p>")).toBe("html");
+    expect(detectFormat('<p class="contact">Email <paul@example.com></p>')).toBe("html");
+  });
 });
 
 describe("chunkByStrategy auto", () => {
@@ -23,5 +35,10 @@ describe("chunkByStrategy auto", () => {
     expect(chunks.length).toBeGreaterThan(0);
     expect(chunks[0]?.metadata?.fields).toBe(2);
     expect(chunks.map((chunk) => chunk.content).join("\n")).toContain("0.name: alice");
+  });
+
+  it("keeps a Markdown email autolink in auto chunks", () => {
+    const chunks = chunkByStrategy("auto", "# Contact\n\nEmail <paul@example.com>");
+    expect(chunks.map((chunk) => chunk.content).join("\n")).toContain("paul@example.com");
   });
 });
