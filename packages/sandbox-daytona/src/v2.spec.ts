@@ -1,9 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { Daytona } from "@daytona/sdk";
 import {
+  ClientTimeoutError,
   ConflictError,
   ConnectionError,
   type CreateSandboxOptions,
+  InternalServerError,
   LimitExceededError,
   NotFoundError,
   type ProcessHandle,
@@ -622,13 +624,14 @@ describe("running a command", () => {
 
   it("stops the command when stdin cannot be sent", async () => {
     const handle = fakeHandle();
-    handle.streamLogs.mockImplementation(() => stream([], new Promise(() => undefined)));
+    handle.streamLogs.mockImplementation(({ signal } = {}) => stream([], untilAborted(signal)));
     handle.writeStdin.mockRejectedValue(new ConnectionError("network down"));
 
     await expect(run(handle).sandbox.execute({ command: "cat", stdin: "x" })).rejects.toThrow(
       "network down",
     );
     expect(handle.kill).toHaveBeenCalledOnce();
+    expect(handle.streamLogs.mock.calls[0][0]?.signal?.aborted).toBe(true);
   });
 
   it("cuts the output at maxOutputBytes and flags output that Daytona dropped", async () => {
@@ -747,16 +750,34 @@ describe("running a command", () => {
   it("asks for the result when the log ends without one", async () => {
     const handle = fakeHandle([log("stdout", "a")]);
     handle.wait.mockResolvedValue({ reason: "exited", exitCode: 7 });
-    const { signal } = new AbortController();
+    const controller = new AbortController();
+    const { signal } = controller;
 
     await expect(run(handle).sandbox.execute({ command: "ls", signal })).resolves.toMatchObject({
       stdout: "a",
       exitCode: 7,
     });
-    expect(handle.wait).toHaveBeenCalledExactlyOnceWith({ signal });
+    controller.abort();
+    expect(handle.wait.mock.calls[0][0]?.signal?.aborted).toBe(true);
   });
 
-  it("does not read on after an error that is not about the connection", async () => {
+  it.each([
+    new ClientTimeoutError("no answer in time"),
+    new InternalServerError("bad gateway", { statusCode: 502 }),
+    new ServiceUnavailableError("try again"),
+    new RateLimitError("slow down"),
+  ])("asks for the log again after a $name", async (error) => {
+    const handle = fakeHandle([log("stdout", "a"), exited()]);
+    handle.streamLogs.mockImplementationOnce(() => stream([], Promise.reject(error)));
+
+    await expect(run(handle).sandbox.execute({ command: "ls" })).resolves.toMatchObject({
+      stdout: "a",
+      exitCode: 0,
+    });
+    expect(handle.kill).not.toHaveBeenCalled();
+  });
+
+  it("does not ask for the log again after an error that will not pass", async () => {
     const handle = fakeHandle();
     handle.streamLogs.mockImplementation(() =>
       stream([], Promise.reject(new NotFoundError("process not found"))),
@@ -932,6 +953,31 @@ describe("a sandbox that stopped", () => {
 
     await expect(sandbox.getSandbox()).rejects.toThrow("not found");
     expect((await sandbox.getSandbox()).id).toBe("sbx_2");
+  });
+
+  it("does not take its replacement with it when it is deleted twice", async () => {
+    const gone = new FakeSandbox();
+    const sandbox = created(gone);
+    await sandbox.execute({ command: "first" });
+    gone.refreshData.mockRejectedValue(new NotFoundError("not found"));
+    const deletes: (() => void)[] = [];
+    deleteById.mockImplementation(() => new Promise((resolve) => deletes.push(resolve)));
+    const first = expect(sandbox.getSandbox()).rejects.toThrow("not found");
+    const second = expect(sandbox.getSandbox()).rejects.toThrow("not found");
+    await vi.waitFor(() => expect(deletes).toHaveLength(2));
+    create.mockResolvedValue(asSandbox(new FakeSandbox("sbx_2")));
+
+    deletes[0]();
+    await first;
+    expect((await sandbox.getSandbox()).id).toBe("sbx_2");
+    deletes[1]();
+    await second;
+    expect((await sandbox.getSandbox()).id).toBe("sbx_2");
+    expect(create).toHaveBeenCalledTimes(2);
+
+    deleteById.mockResolvedValue(undefined);
+    await sandbox.destroy();
+    expect(deleteById).toHaveBeenLastCalledWith("sbx_2");
   });
 
   it("is started before getSandbox() returns it", async () => {

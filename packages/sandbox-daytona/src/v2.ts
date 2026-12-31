@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { Daytona, type DaytonaConfig, type DaytonaV2Client } from "@daytona/sdk";
 import {
+  ClientTimeoutError,
   ConflictError,
   ConnectionError,
   type CreateSandboxOptions,
+  InternalServerError,
   type LifecyclePolicyOptions,
   LimitExceededError,
   NotFoundError,
@@ -105,6 +107,13 @@ const isNotRunning = (error: unknown): boolean =>
 const isRefusedForNow = (error: unknown): error is RateLimitError | ServiceUnavailableError =>
   error instanceof ServiceUnavailableError ||
   (error instanceof RateLimitError && !(error instanceof LimitExceededError));
+
+/** A read that is worth repeating, by the SDK's own rule. */
+const isTransient = (error: unknown): boolean =>
+  error instanceof ConnectionError ||
+  error instanceof ClientTimeoutError ||
+  error instanceof InternalServerError ||
+  isRefusedForNow(error);
 
 const isGone = (error: unknown): boolean =>
   error instanceof NotFoundError ||
@@ -350,9 +359,13 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     if (!isGone(error) || sandbox.id !== this.ownedId) {
       return;
     }
+    const { sandboxPromise } = this;
     // Frees its name.
     await this.deleteOwned().catch(() => undefined);
-    this.sandboxPromise = undefined;
+    // A call that ran at the same time can have replaced it by now.
+    if (this.sandboxPromise === sandboxPromise) {
+      this.sandboxPromise = undefined;
+    }
   }
 
   private async resolveSandbox(): Promise<DaytonaSandboxInstance> {
@@ -391,15 +404,18 @@ export class DaytonaSandbox implements WorkspaceSandbox {
   }
 
   private async deleteOwned(): Promise<void> {
-    if (!this.ownedId) {
+    const id = this.ownedId;
+    if (!id) {
       return;
     }
-    await this.client?.v2.delete(this.ownedId).catch((error) => {
+    await this.client?.v2.delete(id).catch((error) => {
       if (!(error instanceof NotFoundError)) {
         throw error;
       }
     });
-    this.ownedId = undefined;
+    if (this.ownedId === id) {
+      this.ownedId = undefined;
+    }
   }
 
   /** Deletes the sandbox, also while it is still being created. Can be called again if it fails. */
@@ -452,7 +468,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     stdout: OutputBuffer,
     stderr: OutputBuffer,
     timeoutMs: number,
-    signal?: AbortSignal,
+    signal: AbortSignal,
   ): Promise<WaitResult> {
     const endsAt = timeoutMs > 0 ? Date.now() + timeoutMs : Number.POSITIVE_INFINITY;
     const markIncomplete = () => {
@@ -470,9 +486,9 @@ export class DaytonaSandbox implements WorkspaceSandbox {
         timeoutMs > 0
           ? stopIn(Math.max(0, endsAt - Date.now()) + CLIENT_MARGIN_SECONDS * 1000)
           : undefined;
-      const signals = signal ? [signal, stop.signal] : [stop.signal];
+      const options = { cursor, signal: AbortSignal.any([signal, stop.signal]) };
       try {
-        for await (const event of handle.streamLogs({ cursor, signal: AbortSignal.any(signals) })) {
+        for await (const event of handle.streamLogs(options)) {
           cursor = event.cursor;
           if (Date.now() < endsAt) {
             reconnects = 0;
@@ -500,7 +516,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
           }
           return end;
         }
-        if (signal?.aborted || !(error instanceof ConnectionError || stop.signal.aborted)) {
+        if (signal.aborted || !(isTransient(error) || stop.signal.aborted)) {
           throw error;
         }
         if (reconnects === MAX_RECONNECTS) {
@@ -561,12 +577,21 @@ export class DaytonaSandbox implements WorkspaceSandbox {
       return buildResult();
     }
 
+    const reading = new AbortController();
+    const signals = signal ? [signal, reading.signal] : [reading.signal];
     try {
-      const following = this.followCommand(handle, stdout, stderr, timeoutMs, signal);
+      const following = this.followCommand(
+        handle,
+        stdout,
+        stderr,
+        timeoutMs,
+        AbortSignal.any(signals),
+      );
       // Only a failure counts here: stdin that is still on its way does not hold back the result.
       const sending = sendStdin(handle, stdin).then(() => following);
       return buildResult(await Promise.race([following, sending]));
     } catch (error) {
+      reading.abort();
       if (signal?.aborted) {
         await stopCommand(handle);
         return buildResult();
