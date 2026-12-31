@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { Daytona } from "@daytona/sdk";
 import {
   ConflictError,
@@ -10,12 +11,14 @@ import {
   ProcessStartFailedError,
   ProcessTerminalError,
   QueueTimeoutError,
+  RateLimitError,
   type Sandbox,
   SandboxCreateConnectionError,
   SandboxNotRunningError,
   type SandboxState,
   SandboxTerminalStateError,
   SandboxWakingError,
+  ServiceUnavailableError,
   type StreamLogEvent,
   type WaitResult,
 } from "@daytona/sdk/v2";
@@ -48,7 +51,7 @@ async function* stream(events: StreamLogEvent[], end?: Promise<never>) {
 
 const untilAborted = (signal?: AbortSignal): Promise<never> =>
   new Promise((_, reject) => {
-    signal?.addEventListener("abort", () => reject(new ConnectionError("stream closed")));
+    signal?.addEventListener("abort", () => reject(signal.reason));
   });
 
 const fakeHandle = (events: StreamLogEvent[] = [exited()]) => ({
@@ -103,6 +106,7 @@ beforeEach(() => {
   create.mockReset();
   deleteById.mockReset().mockResolvedValue(undefined);
   close.mockClear();
+  vi.mocked(delay).mockReset().mockResolvedValue(undefined);
   vi.spyOn(Daytona.prototype, "v2", "get").mockReturnValue({
     create,
     delete: deleteById,
@@ -217,6 +221,36 @@ describe("creating the sandbox", () => {
     expect(deleteById).not.toHaveBeenCalled();
   });
 
+  it("repeats a create that Daytona refuses for now", async () => {
+    create
+      .mockRejectedValueOnce(new ServiceUnavailableError("no runner free"))
+      .mockRejectedValueOnce(new RateLimitError("slow down", { retryAfterSeconds: 7 }));
+    await created(new FakeSandbox()).execute({ command: "ls" });
+
+    expect(create).toHaveBeenCalledTimes(3);
+    expect(new Set(create.mock.calls.map(([, options]) => options.idempotencyKey)).size).toBe(1);
+    expect(vi.mocked(delay).mock.calls.map(([ms]) => ms)).toEqual([1000, 7000]);
+  });
+
+  it("gives up on refused creates after createTimeoutSeconds", async () => {
+    create.mockRejectedValue(new ServiceUnavailableError("no runner free"));
+    const sandbox = new DaytonaSandbox({ createTimeoutSeconds: 1 });
+
+    await expect(sandbox.execute({ command: "ls" })).rejects.toThrow("no runner free");
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it("lets destroy() delete a sandbox that could not be deleted after a failed start", async () => {
+    const booting = new FakeSandbox("sbx_booting", "creating");
+    booting.wait.mockRejectedValue(new ConnectionError("network down"));
+    deleteById.mockRejectedValue(new ConnectionError("network down"));
+    const sandbox = created(booting);
+
+    await expect(sandbox.execute({ command: "ls" })).rejects.toThrow("network down");
+    await sandbox.destroy();
+    expect(booting.delete).toHaveBeenCalledOnce();
+  });
+
   it("asks for the same sandbox again after the reply to a create was lost", async () => {
     create.mockRejectedValueOnce(new SandboxCreateConnectionError("key", "socket hang up"));
     const sandbox = created(new FakeSandbox());
@@ -269,6 +303,7 @@ describe("running a command", () => {
   it("quotes the arguments and passes cwd, env and the deadline", async () => {
     const { fake, sandbox } = run(fakeHandle(), { cwd: "/app", env: { A: "1", B: "1" } });
     await sandbox.execute({ command: "echo", args: ["a b", "$HOME"], env: { B: "2" } });
+    await sandbox.execute({ command: "echo;id" });
     await sandbox.execute({ command: "pwd", cwd: "/tmp", timeoutMs: 1500 });
     await sandbox.execute({ command: "pwd", timeoutMs: 0 });
 
@@ -277,6 +312,7 @@ describe("running a command", () => {
         "echo 'a b' '$HOME'",
         { cwd: "/app", env: { A: "1", B: "2" }, executionTimeoutSeconds: 60, stdin: "closed" },
       ],
+      ["'echo;id'", expect.anything()],
       ["pwd", expect.objectContaining({ cwd: "/tmp", executionTimeoutSeconds: 1.5 })],
       ["pwd", expect.objectContaining({ cwd: "/app", executionTimeoutSeconds: 0 })],
     ]);
@@ -350,6 +386,36 @@ describe("running a command", () => {
       signal: "TERM",
       escalateAfterSeconds: 1,
     });
+  });
+
+  it("reports an aborted command that it could not stop", async () => {
+    const controller = new AbortController();
+    const handle = fakeHandle();
+    handle.streamLogs.mockImplementation(({ signal } = {}) =>
+      stream([log("stdout", "begin\n")], untilAborted(signal)),
+    );
+    const { sandbox } = run(handle);
+    const abort = { signal: controller.signal, onStdout: () => controller.abort() };
+
+    handle.kill.mockRejectedValueOnce(new ConnectionError("network down"));
+    await expect(sandbox.execute({ command: "sleep", ...abort })).rejects.toThrow("network down");
+  });
+
+  it("does not mind that an aborted command has already ended", async () => {
+    const controller = new AbortController();
+    const handle = fakeHandle();
+    handle.streamLogs.mockImplementation(({ signal } = {}) =>
+      stream([log("stdout", "begin\n")], untilAborted(signal)),
+    );
+    handle.kill.mockRejectedValueOnce(new ProcessTerminalError("already exited"));
+
+    await expect(
+      run(handle).sandbox.execute({
+        command: "sleep",
+        signal: controller.signal,
+        onStdout: () => controller.abort(),
+      }),
+    ).resolves.toMatchObject({ aborted: true });
   });
 
   it("does nothing when the signal has already aborted", async () => {
@@ -438,7 +504,9 @@ describe("running a command", () => {
 
   it("cuts the output at maxOutputBytes and flags output that Daytona dropped", async () => {
     const cut = run(fakeHandle([log("stdout", "ééé"), log("stdout", "a"), exited()]));
-    await expect(cut.sandbox.execute({ command: "ls", maxOutputBytes: 3 })).resolves.toMatchObject({
+    await expect(
+      cut.sandbox.execute({ command: "ls", maxOutputBytes: 3.5 }),
+    ).resolves.toMatchObject({
       stdout: "é",
       stdoutTruncated: true,
       stderrTruncated: false,
@@ -470,10 +538,40 @@ describe("running a command", () => {
       stdout: "12",
       exitCode: 0,
     });
-    expect(handle.streamLogs.mock.calls).toEqual([
-      [{ cursor: undefined, signal: undefined }],
-      [{ cursor: "c1", signal: undefined }],
+    expect(handle.streamLogs.mock.calls.map(([options]) => options?.cursor)).toEqual([
+      undefined,
+      "c1",
     ]);
+  });
+
+  it("gets the result over a new connection when the old one dies silently", async () => {
+    const dead = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(dead.signal);
+    const handle = fakeHandle();
+    handle.streamLogs
+      .mockImplementationOnce(({ signal } = {}) =>
+        stream([log("stdout", "1", "c1")], untilAborted(signal)),
+      )
+      .mockImplementationOnce(() =>
+        stream([log("stdout", "2", "c2"), ended({ reason: "timed_out", signal: "KILL" })]),
+      );
+
+    await expect(
+      run(handle).sandbox.execute({
+        command: "build",
+        timeoutMs: 5000.5,
+        onStdout: () => dead.abort(new DOMException("timed out", "TimeoutError")),
+      }),
+    ).resolves.toMatchObject({ stdout: "12", timedOut: true, aborted: false });
+    expect(timeout.mock.calls[0][0]).toBeGreaterThan(14_000);
+    expect(timeout.mock.calls[0][0]).toBeLessThanOrEqual(15_001);
+  });
+
+  it("does not limit a command without a timeout", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    await run(fakeHandle()).sandbox.execute({ command: "serve", timeoutMs: 0 });
+
+    expect(timeout).not.toHaveBeenCalled();
   });
 
   it("gives up after three failed reconnects and stops the command", async () => {
@@ -490,11 +588,25 @@ describe("running a command", () => {
   it("asks for the result when the log ends without one", async () => {
     const handle = fakeHandle([log("stdout", "a")]);
     handle.wait.mockResolvedValue({ reason: "exited", exitCode: 7 });
+    const { signal } = new AbortController();
 
-    await expect(run(handle).sandbox.execute({ command: "ls" })).resolves.toMatchObject({
+    await expect(run(handle).sandbox.execute({ command: "ls", signal })).resolves.toMatchObject({
       stdout: "a",
       exitCode: 7,
     });
+    expect(handle.wait).toHaveBeenCalledExactlyOnceWith({ signal });
+  });
+
+  it("does not read on after an error that is not about the connection", async () => {
+    const handle = fakeHandle();
+    handle.streamLogs.mockImplementation(() =>
+      stream([], Promise.reject(new NotFoundError("process not found"))),
+    );
+
+    await expect(run(handle).sandbox.execute({ command: "ls" })).rejects.toThrow(
+      "process not found",
+    );
+    expect(handle.streamLogs).toHaveBeenCalledOnce();
   });
 
   it("requires a command and passes on a refused one", async () => {
@@ -646,6 +758,17 @@ describe("a sandbox that stopped", () => {
     ]);
   });
 
+  it("is replaced by getSandbox() when Daytona no longer knows it", async () => {
+    const fake = new FakeSandbox();
+    const sandbox = created(fake);
+    await sandbox.execute({ command: "first" });
+    fake.refreshData.mockRejectedValueOnce(new NotFoundError("not found"));
+    create.mockResolvedValue(asSandbox(new FakeSandbox("sbx_2")));
+
+    await expect(sandbox.getSandbox()).rejects.toThrow("not found");
+    expect((await sandbox.getSandbox()).id).toBe("sbx_2");
+  });
+
   it("is started before getSandbox() returns it", async () => {
     const fake = new FakeSandbox();
     const sandbox = created(fake);
@@ -699,6 +822,16 @@ describe("stop and destroy", () => {
     expect(fake.delete).toHaveBeenCalledTimes(2);
   });
 
+  it("does not mind that the sandbox is already gone", async () => {
+    const fake = new FakeSandbox();
+    fake.delete.mockRejectedValueOnce(new NotFoundError("not found"));
+    const sandbox = created(fake);
+    await sandbox.execute({ command: "ls" });
+
+    await sandbox.destroy();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it("cancels a create that waits for capacity", async () => {
     const queued = new FakeSandbox("sbx_queued", "queued");
     queued.wait.mockImplementation(
@@ -710,12 +843,30 @@ describe("stop and destroy", () => {
         }),
     );
     const sandbox = created(queued);
-    const running = expect(sandbox.execute({ command: "ls" })).rejects.toThrow("destroyed");
+    const running = expect(sandbox.execute({ command: "ls" })).rejects.toThrow(
+      "Sandbox has been destroyed",
+    );
     await vi.waitFor(() => expect(queued.wait).toHaveBeenCalled());
 
     await sandbox.destroy();
     await running;
     expect(queued.delete).toHaveBeenCalledOnce();
+  });
+
+  it("ends the pause before a refused create is repeated", async () => {
+    create.mockRejectedValue(new ServiceUnavailableError("no runner free"));
+    vi.mocked(delay).mockImplementationOnce((_ms, _value, options) =>
+      untilAborted(options?.signal),
+    );
+    const sandbox = new DaytonaSandbox();
+    const running = expect(sandbox.execute({ command: "ls" })).rejects.toThrow(
+      "Sandbox has been destroyed",
+    );
+    await vi.waitFor(() => expect(delay).toHaveBeenCalled());
+
+    await sandbox.destroy();
+    await running;
+    expect(create).toHaveBeenCalledOnce();
   });
 
   it("deletes a sandbox whose create was still on its way, also with a name", async () => {

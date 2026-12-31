@@ -1,6 +1,6 @@
 const SAFE_SHELL_ARG = /^[A-Za-z0-9_./:@+=-]+$/;
 
-const escapeShellArg = (value: string): string => {
+export const escapeShellArg = (value: string): string => {
   if (value.length === 0) {
     return "''";
   }
@@ -8,13 +8,6 @@ const escapeShellArg = (value: string): string => {
     return value;
   }
   return `'${value.replace(/'/g, "'\\''")}'`;
-};
-
-export const buildCommandLine = (command: string, args?: string[]): string => {
-  if (!args || args.length === 0) {
-    return command;
-  }
-  return [command, ...args].map(escapeShellArg).join(" ");
 };
 
 export const normalizeEnv = (env?: Record<string, string | undefined>): Record<string, string> => {

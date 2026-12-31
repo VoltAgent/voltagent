@@ -6,7 +6,7 @@ import {
   type WorkspaceSandboxResult,
   normalizeCommandAndArgs,
 } from "@voltagent/core";
-import { buildCommandLine, normalizeEnv } from "./shell";
+import { escapeShellArg, normalizeEnv } from "./shell";
 
 export type DaytonaSandboxInstance = DaytonaOriginalSandbox;
 
@@ -46,6 +46,13 @@ type DaytonaModule = {
 
 const DEFAULT_TIMEOUT_MS = 60000;
 const DEFAULT_MAX_OUTPUT_BYTES = 5 * 1024 * 1024;
+
+const buildCommandLine = (command: string, args?: string[]): string => {
+  if (!args || args.length === 0) {
+    return command;
+  }
+  return [command, ...args].map(escapeShellArg).join(" ");
+};
 
 const truncateOutput = (
   value: string,

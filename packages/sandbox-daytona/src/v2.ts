@@ -1,20 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { Daytona, type DaytonaConfig } from "@daytona/sdk";
+import { Daytona, type DaytonaConfig, type DaytonaV2Client } from "@daytona/sdk";
 import {
   ConflictError,
   ConnectionError,
   type CreateSandboxOptions,
   type LifecyclePolicyOptions,
+  LimitExceededError,
   NotFoundError,
   type ProcessHandle,
   type ProcessStartOptions,
   QueueTimeoutError,
+  RateLimitError,
   type Sandbox,
   SandboxNotRunningError,
   type SandboxState,
   SandboxTerminalStateError,
   SandboxWakingError,
+  ServiceUnavailableError,
   type WaitResult,
 } from "@daytona/sdk/v2";
 import {
@@ -24,7 +27,7 @@ import {
   normalizeCommandAndArgs,
 } from "@voltagent/core";
 import { OutputBuffer } from "./output";
-import { buildCommandLine, normalizeEnv } from "./shell";
+import { escapeShellArg, normalizeEnv } from "./shell";
 
 export type DaytonaSandboxInstance = Sandbox;
 
@@ -32,7 +35,7 @@ export type DaytonaSandboxCreateParams = Omit<
   CreateSandboxOptions,
   "createTimeoutSeconds" | "idempotencyKey" | "waitSeconds"
 > & {
-  /** Name or ID of a Daytona image. Defaults to Daytona's default image. */
+  /** Name or ID of an image pulled or built on Daytona v2. Defaults to Daytona's default image. */
   image?: string;
 };
 
@@ -57,10 +60,13 @@ const DEFAULT_CREATE_TIMEOUT_SECONDS = 120;
 /** The longest lifetime that every Daytona plan accepts. */
 const LIFETIME_SECONDS = 24 * 60 * 60;
 const IDLE_TIMEOUT_SECONDS = 15 * 60;
-/** Lets Daytona give up on a start before the client does. */
-const START_WAIT_MARGIN_SECONDS = 10;
+/** Lets Daytona end a start or a command before the client gives up on it. */
+const CLIENT_MARGIN_SECONDS = 10;
 const KILL_AFTER_SECONDS = 1;
+const MAX_CREATE_PAUSE_MS = 10_000;
 const MAX_RECONNECTS = 3;
+const MAX_TIMER_MS = 2 ** 31 - 1;
+const DESTROYED_MESSAGE = "Sandbox has been destroyed";
 const STARTING_STATES: readonly SandboxState[] = ["queued", "creating", "starting"];
 const GONE_STATES: readonly SandboxState[] = ["error", "destroying", "destroyed"];
 
@@ -91,6 +97,11 @@ const isNotRunning = (error: unknown): boolean =>
   error instanceof SandboxWakingError ||
   error instanceof NotFoundError;
 
+/** Daytona cannot take the create right now. A `LimitExceededError` does not pass by waiting. */
+const isRefusedForNow = (error: unknown): error is RateLimitError | ServiceUnavailableError =>
+  error instanceof ServiceUnavailableError ||
+  (error instanceof RateLimitError && !(error instanceof LimitExceededError));
+
 const isGone = (error: unknown): boolean =>
   error instanceof NotFoundError ||
   (error instanceof SandboxTerminalStateError && GONE_STATES.includes(error.state));
@@ -108,11 +119,16 @@ const asCreateError = (error: unknown): unknown => {
   return error;
 };
 
-/** Stops a command and everything it started. */
+/** Stops a command and everything it started. Rejects if the command may still be running. */
 const stopCommand = async (handle: ProcessHandle): Promise<void> => {
-  await handle
-    .kill({ signal: "TERM", escalateAfterSeconds: KILL_AFTER_SECONDS })
-    .catch(() => undefined);
+  try {
+    await handle.kill({ signal: "TERM", escalateAfterSeconds: KILL_AFTER_SECONDS });
+  } catch (error) {
+    // 409 or 404: the command, or its sandbox, has already ended.
+    if (!(error instanceof ConflictError || error instanceof NotFoundError)) {
+      throw error;
+    }
+  }
 };
 
 const sendStdin = async (handle: ProcessHandle, stdin?: string): Promise<void> => {
@@ -174,7 +190,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
   private sandbox?: DaytonaSandboxInstance;
   private sandboxPromise?: Promise<DaytonaSandboxInstance>;
   private restartPromise?: Promise<void>;
-  private destroyed = false;
+  private readonly destroying = new AbortController();
 
   constructor(options: DaytonaSandboxOptions = {}) {
     this.apiKey = options.apiKey;
@@ -190,13 +206,43 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     this.sandboxPromise = options.sandbox && Promise.resolve(options.sandbox);
   }
 
+  private get destroyed(): boolean {
+    return this.destroying.signal.aborted;
+  }
+
+  /** The SDK repeats a refused create only if `create()` also waits for the sandbox. */
+  private async requestSandbox(
+    v2: DaytonaV2Client,
+    image: string | undefined,
+    options: CreateSandboxOptions,
+  ): Promise<DaytonaSandboxInstance> {
+    const deadline = Date.now() + this.createTimeoutSeconds * 1000;
+    let pauseMs = 1000;
+    while (true) {
+      try {
+        return await v2.create(image, options);
+      } catch (error) {
+        if (!isRefusedForNow(error)) {
+          throw error;
+        }
+        const retryAfterMs = error.retryAfterMs ?? (error.retryAfterSeconds ?? 0) * 1000;
+        const waitMs = Math.max(pauseMs, retryAfterMs);
+        if (this.destroyed || Date.now() + waitMs >= deadline) {
+          throw error;
+        }
+        await delay(waitMs, undefined, { signal: this.destroying.signal });
+        pauseMs = Math.min(pauseMs * 2, MAX_CREATE_PAUSE_MS);
+      }
+    }
+  }
+
   private async createSandbox(): Promise<DaytonaSandboxInstance> {
     const { image, persistent = true, lifecyclePolicy, ...params } = this.createParams;
     this.client ??= new Daytona({ apiKey: this.apiKey, ...this.clientOptions });
     const { v2 } = this.client;
     let sandbox: DaytonaSandboxInstance | undefined;
     try {
-      sandbox = await v2.create(image, {
+      sandbox = await this.requestSandbox(v2, image, {
         ...params,
         persistent,
         lifecyclePolicy: withLifecycleDefaults(persistent, lifecyclePolicy),
@@ -204,34 +250,38 @@ export class DaytonaSandbox implements WorkspaceSandbox {
         // Wait in `startSandbox()` instead: `destroy()` can then cancel a create that still waits
         // for capacity, and a create with a known `name` can return a stopped sandbox.
         waitSeconds: 0,
-        // With a `name`, Daytona derives the key from it.
+        // With a `name`, the SDK derives the key from it.
         idempotencyKey: params.name ? undefined : this.idempotencyKey,
       });
       this.sandbox = sandbox;
       if (this.destroyed) {
-        throw new Error("Sandbox has been destroyed");
+        throw new Error(DESTROYED_MESSAGE);
       }
       if (sandbox.state !== "started") {
         await this.startSandbox(sandbox);
       }
       return sandbox;
     } catch (error) {
-      this.sandbox = undefined;
       const terminal = error instanceof SandboxTerminalStateError ? error : undefined;
       const id = sandbox?.id ?? terminal?.sandboxId;
       // Left alone, a sandbox that is not up yet can still start, unused, and cost money. One with a
       // `name` is found again by the next create, so it is deleted only if it can never start.
       if (id && (!params.name || this.destroyed || terminal?.state === "error")) {
-        await v2.delete(id).catch(() => undefined);
+        try {
+          await v2.delete(id);
+          this.sandbox = undefined;
+        } catch {
+          // `destroy()` tries again.
+        }
       }
-      throw asCreateError(error);
+      throw this.destroyed ? new Error(DESTROYED_MESSAGE) : asCreateError(error);
     }
   }
 
   /** Starts the sandbox, unless it is already on its way up, and waits until it runs. */
   private async startSandbox(sandbox: DaytonaSandboxInstance): Promise<void> {
     const queueTimeoutSeconds = this.createTimeoutSeconds;
-    const timeoutSeconds = queueTimeoutSeconds + START_WAIT_MARGIN_SECONDS;
+    const timeoutSeconds = queueTimeoutSeconds + CLIENT_MARGIN_SECONDS;
 
     await sandbox.refreshData();
     if (sandbox.state === "stopping" || sandbox.state === "pausing") {
@@ -257,14 +307,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
   private restartSandbox(sandbox: DaytonaSandboxInstance): Promise<void> {
     this.restartPromise ??= this.startSandbox(sandbox)
       .catch(async (error) => {
-        if (isGone(error) && sandbox !== this.providedSandbox) {
-          // Frees its name, so that the next command gets a new sandbox.
-          await sandbox.delete().catch(() => undefined);
-          if (this.sandbox === sandbox) {
-            this.sandbox = undefined;
-            this.sandboxPromise = undefined;
-          }
-        }
+        await this.forgetIfGone(sandbox, error);
         throw error;
       })
       .finally(() => {
@@ -273,9 +316,22 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     return this.restartPromise;
   }
 
+  /** Lets the next command create a new sandbox if this one can never run again. */
+  private async forgetIfGone(sandbox: DaytonaSandboxInstance, error: unknown): Promise<void> {
+    if (!isGone(error) || sandbox === this.providedSandbox) {
+      return;
+    }
+    // Frees its name.
+    await sandbox.delete().catch(() => undefined);
+    if (this.sandbox === sandbox) {
+      this.sandbox = undefined;
+      this.sandboxPromise = undefined;
+    }
+  }
+
   private async resolveSandbox(): Promise<DaytonaSandboxInstance> {
     if (this.destroyed) {
-      throw new Error("Sandbox has been destroyed");
+      throw new Error(DESTROYED_MESSAGE);
     }
     this.sandboxPromise ??= this.createSandbox().catch((error) => {
       this.sandboxPromise = undefined;
@@ -290,7 +346,12 @@ export class DaytonaSandbox implements WorkspaceSandbox {
    */
   async getSandbox(): Promise<DaytonaSandboxInstance> {
     const sandbox = await this.resolveSandbox();
-    await sandbox.refreshData();
+    try {
+      await sandbox.refreshData();
+    } catch (error) {
+      await this.forgetIfGone(sandbox, error);
+      throw error;
+    }
     if (sandbox.state !== "started") {
       await this.restartSandbox(sandbox);
     }
@@ -303,15 +364,24 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     await sandbox?.stop();
   }
 
-  /** Deletes the sandbox, also while it is still being created. */
-  async destroy(): Promise<void> {
-    this.destroyed = true;
+  private async deleteSandbox(): Promise<void> {
     if (this.sandbox && this.sandbox !== this.providedSandbox) {
-      await this.sandbox.delete();
+      await this.sandbox.delete().catch((error) => {
+        if (!(error instanceof NotFoundError)) {
+          throw error;
+        }
+      });
+      this.sandbox = undefined;
     }
-    // `createSandbox()` deletes a sandbox whose create request was still on its way.
+  }
+
+  /** Deletes the sandbox, also while it is still being created. Can be called again if it fails. */
+  async destroy(): Promise<void> {
+    this.destroying.abort();
+    await this.deleteSandbox();
+    // `createSandbox()` deletes a sandbox whose create request was still on its way, if it can.
     await this.sandboxPromise?.catch(() => undefined);
-    this.sandbox = undefined;
+    await this.deleteSandbox();
     this.sandboxPromise = undefined;
     await this.client?.close();
   }
@@ -349,13 +419,19 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     handle: ProcessHandle,
     stdout: OutputBuffer,
     stderr: OutputBuffer,
+    timeoutMs: number,
     signal?: AbortSignal,
   ): Promise<WaitResult> {
+    const endsAt = Date.now() + timeoutMs;
     let cursor: string | undefined;
     let reconnects = 0;
     while (true) {
+      // The sandbox stops the command at its deadline. If that is not reported, the connection is dead.
+      const msLeft = Math.ceil(Math.max(0, endsAt - Date.now())) + CLIENT_MARGIN_SECONDS * 1000;
+      const dead = timeoutMs > 0 ? AbortSignal.timeout(Math.min(msLeft, MAX_TIMER_MS)) : undefined;
+      const signals = [signal, dead].filter((s): s is AbortSignal => s !== undefined);
       try {
-        for await (const event of handle.streamLogs({ cursor, signal })) {
+        for await (const event of handle.streamLogs({ cursor, signal: AbortSignal.any(signals) })) {
           cursor = event.cursor;
           reconnects = 0;
           if (event.type === "state") {
@@ -376,7 +452,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
         // The command goes on without the connection: read on after the last event.
         if (
           signal?.aborted ||
-          !(error instanceof ConnectionError) ||
+          !(error instanceof ConnectionError || dead?.aborted) ||
           reconnects === MAX_RECONNECTS
         ) {
           throw error;
@@ -418,7 +494,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     }
 
     const starting = this.startCommand(
-      buildCommandLine(command, args),
+      [command, ...(args ?? [])].map(escapeShellArg).join(" "),
       {
         cwd: options.cwd ?? this.cwd,
         env: { ...this.env, ...normalizeEnv(options.env) },
@@ -436,15 +512,16 @@ export class DaytonaSandbox implements WorkspaceSandbox {
 
     try {
       const [end] = await Promise.all([
-        this.followCommand(handle, stdout, stderr, signal),
+        this.followCommand(handle, stdout, stderr, timeoutMs, signal),
         sendStdin(handle, stdin),
       ]);
       return buildResult(end);
     } catch (error) {
-      await stopCommand(handle);
       if (signal?.aborted) {
+        await stopCommand(handle);
         return buildResult();
       }
+      await stopCommand(handle).catch(() => undefined);
       throw error;
     }
   }

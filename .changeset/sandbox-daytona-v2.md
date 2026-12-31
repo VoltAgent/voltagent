@@ -25,7 +25,7 @@ const workspace = new Workspace({
 - `stop()` stops the sandbox and `destroy()` deletes it.
 - stdout and stderr are separate and can be streamed, and `stdin` is supported.
 - A timeout or an aborted `signal` stops the command in the sandbox and returns its output so far.
-- When Daytona has no free capacity, the sandbox waits for up to `createTimeoutSeconds`.
+- When Daytona has no free capacity, a command waits for about `createTimeoutSeconds` and then fails.
 
 It needs Node.js 22.15 or later. The main entry point still uses the v0 API, also for self-hosted Daytona, and does not change.
 

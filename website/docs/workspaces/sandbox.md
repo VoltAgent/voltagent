@@ -260,9 +260,9 @@ const workspace = new Workspace({
 });
 ```
 
-The first command creates the sandbox. Daytona stops it after 15 idle minutes and keeps its files, and the next command starts it again. `workspace.destroy()` deletes it. When Daytona has no free capacity, a command waits for up to `createTimeoutSeconds` (120 by default) and then fails.
+The first command creates the sandbox. Daytona stops it after 15 idle minutes and keeps its files, and the next command starts it again. `workspace.destroy()` deletes it. When Daytona has no free capacity, a command waits for about `createTimeoutSeconds` (120 by default) and then fails.
 
-Use `createParams` to change the image, the resources or the timers:
+Use `createParams` to change the image, the resources or the timers. `image` is the name or ID of an image that you pulled or built on Daytona v2:
 
 ```ts
 import { DaytonaSandbox } from "@voltagent/sandbox-daytona/v2";
@@ -338,10 +338,14 @@ class TenantDaytonaSandboxRouter implements WorkspaceSandbox {
     return this.getSandboxForTenant(tenantId).execute(options);
   }
 
+  // A sandbox that could not be deleted stays in the map, so that a second call tries it again.
   async destroy(): Promise<void> {
-    const pending = Array.from(this.sandboxes.values()).map((s) => s.destroy());
-    this.sandboxes.clear();
-    await Promise.allSettled(pending);
+    await Promise.all(
+      Array.from(this.sandboxes, async ([tenantId, sandbox]) => {
+        await sandbox.destroy();
+        this.sandboxes.delete(tenantId);
+      })
+    );
   }
 }
 

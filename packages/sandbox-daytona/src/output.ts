@@ -8,7 +8,7 @@ export class OutputBuffer {
     maxBytes: number,
     private readonly onChunk?: (chunk: string) => void,
   ) {
-    this.remainingBytes = maxBytes;
+    this.remainingBytes = Math.floor(maxBytes);
   }
 
   append(chunk: string): void {
