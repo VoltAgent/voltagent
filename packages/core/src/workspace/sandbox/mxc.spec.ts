@@ -21,12 +21,25 @@ import {
 
 const isWindows = process.platform === "win32";
 
+// Skips only without MXC or on an older Windows. A broken lookup or probe fails instead.
 const hasMxc = async (): Promise<boolean> => {
-  try {
-    assertMxcProbe(execFileSync(await findWxcExec(), ["--probe"], { encoding: "utf-8" }));
-    return true;
-  } catch {
+  const executable = await findWxcExec().catch((error) => {
+    if (process.env.MXC_BIN_DIR) {
+      throw error;
+    }
+  });
+  if (!executable) {
     return false;
+  }
+  const probe = execFileSync(executable, ["--probe"], { encoding: "utf-8", timeout: 30000 });
+  try {
+    assertMxcProbe(probe);
+    return true;
+  } catch (error) {
+    if (String(error).includes("needs Windows 11")) {
+      return false;
+    }
+    throw error;
   }
 };
 const mxcAvailable = isWindows && (await hasMxc());
@@ -234,6 +247,19 @@ describe.runIf(isWindows)("LocalSandbox mxc isolation on Windows", () => {
       await expect(run(writeMarker)).rejects.toThrow("commands could replace it");
     });
 
+    it("does not use a wxc-exec.exe behind a link that commands could replace", async () => {
+      const folder = path.join(baseDir, "mxc");
+      await fs.mkdir(folder);
+      await fs.writeFile(path.join(folder, "wxc-exec.exe"), "not a program");
+      await fs.symlink(folder, path.join(rootDir, "bin"), "junction");
+      await fs.symlink(path.join(rootDir, "bin"), path.join(baseDir, "indirect"), "junction");
+      vi.stubEnv("MXC_BIN_DIR", "");
+      for (const entry of [path.join(rootDir, "bin"), path.join(baseDir, "indirect")]) {
+        vi.stubEnv("PATH", entry);
+        await expect(run(writeMarker)).rejects.toThrow("is a link in a writable folder");
+      }
+    });
+
     it("refuses options that MXC cannot apply", async () => {
       for (const option of [
         { profile: "(version 1)" },
@@ -314,10 +340,12 @@ describe.runIf(isWindows)("LocalSandbox mxc isolation on Windows", () => {
       const config = path.join(rootDir, "config");
       await fs.mkdir(config);
       await fs.writeFile(path.join(config, "a.json"), "original");
-      await run("echo changed> config\\a.json & ren config moved", {
-        readOnlyPaths: ["config"],
-        allowSystemBinaries: true,
-      });
+      const root = path.basename(rootDir);
+      const result = await run(
+        `echo changed> config\\a.json & ren config moved & cd .. & ren ${root} moved & echo done`,
+        { readOnlyPaths: ["config"], allowSystemBinaries: true },
+      );
+      expect(result.stdout).toContain("done");
       expect(await fs.readFile(path.join(config, "a.json"), "utf-8")).toBe("original");
     });
 
@@ -411,12 +439,15 @@ describe.runIf(isWindows)("LocalSandbox mxc isolation on Windows", () => {
       const sandbox = new LocalSandbox({ rootDir, isolation: { provider: "mxc" } });
       const result = await sandbox.execute({
         command: "node",
-        args: ["-e", "setTimeout(() => require('fs').writeFileSync('late.txt', ''), 4000)"],
-        timeoutMs: 1500,
+        args: [
+          "-e",
+          "const w = (f) => require('fs').writeFileSync(f, ''); w('early.txt'); setTimeout(() => w('late.txt'), 5000)",
+        ],
+        timeoutMs: 3000,
       });
       expect(result.timedOut).toBe(true);
-      await new Promise((resolve) => setTimeout(resolve, 3500));
-      expect(await fs.readdir(rootDir)).toEqual([]);
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      expect(await fs.readdir(rootDir)).toEqual(["early.txt"]);
     });
 
     it("throws for a missing command or working directory", async () => {

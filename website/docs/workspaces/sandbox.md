@@ -117,7 +117,7 @@ Once you choose `mxc`, commands never run unprotected. If MXC is missing, Window
 
 How the options work with MXC:
 
-- Commands can write to `rootDir` and `readWritePaths`, and to a private temp folder. `rootDir` and `readWritePaths` cannot be links or whole drives.
+- Commands can write to `rootDir` and `readWritePaths`, and to a private temp folder. A `rootDir` that you set must already exist. `rootDir` and `readWritePaths` cannot be links or whole drives.
 - Commands can read all drives by default, like with the other providers. To limit reads, set `allowSystemBinaries: true` (Windows and Program Files) or list `readOnlyPaths`. Windows itself stays readable.
 - With limited reads, tools installed or configured elsewhere need a `readOnlyPaths` entry. For example, Git needs your `.gitconfig`.
 - A `readOnlyPaths` entry inside a writable folder stays read-only. It must be directly under that folder, or under another read-only folder. Otherwise a command could rename the folder above it, so LocalSandbox refuses to run.
@@ -156,7 +156,7 @@ const workspace = new Workspace({
 
 `allowSystemBinaries` relaxes read access by mounting common system paths (like `/usr/bin` or `/bin`) as read-only. Keep it `false` unless you need standard OS tools in the sandbox.
 
-By default, LocalSandbox passes only `PATH` into the environment. Set `inheritProcessEnv: true` to pass the full process environment.
+By default, LocalSandbox passes only `PATH` into the environment. With MXC, it also passes the variables that Windows programs need to start, such as `SystemRoot` and `TEMP`. Set `inheritProcessEnv: true` to pass the full process environment.
 
 ## Remote sandbox providers
 

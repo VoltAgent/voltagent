@@ -209,7 +209,7 @@ export const findWxcExec = async (): Promise<string> => {
   for (const folder of folders) {
     const candidate = path.join(folder, "wxc-exec.exe");
     if (await isFile(candidate)) {
-      return await fs.realpath(candidate);
+      return candidate;
     }
   }
   throw new Error(
@@ -334,12 +334,19 @@ export const buildMxcCommand = async (params: {
     throw new Error("mxc isolation does not support profile, seatbeltProfilePath or bwrapArgs.");
   }
 
-  const executable = await findWxcExec();
+  const launcher = await findWxcExec();
+  const executable = await fs.realpath(launcher);
   const [rootDir, ...readWritePaths] = await Promise.all(
     [params.rootDir, ...params.readWritePaths].map(resolveWritablePath),
   );
   const readOnlyPaths = await Promise.all(params.readOnlyPaths.map(resolveRealPath));
-  for (const entry of [params.rootDir, ...params.readWritePaths, ...params.readOnlyPaths]) {
+  // The launcher starts outside the sandbox, so commands must not choose which file it is.
+  for (const entry of [
+    params.rootDir,
+    ...params.readWritePaths,
+    ...params.readOnlyPaths,
+    launcher,
+  ]) {
     await assertNoReplaceableLink(entry, [rootDir, ...readWritePaths]);
   }
   if (isolation.allowSystemBinaries) {
@@ -395,7 +402,7 @@ export const buildMxcCommand = async (params: {
         }
         return result;
       } finally {
-        await fs.rm(logDir, { recursive: true, force: true }).catch(() => {});
+        await fs.rm(logDir, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
       }
     },
   };
