@@ -114,6 +114,8 @@ await mcpConfig.disconnect();
 
 `getTools()` returns actions an agent can call. To discover data a server makes available, get its client and call `listResources()`. This returns resource metadata, such as names and URIs; it does not read the contents or add them to the agent's context.
 
+`listResources()` returns the first page of resources. If the response includes `nextCursor`, more resources are available, but the current VoltAgent client does not accept a cursor to fetch the next page.
+
 For example, if your `MCPConfiguration` has a server named `docs` that supports resource listing:
 
 ```ts
