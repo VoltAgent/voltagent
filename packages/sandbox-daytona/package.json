@@ -6,10 +6,12 @@
     "@daytonaio/sdk": "^0.139.0"
   },
   "devDependencies": {
+    "@daytona/sdk": "^2.20.0",
     "@types/node": "^24.2.1",
     "@voltagent/core": "^2.8.1",
     "tsup": "^8.5.0",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "vitest": "^3.2.4"
   },
   "exports": {
     ".": {
@@ -21,6 +23,16 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       }
+    },
+    "./v2": {
+      "import": {
+        "types": "./dist/v2.d.mts",
+        "default": "./dist/v2.mjs"
+      },
+      "require": {
+        "types": "./dist/v2.d.ts",
+        "default": "./dist/v2.js"
+      }
     }
   },
   "files": [
@@ -30,7 +42,13 @@
   "main": "dist/index.js",
   "module": "dist/index.mjs",
   "peerDependencies": {
+    "@daytona/sdk": "^2.20.0",
     "@voltagent/core": "^2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@daytona/sdk": {
+      "optional": true
+    }
   },
   "repository": {
     "type": "git",
@@ -40,6 +58,7 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "types": "dist/index.d.ts"

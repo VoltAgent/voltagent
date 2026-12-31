@@ -123,11 +123,11 @@ Every provider implements `WorkspaceSandbox`, so the workspace toolkit drives th
 
 ### Available providers
 
-| Provider | Package                      | Upstream docs                                  |
-| -------- | ---------------------------- | ---------------------------------------------- |
-| Blaxel   | `@voltagent/sandbox-blaxel`  | [docs.blaxel.ai](https://docs.blaxel.ai)       |
-| Daytona  | `@voltagent/sandbox-daytona` | [daytona.io/docs](https://www.daytona.io/docs) |
-| E2B      | `@voltagent/sandbox-e2b`     | [e2b.dev/docs](https://e2b.dev/docs)           |
+| Provider | Package                      | Upstream docs                                    |
+| -------- | ---------------------------- | ------------------------------------------------ |
+| Blaxel   | `@voltagent/sandbox-blaxel`  | [docs.blaxel.ai](https://docs.blaxel.ai)         |
+| Daytona  | `@voltagent/sandbox-daytona` | [daytona.com/docs](https://www.daytona.com/docs) |
+| E2B      | `@voltagent/sandbox-e2b`     | [e2b.dev/docs](https://e2b.dev/docs)             |
 
 ### Blaxel
 
@@ -235,47 +235,66 @@ const workspace = new Workspace({
 
 ### Daytona
 
-Sandbox plus dev-environment platform. Hosted or self-hosted. Built on [`@daytonaio/sdk`](https://www.npmjs.com/package/@daytonaio/sdk).
+Sandboxes for AI agents: Linux VMs that keep their files while they are stopped. Built on [`@daytona/sdk`](https://www.npmjs.com/package/@daytona/sdk).
 
-Install:
+:::info Daytona v2 and v0
+`@voltagent/sandbox-daytona/v2` uses the Daytona v2 API. New Daytona accounts need it, because they can [create only GPU sandboxes on v0](https://www.daytona.com/docs/v0/quickstart). Self-hosted Daytona and custom API URLs work only with the [v0 entry point](#daytona-v0-and-self-hosted-daytona). The [package README](https://github.com/VoltAgent/voltagent/tree/main/packages/sandbox-daytona#readme) lists all options and explains how to move from v0 to v2.
+:::
+
+Install (Node.js 22.15 or later):
 
 ```bash
-pnpm add @voltagent/sandbox-daytona
+pnpm add @voltagent/sandbox-daytona @daytona/sdk
 ```
-
-_Pulls in `@daytonaio/sdk` automatically. No separate install._
 
 Configure it on a workspace:
 
 ```ts
 import { Workspace } from "@voltagent/core";
-import { DaytonaSandbox } from "@voltagent/sandbox-daytona";
+import { DaytonaSandbox } from "@voltagent/sandbox-daytona/v2";
 
 const workspace = new Workspace({
   sandbox: new DaytonaSandbox({
     apiKey: process.env.DAYTONA_API_KEY,
-    apiUrl: "http://localhost:3000",
   }),
 });
 ```
 
-For Daytona-specific APIs, grab the underlying client:
+The first command creates the sandbox. Daytona stops it after 15 idle minutes and keeps its files, and the next command starts it again. `workspace.destroy()` deletes it. When Daytona has no free capacity, a command waits for up to `createTimeoutSeconds` (120 by default) and then fails.
+
+Use `createParams` to change the image, the resources or the timers:
 
 ```ts
-import { DaytonaSandbox } from "@voltagent/sandbox-daytona";
+import { DaytonaSandbox } from "@voltagent/sandbox-daytona/v2";
 
 const sandbox = new DaytonaSandbox({
   apiKey: process.env.DAYTONA_API_KEY,
-  apiUrl: "http://localhost:3000",
+  createParams: {
+    image: "my-image",
+    resources: { cpu: 2, memoryMib: 4096 },
+    lifecyclePolicy: { idleExpirySeconds: 3600 },
+  },
+});
+```
+
+For Daytona-specific APIs (filesystem, previews, etc.), grab the underlying client:
+
+```ts
+import { Workspace } from "@voltagent/core";
+import { DaytonaSandbox } from "@voltagent/sandbox-daytona/v2";
+
+const sandbox = new DaytonaSandbox({
+  apiKey: process.env.DAYTONA_API_KEY,
 });
 
 const workspace = new Workspace({ sandbox });
 
 const daytonaSandbox = await sandbox.getSandbox();
-const response = await daytonaSandbox.process.executeCommand("ls -la");
+await daytonaSandbox.fs.writeText("/root/notes.txt", "hello");
+const preview = await daytonaSandbox.ports.previewLink(3000);
 ```
 
-Multi-tenant routing: one Daytona sandbox per tenant, dispatched via `operationContext`.
+Multi-tenant routing: one Daytona sandbox per tenant, dispatched via `operationContext`. The same name leads back to the same sandbox, also after your server restarts.
 
 ```ts
 import type {
@@ -284,7 +303,7 @@ import type {
   WorkspaceSandboxResult,
 } from "@voltagent/core";
 import { Workspace } from "@voltagent/core";
-import { DaytonaSandbox } from "@voltagent/sandbox-daytona";
+import { DaytonaSandbox } from "@voltagent/sandbox-daytona/v2";
 
 class TenantDaytonaSandboxRouter implements WorkspaceSandbox {
   name = "tenant-daytona-router";
@@ -306,7 +325,6 @@ class TenantDaytonaSandboxRouter implements WorkspaceSandbox {
     if (!sandbox) {
       sandbox = new DaytonaSandbox({
         apiKey: process.env.DAYTONA_API_KEY,
-        apiUrl: process.env.DAYTONA_API_URL,
         // Example strategy: pass tenant metadata to your Daytona create params
         createParams: { name: `tenant-${tenantId}` },
       });
@@ -329,6 +347,26 @@ class TenantDaytonaSandboxRouter implements WorkspaceSandbox {
 
 const workspace = new Workspace({
   sandbox: new TenantDaytonaSandboxRouter(),
+});
+```
+
+#### Daytona v0 and self-hosted Daytona
+
+The main entry point uses the Daytona v0 API through [`@daytonaio/sdk`](https://www.npmjs.com/package/@daytonaio/sdk). Existing projects can keep using it. Self-hosted Daytona and custom API URLs need it, because `@daytona/sdk` 2.x works only with Daytona Cloud.
+
+```bash
+pnpm add @voltagent/sandbox-daytona
+```
+
+```ts
+import { Workspace } from "@voltagent/core";
+import { DaytonaSandbox } from "@voltagent/sandbox-daytona";
+
+const workspace = new Workspace({
+  sandbox: new DaytonaSandbox({
+    apiKey: process.env.DAYTONA_API_KEY,
+    apiUrl: "http://localhost:3000",
+  }),
 });
 ```
 
