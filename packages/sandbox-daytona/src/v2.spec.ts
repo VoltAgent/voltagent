@@ -44,13 +44,21 @@ const ended = (result: WaitResult): StreamLogEvent => ({ type: "state", cursor: 
 
 const exited = (exitCode = 0): StreamLogEvent => ended({ reason: "exited", exitCode });
 
-async function* stream(events: StreamLogEvent[], end?: Promise<never>) {
+/** A followed log: `eof` is its last event, unless the connection breaks (`cut`) before it. */
+async function* stream(
+  events: StreamLogEvent[],
+  cut?: Promise<never>,
+): AsyncIterable<StreamLogEvent> {
   yield* events;
-  await end;
+  await cut;
+  yield { type: "eof", cursor: "eof" };
 }
 
 const untilAborted = (signal?: AbortSignal): Promise<never> =>
   new Promise((_, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+    }
     signal?.addEventListener("abort", () => reject(signal.reason));
   });
 
@@ -102,6 +110,7 @@ const created = (sandbox: FakeSandbox, options?: DaytonaSandboxOptions) => {
 const notRunning = () => new SandboxNotRunningError("sandbox not running", { statusCode: 409 });
 
 beforeEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   create.mockReset();
   deleteById.mockReset().mockResolvedValue(undefined);
@@ -232,6 +241,18 @@ describe("creating the sandbox", () => {
     expect(vi.mocked(delay).mock.calls.map(([ms]) => ms)).toEqual([1000, 7000]);
   });
 
+  it("counts the time of refused creates towards createTimeoutSeconds", async () => {
+    vi.useFakeTimers();
+    vi.mocked(delay).mockImplementation(async (ms) => {
+      vi.setSystemTime(Date.now() + Number(ms));
+    });
+    create.mockRejectedValueOnce(new RateLimitError("slow down", { retryAfterSeconds: 100 }));
+    const queued = new FakeSandbox("sbx_queued", "queued");
+    await created(queued).execute({ command: "ls" });
+
+    expect(queued.wait).toHaveBeenCalledExactlyOnceWith({ until: "started", timeoutSeconds: 30 });
+  });
+
   it("gives up on refused creates after createTimeoutSeconds", async () => {
     create.mockRejectedValue(new ServiceUnavailableError("no runner free"));
     const sandbox = new DaytonaSandbox({ createTimeoutSeconds: 1 });
@@ -343,17 +364,44 @@ describe("running a command", () => {
   });
 
   it("ends with the command, not with the background process it leaves behind", async () => {
+    vi.useFakeTimers();
     const handle = fakeHandle();
-    handle.streamLogs.mockImplementation(() =>
-      stream([log("stdout", "started\n"), exited()], new Promise(() => undefined)),
+    handle.streamLogs.mockImplementation(({ signal } = {}) =>
+      stream([log("stdout", "started\n"), exited()], untilAborted(signal)),
     );
-    const { sandbox } = run(handle);
+    const running = run(handle).sandbox.execute({ command: "./serve.sh" });
+    await vi.advanceTimersByTimeAsync(1000);
 
-    await expect(sandbox.execute({ command: "./serve.sh" })).resolves.toMatchObject({
+    await expect(running).resolves.toMatchObject({
       stdout: "started\n",
       exitCode: 0,
+      stdoutTruncated: false,
     });
     expect(handle.kill).not.toHaveBeenCalled();
+  });
+
+  it("collects output that follows the reported end", async () => {
+    const { sandbox } = run(fakeHandle([exited(1), log("stderr", "fatal\n")]));
+
+    await expect(sandbox.execute({ command: "make" })).resolves.toMatchObject({
+      stderr: "fatal\n",
+      exitCode: 1,
+      stderrTruncated: false,
+    });
+  });
+
+  it("returns the result when the connection drops after the end", async () => {
+    const handle = fakeHandle();
+    handle.streamLogs.mockImplementation(() =>
+      stream([log("stdout", "a"), exited(3)], Promise.reject(new ConnectionError("dropped"))),
+    );
+
+    await expect(run(handle).sandbox.execute({ command: "make" })).resolves.toMatchObject({
+      stdout: "a",
+      exitCode: 3,
+      stdoutTruncated: true,
+    });
+    expect(handle.streamLogs).toHaveBeenCalledOnce();
   });
 
   it("reports a command that the deadline stopped, with its output", async () => {
@@ -453,22 +501,22 @@ describe("running a command", () => {
 
   it("stops a command whose start was still on its way when the signal aborted", async () => {
     const handle = fakeHandle();
+    handle.streamLogs.mockImplementation(({ signal } = {}) => stream([], untilAborted(signal)));
     const { fake, sandbox } = run(handle);
-    let answer = (_: ProcessHandle) => {};
-    fake.process.start.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          answer = resolve;
-        }),
-    );
-    const controller = new AbortController();
-    const running = sandbox.execute({ command: "ls", signal: controller.signal });
-    await vi.waitFor(() => expect(fake.process.start).toHaveBeenCalled());
-    controller.abort();
-    await expect(running).resolves.toMatchObject({ aborted: true });
+    const abortDuringStart = () => {
+      const controller = new AbortController();
+      fake.process.start.mockImplementationOnce(async () => {
+        controller.abort();
+        return asHandle(handle);
+      });
+      return sandbox.execute({ command: "ls", signal: controller.signal });
+    };
 
-    answer(asHandle(handle));
-    await vi.waitFor(() => expect(handle.kill).toHaveBeenCalledOnce());
+    await expect(abortDuringStart()).resolves.toMatchObject({ aborted: true, exitCode: null });
+    expect(handle.kill).toHaveBeenCalledOnce();
+
+    handle.kill.mockRejectedValueOnce(new ConnectionError("network down"));
+    await expect(abortDuringStart()).rejects.toThrow("network down");
   });
 
   it("writes stdin and closes it", async () => {
@@ -526,27 +574,31 @@ describe("running a command", () => {
     });
   });
 
-  it("reads on after the last event when the connection drops", async () => {
+  it("reads on after the last event every time the connection drops", async () => {
     const handle = fakeHandle();
-    handle.streamLogs
-      .mockImplementationOnce(() =>
-        stream([log("stdout", "1", "c1")], Promise.reject(new ConnectionError("dropped"))),
-      )
-      .mockImplementationOnce(() => stream([log("stdout", "2", "c2"), exited()]));
+    for (const n of [1, 2, 3, 4, 5]) {
+      handle.streamLogs.mockImplementationOnce(() =>
+        stream([log("stdout", `${n}`, `c${n}`)], Promise.reject(new ConnectionError("dropped"))),
+      );
+    }
 
     await expect(run(handle).sandbox.execute({ command: "build" })).resolves.toMatchObject({
-      stdout: "12",
+      stdout: "12345",
       exitCode: 0,
+      stdoutTruncated: false,
     });
     expect(handle.streamLogs.mock.calls.map(([options]) => options?.cursor)).toEqual([
       undefined,
       "c1",
+      "c2",
+      "c3",
+      "c4",
+      "c5",
     ]);
   });
 
   it("gets the result over a new connection when the old one dies silently", async () => {
-    const dead = new AbortController();
-    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(dead.signal);
+    vi.useFakeTimers();
     const handle = fakeHandle();
     handle.streamLogs
       .mockImplementationOnce(({ signal } = {}) =>
@@ -555,23 +607,49 @@ describe("running a command", () => {
       .mockImplementationOnce(() =>
         stream([log("stdout", "2", "c2"), ended({ reason: "timed_out", signal: "KILL" })]),
       );
+    const running = run(handle).sandbox.execute({ command: "build", timeoutMs: 5000 });
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(handle.streamLogs).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1);
 
-    await expect(
-      run(handle).sandbox.execute({
-        command: "build",
-        timeoutMs: 5000.5,
-        onStdout: () => dead.abort(new DOMException("timed out", "TimeoutError")),
-      }),
-    ).resolves.toMatchObject({ stdout: "12", timedOut: true, aborted: false });
-    expect(timeout.mock.calls[0][0]).toBeGreaterThan(14_000);
-    expect(timeout.mock.calls[0][0]).toBeLessThanOrEqual(15_001);
+    await expect(running).resolves.toMatchObject({
+      stdout: "12",
+      signal: "SIGKILL",
+      timedOut: true,
+      aborted: false,
+      stdoutTruncated: false,
+    });
+  });
+
+  it("reports a timeout with the output so far when the end is never reported", async () => {
+    vi.useFakeTimers();
+    const handle = fakeHandle();
+    handle.streamLogs.mockImplementation(({ signal } = {}) =>
+      stream([log("stdout", ".")], untilAborted(signal)),
+    );
+    const running = run(handle).sandbox.execute({ command: "build", timeoutMs: 5000 });
+    await vi.advanceTimersByTimeAsync(45_000);
+
+    await expect(running).resolves.toMatchObject({
+      stdout: "....",
+      exitCode: null,
+      timedOut: true,
+      stdoutTruncated: true,
+    });
   });
 
   it("does not limit a command without a timeout", async () => {
-    const timeout = vi.spyOn(AbortSignal, "timeout");
-    await run(fakeHandle()).sandbox.execute({ command: "serve", timeoutMs: 0 });
+    vi.useFakeTimers();
+    const handle = fakeHandle();
+    handle.streamLogs.mockImplementation(({ signal } = {}) => stream([], untilAborted(signal)));
+    const controller = new AbortController();
+    const { signal } = controller;
+    const running = run(handle).sandbox.execute({ command: "serve", timeoutMs: 0, signal });
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+    expect(handle.streamLogs).toHaveBeenCalledOnce();
 
-    expect(timeout).not.toHaveBeenCalled();
+    controller.abort();
+    await expect(running).resolves.toMatchObject({ aborted: true });
   });
 
   it("gives up after three failed reconnects and stops the command", async () => {
@@ -685,17 +763,24 @@ describe("a sandbox that stopped", () => {
     expect(fake.wait).toHaveBeenCalledExactlyOnceWith({ until: "started", timeoutSeconds: 130 });
   });
 
-  it("is started after it has finished stopping", async () => {
+  it("is started in the time that is left after it has finished stopping", async () => {
+    vi.useFakeTimers();
     const { fake, sandbox } = await stopped("stopping");
     fake.wait.mockImplementationOnce(async () => {
+      vi.setSystemTime(Date.now() + 50_000);
       fake.become("stopped");
       return asSandbox(fake);
     });
     await sandbox.execute({ command: "second" });
 
-    expect(fake.wait.mock.invocationCallOrder[0]).toBeLessThan(
-      fake.start.mock.invocationCallOrder[0],
-    );
+    expect(fake.wait).toHaveBeenCalledExactlyOnceWith({
+      until: ["started", "stopped", "paused"],
+      timeoutSeconds: 130,
+    });
+    expect(fake.start).toHaveBeenCalledExactlyOnceWith({
+      queueTimeoutSeconds: 70,
+      timeoutSeconds: 80,
+    });
   });
 
   it("is kept when there is no capacity to start it, and the command is not sent", async () => {

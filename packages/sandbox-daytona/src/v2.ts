@@ -63,6 +63,8 @@ const IDLE_TIMEOUT_SECONDS = 15 * 60;
 /** Lets Daytona end a start or a command before the client gives up on it. */
 const CLIENT_MARGIN_SECONDS = 10;
 const KILL_AFTER_SECONDS = 1;
+/** Output is read for this much longer after the end of a command. */
+const DRAIN_MS = 1000;
 const MAX_CREATE_PAUSE_MS = 10_000;
 const MAX_RECONNECTS = 3;
 const MAX_TIMER_MS = 2 ** 31 - 1;
@@ -148,13 +150,16 @@ const sendStdin = async (handle: ProcessHandle, stdin?: string): Promise<void> =
   }
 };
 
-/** Resolves to `undefined` as soon as `signal` aborts. `promise` goes on without the caller. */
+/** Resolves to `undefined` as soon as `signal` aborts. `action` goes on without the caller. */
 const untilAborted = async <T>(
-  promise: Promise<T>,
+  action: () => Promise<T>,
   signal?: AbortSignal,
 ): Promise<T | undefined> => {
   if (!signal) {
-    return await promise;
+    return await action();
+  }
+  if (signal.aborted) {
+    return undefined;
   }
   let onAbort: (() => void) | undefined;
   const aborted = new Promise<undefined>((resolve) => {
@@ -162,7 +167,7 @@ const untilAborted = async <T>(
     signal.addEventListener("abort", onAbort, { once: true });
   });
   try {
-    return await Promise.race([promise, aborted]);
+    return await Promise.race([action(), aborted]);
   } finally {
     if (onAbort) {
       signal.removeEventListener("abort", onAbort);
@@ -210,13 +215,17 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     return this.destroying.signal.aborted;
   }
 
+  private startDeadline(): number {
+    return Date.now() + this.createTimeoutSeconds * 1000;
+  }
+
   /** The SDK repeats a refused create only if `create()` also waits for the sandbox. */
   private async requestSandbox(
     v2: DaytonaV2Client,
     image: string | undefined,
     options: CreateSandboxOptions,
+    deadline: number,
   ): Promise<DaytonaSandboxInstance> {
-    const deadline = Date.now() + this.createTimeoutSeconds * 1000;
     let pauseMs = 1000;
     while (true) {
       try {
@@ -240,25 +249,27 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     const { image, persistent = true, lifecyclePolicy, ...params } = this.createParams;
     this.client ??= new Daytona({ apiKey: this.apiKey, ...this.clientOptions });
     const { v2 } = this.client;
+    const deadline = this.startDeadline();
+    const options: CreateSandboxOptions = {
+      ...params,
+      persistent,
+      lifecyclePolicy: withLifecycleDefaults(persistent, lifecyclePolicy),
+      createTimeoutSeconds: this.createTimeoutSeconds,
+      // Wait in `startSandbox()` instead: `destroy()` can then cancel a create that still waits
+      // for capacity, and a create with a known `name` can return a stopped sandbox.
+      waitSeconds: 0,
+      // With a `name`, the SDK derives the key from it.
+      idempotencyKey: params.name ? undefined : this.idempotencyKey,
+    };
     let sandbox: DaytonaSandboxInstance | undefined;
     try {
-      sandbox = await this.requestSandbox(v2, image, {
-        ...params,
-        persistent,
-        lifecyclePolicy: withLifecycleDefaults(persistent, lifecyclePolicy),
-        createTimeoutSeconds: this.createTimeoutSeconds,
-        // Wait in `startSandbox()` instead: `destroy()` can then cancel a create that still waits
-        // for capacity, and a create with a known `name` can return a stopped sandbox.
-        waitSeconds: 0,
-        // With a `name`, the SDK derives the key from it.
-        idempotencyKey: params.name ? undefined : this.idempotencyKey,
-      });
+      sandbox = await this.requestSandbox(v2, image, options, deadline);
       this.sandbox = sandbox;
       if (this.destroyed) {
         throw new Error(DESTROYED_MESSAGE);
       }
       if (sandbox.state !== "started") {
-        await this.startSandbox(sandbox);
+        await this.startSandbox(sandbox, deadline);
       }
       return sandbox;
     } catch (error) {
@@ -279,16 +290,23 @@ export class DaytonaSandbox implements WorkspaceSandbox {
   }
 
   /** Starts the sandbox, unless it is already on its way up, and waits until it runs. */
-  private async startSandbox(sandbox: DaytonaSandboxInstance): Promise<void> {
-    const queueTimeoutSeconds = this.createTimeoutSeconds;
-    const timeoutSeconds = queueTimeoutSeconds + CLIENT_MARGIN_SECONDS;
+  private async startSandbox(
+    sandbox: DaytonaSandboxInstance,
+    deadline = this.startDeadline(),
+  ): Promise<void> {
+    const secondsLeft = () => Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
 
     await sandbox.refreshData();
     if (sandbox.state === "stopping" || sandbox.state === "pausing") {
-      await sandbox.wait({ until: ["started", "stopped", "paused"], timeoutSeconds });
+      await sandbox.wait({
+        until: ["started", "stopped", "paused"],
+        timeoutSeconds: secondsLeft() + CLIENT_MARGIN_SECONDS,
+      });
     }
     // A sandbox that waits for capacity can still read `stopped`. A second start would be refused.
     if (!sandbox.startPending && !STARTING_STATES.includes(sandbox.state)) {
+      const queueTimeoutSeconds = secondsLeft();
+      const timeoutSeconds = queueTimeoutSeconds + CLIENT_MARGIN_SECONDS;
       const options = { queueTimeoutSeconds, timeoutSeconds };
       try {
         await (sandbox.state === "paused" ? sandbox.resume(options) : sandbox.start(options));
@@ -300,7 +318,10 @@ export class DaytonaSandbox implements WorkspaceSandbox {
         }
       }
     }
-    await sandbox.wait({ until: "started", timeoutSeconds });
+    await sandbox.wait({
+      until: "started",
+      timeoutSeconds: secondsLeft() + CLIENT_MARGIN_SECONDS,
+    });
   }
 
   /** Commands that find the sandbox stopped at the same time share one start. */
@@ -386,13 +407,14 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     await this.client?.close();
   }
 
+  /** Resolves to `undefined` if `signal` aborts before the command is sent. */
   private async startCommand(
     commandLine: string,
     options: ProcessStartOptions,
     signal?: AbortSignal,
   ): Promise<ProcessHandle | undefined> {
-    const sandbox = await this.resolveSandbox();
-    if (signal?.aborted) {
+    const sandbox = await untilAborted(() => this.resolveSandbox(), signal);
+    if (!sandbox) {
       return undefined;
     }
     if (sandbox.state === "started") {
@@ -404,17 +426,14 @@ export class DaytonaSandbox implements WorkspaceSandbox {
         }
       }
     }
-    await this.restartSandbox(sandbox);
+    await untilAborted(() => this.restartSandbox(sandbox), signal);
     if (signal?.aborted) {
       return undefined;
     }
     return await sandbox.process.start(commandLine, options);
   }
 
-  /**
-   * Collects the output until the command ends. The log goes on for as long as a background process
-   * that the command left behind writes to it, so do not wait for the end of the log.
-   */
+  /** Collects the output until the command ends. */
   private async followCommand(
     handle: ProcessHandle,
     stdout: OutputBuffer,
@@ -422,45 +441,67 @@ export class DaytonaSandbox implements WorkspaceSandbox {
     timeoutMs: number,
     signal?: AbortSignal,
   ): Promise<WaitResult> {
-    const endsAt = Date.now() + timeoutMs;
+    const endsAt = timeoutMs > 0 ? Date.now() + timeoutMs : Number.POSITIVE_INFINITY;
+    const markIncomplete = () => {
+      stdout.truncated = true;
+      stderr.truncated = true;
+    };
+    let end: WaitResult | undefined;
     let cursor: string | undefined;
     let reconnects = 0;
     while (true) {
+      const stop = new AbortController();
+      const stopIn = (ms: number) => setTimeout(() => stop.abort(), Math.min(ms, MAX_TIMER_MS));
       // The sandbox stops the command at its deadline. If that is not reported, the connection is dead.
-      const msLeft = Math.ceil(Math.max(0, endsAt - Date.now())) + CLIENT_MARGIN_SECONDS * 1000;
-      const dead = timeoutMs > 0 ? AbortSignal.timeout(Math.min(msLeft, MAX_TIMER_MS)) : undefined;
-      const signals = [signal, dead].filter((s): s is AbortSignal => s !== undefined);
+      let timer = stopIn(Math.max(0, endsAt - Date.now()) + CLIENT_MARGIN_SECONDS * 1000);
+      const signals = signal ? [signal, stop.signal] : [stop.signal];
       try {
         for await (const event of handle.streamLogs({ cursor, signal: AbortSignal.any(signals) })) {
           cursor = event.cursor;
-          reconnects = 0;
-          if (event.type === "state") {
-            return event.result;
+          if (Date.now() < endsAt) {
+            reconnects = 0;
           }
-          if (event.type === "warning") {
+          if (event.type === "state") {
+            // The last output can still follow. Do not wait for the end of the log: it goes on for as
+            // long as a background process that the command left behind writes to it.
+            end = event.result;
+            clearTimeout(timer);
+            timer = stopIn(DRAIN_MS);
+          } else if (event.type === "warning") {
             // Output that was written faster than it could be read is lost.
-            stdout.truncated = true;
-            stderr.truncated = true;
+            markIncomplete();
           } else if (event.type === "log" && event.frame.channel === "stdout") {
             stdout.append(event.frame.data);
           } else if (event.type === "log" && event.frame.channel === "stderr") {
             stderr.append(event.frame.data);
           }
         }
-        return await handle.wait({ signal });
+        break;
       } catch (error) {
-        // The command goes on without the connection: read on after the last event.
-        if (
-          signal?.aborted ||
-          !(error instanceof ConnectionError || dead?.aborted) ||
-          reconnects === MAX_RECONNECTS
-        ) {
+        if (end) {
+          if (!stop.signal.aborted) {
+            markIncomplete();
+          }
+          return end;
+        }
+        if (signal?.aborted || !(error instanceof ConnectionError || stop.signal.aborted)) {
           throw error;
         }
+        if (reconnects === MAX_RECONNECTS) {
+          if (Date.now() < endsAt) {
+            throw error;
+          }
+          markIncomplete();
+          return { reason: "timed_out" };
+        }
+        // The command goes on without the connection: read on after the last event.
         reconnects += 1;
         await delay(reconnects * 1000, undefined, { signal });
+      } finally {
+        clearTimeout(timer);
       }
     }
+    return end ?? (await handle.wait({ signal }));
   }
 
   async execute(options: WorkspaceSandboxExecuteOptions): Promise<WorkspaceSandboxResult> {
@@ -489,11 +530,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
       stderrTruncated: stderr.truncated,
     });
 
-    if (signal?.aborted) {
-      return buildResult();
-    }
-
-    const starting = this.startCommand(
+    const handle = await this.startCommand(
       [command, ...(args ?? [])].map(escapeShellArg).join(" "),
       {
         cwd: options.cwd ?? this.cwd,
@@ -504,9 +541,7 @@ export class DaytonaSandbox implements WorkspaceSandbox {
       },
       signal,
     );
-    const handle = await untilAborted(starting, signal);
     if (!handle) {
-      starting.then((late) => late && stopCommand(late)).catch(() => undefined);
       return buildResult();
     }
 
