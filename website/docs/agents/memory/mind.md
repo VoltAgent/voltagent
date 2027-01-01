@@ -44,6 +44,22 @@ const agent = new Agent({
 
 Each piece works on its own. For example, keep `LibSQLMemoryAdapter` for storage and add only `MindRetriever` and `mindTools()`.
 
+## One MIND account per key
+
+A MIND API key belongs to one MIND account. `MindRetriever` and `mindTools()` do not filter by VoltAgent `userId`: with only `MIND_API_KEY` set, every user of the agent reads and writes the same MIND account, and one user's MIND context can be retrieved for another. Use the configuration above only for a single-user agent.
+
+For an agent shared by several users, give each user their own MIND key and pass the signed-in user's key per call. The retriever and the tools read it from the `mindApiKey` context value:
+
+```ts
+// userMindKey comes from your verified server-side session, never from the request body
+const result = await agent.generateText(input, {
+  userId,
+  context: new Map([["mindApiKey", userMindKey]]),
+});
+```
+
+`MindStorageAdapter` does not use the per-call key. It always writes to the account of the key it was created with, so create one adapter (and one `Memory`) per MIND account, or keep a local storage adapter and use only `MindRetriever` and `mindTools()`.
+
 ## How data is stored
 
 | VoltAgent                                    | MIND                                                                                   |
