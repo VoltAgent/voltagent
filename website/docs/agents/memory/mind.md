@@ -73,15 +73,21 @@ const storage = new MindStorageAdapter({
 
 const memory = new Memory({ storage });
 
-// before the process exits: stop starting new work first
-const pending = await storage.flush(); // waits for writes in flight, then retries the queue
+// before the process exits: stop starting new work, then wait for active agent calls to finish
+let pending = await storage.flush(); // waits for queued writes in flight, then retries the queue
+for (let attempt = 1; pending > 0 && attempt <= 5; attempt++) {
+  await new Promise((resolve) => setTimeout(resolve, attempt * 2000)); // give MIND time to come back
+  pending = await storage.flush();
+}
 if (pending > 0) {
-  console.error(`${pending} MIND write(s) still queued; they are lost if the process exits now`);
+  // MIND did not receive these writes; report them and do not treat this as a clean shutdown
+  console.error(`${pending} MIND write(s) did not reach MIND`);
+  process.exitCode = 1;
 }
 ```
 
-- **Default (`strict: false`):** the agent keeps answering from the local cache. A write that fails is queued in process memory and retried with the next write to the same conversation or working memory, or when you call `await storage.flush()`. Conversation events are retried in order. For working memory only the newest version is kept: once a newer version reaches MIND through the same adapter instance, an older queued one is dropped and never written over it. The check is per adapter instance: another instance for the same user, including one in another process, does not see it, and its older queued value can replace a newer one. `storage.pendingWrites` reports how many are waiting. Past `maxPendingPerConversation`, the oldest queued events are dropped and reported to `onError`.
-- **Queued writes are lost if the process exits before they reach MIND.** Call `await storage.flush()` on shutdown, after you stop starting new work. It waits for writes already in flight, then retries the queue. It resolves to the number of writes still queued; if that is above 0, those writes did not reach MIND, so retry or report them instead of treating the shutdown as clean. After a restart the adapter can only restore what MIND received.
+- **Default (`strict: false`):** the agent keeps answering from the local cache. A write that fails is queued in process memory and retried with the next write to the same conversation or working memory, or when you call `await storage.flush()`. Conversation events are retried in order. For working memory only the newest version is kept: once a newer version reaches MIND through the same adapter instance, an older queued one is dropped and never written over it. The check is per adapter instance: another instance for the same user, including one in another process, does not see it, and its older queued value can replace a newer one. `storage.pendingWrites` reports how many are waiting. Past `maxPendingPerConversation`, the oldest queued events are dropped and reported to `onError`. Working-memory deletes are not queued: if a delete fails, `onError` receives the error and the entry remains in MIND, so a later read can return the old content. Retry the delete yourself.
+- **Queued writes are lost if the process exits before they reach MIND.** Call `await storage.flush()` on shutdown, after you stop starting new work and wait for active agent calls and storage operations to finish. `flush()` waits for writes already in the adapter's write queue, then retries the queue. It does not wait for an operation that is still loading the conversation from MIND or writing the local cache when `flush()` starts; that operation's write can reach the queue after `flush()` returns. `flush()` resolves to the number of writes still queued. If that is above 0, those writes did not reach MIND: call `flush()` again after a delay, as in the example; queued writes survive only while the process runs. If they still do not go through, report them instead of treating the shutdown as clean. After a restart the adapter can only restore what MIND received.
 - **`strict: true`:** MIND errors are thrown to the caller and nothing is queued. A direct caller that retries a failed write sends it again. This applies when you call `Memory` or the adapter directly. Inside agent calls, VoltAgent's `MemoryManager.saveMessage` logs storage errors and does not rethrow them, so in strict mode a failed message write is neither queued nor retried, and the agent caller does not see the error. Use the default mode for agents.
 
 Use `@astramindapp/voltagent` 0.1.3 or later. Earlier versions differ: 0.1.0 does not retry failed writes; in 0.1.1 a later `flush()` could write an older working-memory version back over a newer one; before 0.1.3, `flush()` did not wait for writes in flight, and in strict mode a retried message could resolve without being sent.
