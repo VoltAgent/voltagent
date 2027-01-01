@@ -1,13 +1,9 @@
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { MCPAuthorizationError, MCPClient } from "@voltagent/core";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { withInboxTools } from "./inbox.js";
 
-// Skip the SDK's development-only model registry refresh during import.
-vi.hoisted(() => vi.stubEnv("NODE_ENV", "production"));
-afterAll(() => {
-  vi.unstubAllEnvs();
-});
-
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -35,6 +31,9 @@ function mockInbox(names: string[]) {
         return reply({ tools: names.map((name) => ({ name, inputSchema: { type: "object" } })) });
       case "tools/call":
         calls(params.name, params.arguments);
+        if (!["read_inbox", "search_messages", "read_message"].includes(params.name)) {
+          throw new Error(`Unexpected inbox call: ${params.name}`);
+        }
         return reply({ content: [{ type: "text", text: "Delivery update" }] });
       default:
         throw new Error(`Unexpected method: ${method}`);
@@ -63,6 +62,22 @@ describe("Atomic Mail inbox", () => {
     });
     expect(calls).not.toHaveBeenCalled();
   });
+
+  it.each(["send_email", "reply_to_message"])(
+    "blocks %s at execution even if a caller holds the unfiltered tool",
+    async (name) => {
+      const { calls } = mockInbox(["read_inbox", "read_message", "search_messages", name]);
+      // Capture the real client tools before MCPConfiguration filters discovery.
+      const discovery = vi.spyOn(MCPClient.prototype, "getAgentTools");
+      await withInboxTools("test-inbox", async () => {
+        const tools = await discovery.mock.results[0].value;
+        await expect(tools[`atomicmail_${name}`].execute({})).rejects.toBeInstanceOf(
+          MCPAuthorizationError,
+        );
+      });
+      expect(calls).not.toHaveBeenCalled();
+    },
+  );
 
   it("runs a search through the namespaced tool", async () => {
     const { calls } = mockInbox(["read_inbox", "read_message", "search_messages"]);
