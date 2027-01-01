@@ -745,7 +745,8 @@ const buildOllamaProvider: ProviderAdapter = (config, moduleExports) => {
 
   const host = getEnvValue("OLLAMA_HOST")?.replace(/\/+$/, "");
   if (host) {
-    const baseURL = host.endsWith("/api") ? host : `${host}/api`;
+    const normalizedHost = /^[a-z][a-z\d+\-.]*:\/\//i.test(host) ? host : `http://${host}`;
+    const baseURL = normalizedHost.endsWith("/api") ? normalizedHost : `${normalizedHost}/api`;
     return (createFn?.({ baseURL }) ?? providerExport) as ModelProviderEntry;
   }
 

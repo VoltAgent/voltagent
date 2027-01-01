@@ -13,24 +13,29 @@ vi.mock("ollama-ai-provider-v2", () => ({ createOllama, ollama: undefined, defau
 afterEach(() => {
   vi.unstubAllEnvs();
   createOllama.mockClear();
+  globalThis.___voltagent_model_provider_registry?.stopAutoRefresh();
   globalThis.___voltagent_model_provider_registry = undefined;
 });
 
 it.each([
-  "http://ollama.example:11434",
-  "http://ollama.example:11434/",
-  "http://ollama.example:11434/api/",
-])("uses OLLAMA_HOST=%s as the Ollama endpoint", async (host) => {
+  ["http://ollama.example:11434", "http://ollama.example:11434/api"],
+  ["http://ollama.example:11434/", "http://ollama.example:11434/api"],
+  ["http://ollama.example:11434/api/", "http://ollama.example:11434/api"],
+  ["https://ollama.example:11434", "https://ollama.example:11434/api"],
+  ["0.0.0.0:11434", "http://0.0.0.0:11434/api"],
+  ["0.0.0.0:11434/", "http://0.0.0.0:11434/api"],
+  ["0.0.0.0:11434/api", "http://0.0.0.0:11434/api"],
+])("uses OLLAMA_HOST=%s as %s", async (host, expectedBaseURL) => {
   vi.stubEnv("OLLAMA_HOST", host);
 
   const registry = ModelProviderRegistry.getInstance();
   await registry.resolveLanguageModel("ollama/qwen3:8b");
 
-  expect(createOllama).toHaveBeenCalledWith({ baseURL: "http://ollama.example:11434/api" });
+  expect(createOllama).toHaveBeenCalledWith({ baseURL: expectedBaseURL });
 });
 
-it("uses the SDK default when OLLAMA_HOST is unset", async () => {
-  vi.stubEnv("OLLAMA_HOST", undefined);
+it.each([undefined, "", "   "])("uses the SDK default when OLLAMA_HOST is %j", async (host) => {
+  vi.stubEnv("OLLAMA_HOST", host);
 
   const registry = ModelProviderRegistry.getInstance();
   await registry.resolveLanguageModel("ollama/qwen3:8b");
