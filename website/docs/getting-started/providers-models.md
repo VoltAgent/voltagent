@@ -235,7 +235,7 @@ For providers that follow the OpenAI API specification:
 | ----------------------------- | ------------------------------------------------------------------------- | ------------------------------ |
 | **LM Studio**                 | [Docs](https://ai-sdk.dev/providers/openai-compatible-providers/lmstudio) | Local model execution with GUI |
 | **Baseten**                   | [Docs](https://ai-sdk.dev/providers/openai-compatible-providers/baseten)  | Model deployment platform      |
-| **BetterToken**               | [Docs](https://bettertoken.ai/en/)                                        | Paid OpenAI-compatible gateway |
+| **BetterToken**               | [Docs](https://bettertoken.ai/en/)                                        | Paid OpenAI-compatible gateway (no bundled registry entry — pass a `LanguageModel` via `createOpenAICompatible` from `@ai-sdk/openai-compatible` with `baseURL: "https://bettertoken.ai/v1"`) |
 | **Any OpenAI-compatible API** | [Docs](https://ai-sdk.dev/providers/openai-compatible-providers)          | Custom endpoints               |
 
 ## Model Capabilities
