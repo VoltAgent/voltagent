@@ -340,12 +340,31 @@ describe.runIf(isWindows)("LocalSandbox mxc isolation on Windows", () => {
       const config = path.join(rootDir, "config");
       await fs.mkdir(config);
       await fs.writeFile(path.join(config, "a.json"), "original");
-      const root = path.basename(rootDir);
+      const isolation = { readOnlyPaths: ["config"], allowSystemBinaries: true };
       const result = await run(
-        `echo changed> config\\a.json & ren config moved & cd .. & ren ${root} moved & echo done`,
-        { readOnlyPaths: ["config"], allowSystemBinaries: true },
+        "echo changed> config\\a.json & ren config moved & echo done",
+        isolation,
       );
       expect(result.stdout).toContain("done");
+
+      // The writable root cannot be moved away from its rules either.
+      const moved = path.join(baseDir, "moved");
+      const rename = await new LocalSandbox({
+        rootDir,
+        isolation: { provider: "mxc", ...isolation },
+      }).execute({
+        command: "node",
+        args: [
+          "-e",
+          "process.chdir('..'); try { require('fs').renameSync(process.argv[1], process.argv[2]); console.log('renamed') } catch (e) { console.log(e.code) }",
+          rootDir,
+          moved,
+        ],
+      });
+      expect(rename.stdout.trim()).toMatch(/^(EPERM|EACCES)$/);
+      // Nothing else was in the way: the same rename works outside MXC.
+      await fs.rename(rootDir, moved);
+      await fs.rename(moved, rootDir);
       expect(await fs.readFile(path.join(config, "a.json"), "utf-8")).toBe("original");
     });
 
