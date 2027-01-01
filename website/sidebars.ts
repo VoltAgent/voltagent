@@ -212,6 +212,7 @@ const sidebars: SidebarsConfig = {
             "agents/memory/cloudflare-d1",
             "agents/memory/postgres",
             "agents/memory/supabase",
+            "agents/memory/mind",
           ],
         },
       ],
