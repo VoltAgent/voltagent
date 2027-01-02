@@ -384,110 +384,106 @@ If the store commits a suspension but its acknowledgement is lost, the stream re
 `workflow-error` without a live `workflow-suspended` event. Keep the execution ID.
 After the failed stream closes and storage is reachable, check the same execution
 on a server using the same workflow and store. Request approval only for a confirmed
-`suspended` checkpoint. If the state lookup fails, retry the lookup after reconnecting.
+`suspended` checkpoint. This example retries only the state lookup, up to twice
+for network failures, timeouts, rate limits, or server errors. After reconnecting,
+use `error.executionId` to check the saved state again. Starting the example again
+creates a new run. If the resume response was lost, check whether it took effect
+before sending another decision.
 For a `running` checkpoint, follow [restart recovery](./suspend-resume.md#restart-a-single-execution)
 only after confirming the original worker has stopped.
 
 ```typescript
-async function executeWorkflowWithREST() {
-  const apiUrl = "http://localhost:3141";
-  const workflowId = "expense-approval";
-  let executionId: string | null = null;
+import { safeStringify } from "@voltagent/internal";
 
-  // 1. Start streaming execution
-  console.log("Starting workflow stream...");
-  const streamResponse = await fetch(`${apiUrl}/workflows/${workflowId}/stream`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+async function readState(url: string) {
+  for (let attempt = 1; ; attempt++) {
+    let status = 0;
+    try {
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+      if (response.ok) return (await response.json()).data;
+      status = response.status;
+      await response.body?.cancel();
+      throw new Error(`Cannot verify execution (HTTP ${status})`);
+    } catch (cause) {
+      const network = cause instanceof TypeError || (cause instanceof Error && cause.name === "TimeoutError");
+      const transient = status ? status === 408 || status === 429 || status >= 500 : network;
+      if (!transient || attempt === 3) throw cause;
+      await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+    }
+  }
+}
+
+async function executeWorkflowWithREST() {
+  const workflowId = "expense-approval";
+  const executionId = crypto.randomUUID();
+  const workflowUrl = `http://localhost:3141/workflows/${workflowId}`;
+  const executionUrl = `${workflowUrl}/executions/${executionId}`;
+
+  async function post(url: string, body: unknown) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: safeStringify(body),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return response;
+  }
+
+  try {
+    const stream = await post(`${workflowUrl}/stream`, {
       input: {
         employeeId: "EMP001",
         amount: 750,
         category: "travel",
         description: "Conference attendance",
       },
-      options: {
-        userId: "user-123",
-      },
-    }),
-  });
+      options: { userId: "user-123", executionId },
+    });
+    if (!stream.body) throw new Error("Missing event stream");
 
-  // 2. Process stream until suspension
-  const reader = streamResponse.body!.getReader();
-  const decoder = new TextDecoder();
-  let suspended = false;
-  let failed = false;
-  let pending = "";
-
-  while (!suspended) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    pending += decoder.decode(value, { stream: true });
-    const lines = pending.split("\n");
-    pending = lines.pop()!;
-
-    for (const line of lines) {
-      if (line.startsWith("data: ")) {
+    let pending = "";
+    let suspended = false;
+    // Breaking out of the loop cancels the reader and releases its lock.
+    for await (const chunk of stream.body.pipeThrough(new TextDecoderStream())) {
+      const lines = (pending + chunk).split("\n");
+      pending = lines.pop()!;
+      for (const line of lines) {
+        if (!line.startsWith("data: ")) continue;
         const event = JSON.parse(line.slice(6));
-        console.log(`Event: ${event.type}`);
-
-        if (!executionId && event.executionId) {
-          executionId = event.executionId;
-        }
-
+        if (event.executionId !== executionId) continue;
         if (event.type === "workflow-suspended") suspended = true;
-        if (event.type === "workflow-error") failed = true;
+        if (event.type === "workflow-result" && event.status !== "error") return event;
+      }
+      if (suspended) break;
+    }
+
+    // A failed or interrupted stream can leave a committed checkpoint.
+    if (!suspended) {
+      const state = await readState(`${executionUrl}/state`);
+      if (
+        state?.workflowId !== workflowId ||
+        state.id !== executionId ||
+        state.status !== "suspended" ||
+        !state.suspension
+      ) {
+        throw new Error("Execution has no confirmed suspension");
       }
     }
-  }
 
-  // Stop listening once we can request approval. The workflow stays suspended.
-  if (suspended) await reader.cancel();
-
-  if (failed) {
-    if (!executionId) throw new Error("Missing execution ID");
-    const response = await fetch(
-      `${apiUrl}/workflows/${workflowId}/executions/${executionId}/state`
-    );
-    if (!response.ok) throw new Error(`Cannot verify execution ${executionId}`);
-    const { data } = await response.json();
-    if (
-      data?.workflowId !== workflowId ||
-      data.id !== executionId ||
-      data.status !== "suspended" ||
-      !data.suspension
-    ) {
-      throw new Error(`Execution ${executionId} has no confirmed suspension`);
-    }
-    suspended = true;
-  }
-
-  // 3. If suspended, resume after approval
-  if (suspended && executionId) {
-    console.log("Getting manager approval...");
-    await new Promise((resolve) => setTimeout(resolve, 2000)); // Simulate delay
-
-    console.log("Resuming workflow...");
-    const resumeResponse = await fetch(
-      `${apiUrl}/workflows/${workflowId}/executions/${executionId}/resume`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          resumeData: {
-            approved: true,
-            managerId: "MGR001",
-            comments: "Approved for conference",
-            adjustedAmount: 700,
-          },
-        }),
-      }
-    );
-
-    const result = await resumeResponse.json();
-    console.log("Resume response:", result);
+    // Simulate waiting for the manager's decision.
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const response = await post(`${executionUrl}/resume`, {
+      resumeData: { approved: true, managerId: "MGR001", adjustedAmount: 700 },
+    });
+    const result = await response.json();
+    if (!result.success) throw new Error(result.error);
     return result;
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : "Workflow request failed";
+    throw Object.assign(new Error(`${message} (${executionId})`, { cause }), { executionId });
   }
 }
 ```
@@ -679,9 +675,11 @@ This example uses a Node.js WebSocket for one approval step. The client echoes t
 execution ID with its decision. Register the workflow with the same Memory used for
 the run. If the stream ends in error, [check the saved suspension](#complete-rest-api-example)
 and resume through the registry. Calling `resume()` on a failed stream throws.
+If the socket closes during approval, use `error.executionId` to look up the pending
+decision after reconnecting.
 
 ```typescript
-import { once } from "node:events";
+import { on } from "node:events";
 import { WorkflowRegistry } from "@voltagent/core";
 import { safeStringify } from "@voltagent/internal";
 
@@ -690,11 +688,21 @@ async function executeWithLiveUpdates(workflow, input, ws) {
   const { executionId } = stream;
 
   async function requestApproval(suspendData) {
-    ws.send(safeStringify({ type: "approval-required", executionId, suspendData }));
-    while (true) {
-      const [message] = await once(ws, "message");
-      const data = JSON.parse(message.toString());
-      if (data.type === "approve" && data.executionId === executionId) return data.resumeData;
+    const messages = on(ws, "message", { close: ["close"] });
+    try {
+      if (ws.readyState !== ws.OPEN) throw new Error("Socket unavailable");
+      ws.send(safeStringify({ type: "approval-required", executionId, suspendData }));
+      for await (const [message] of messages) {
+        const data = JSON.parse(message.toString());
+        if (data.type === "approve" && data.executionId === executionId) return data.resumeData;
+      }
+      throw new Error("Socket closed");
+    } catch (cause) {
+      throw Object.assign(new Error(`Approval interrupted for ${executionId}`, { cause }), {
+        executionId,
+      });
+    } finally {
+      await messages.return?.();
     }
   }
 
