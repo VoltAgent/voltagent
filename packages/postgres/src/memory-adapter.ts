@@ -1410,57 +1410,45 @@ export class PostgreSQLMemoryAdapter implements StorageAdapter {
     await this.initPromise;
 
     const workflowStatesTable = this.getTableName(`${this.tablePrefix}_workflow_states`);
-    const client = await this.pool.connect();
 
-    try {
-      await client.query("BEGIN");
-
-      await client.query(
-        `INSERT INTO ${workflowStatesTable}
-         (id, workflow_id, workflow_name, status, input, context, workflow_state, suspension, events, output, cancellation, user_id, conversation_id, metadata, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-         ON CONFLICT (id) DO UPDATE SET
-         workflow_id = EXCLUDED.workflow_id,
-         workflow_name = EXCLUDED.workflow_name,
-         status = EXCLUDED.status,
-         input = EXCLUDED.input,
-         context = EXCLUDED.context,
-         workflow_state = EXCLUDED.workflow_state,
-         suspension = EXCLUDED.suspension,
-         events = EXCLUDED.events,
-         output = EXCLUDED.output,
-         cancellation = EXCLUDED.cancellation,
-         user_id = EXCLUDED.user_id,
-         conversation_id = EXCLUDED.conversation_id,
-         metadata = EXCLUDED.metadata,
-         updated_at = EXCLUDED.updated_at`,
-        [
-          executionId,
-          state.workflowId,
-          state.workflowName,
-          state.status,
-          state.input !== undefined ? safeStringify(state.input) : null,
-          state.context !== undefined ? safeStringify(state.context) : null,
-          state.workflowState !== undefined ? safeStringify(state.workflowState) : null,
-          state.suspension !== undefined ? safeStringify(state.suspension) : null,
-          state.events !== undefined ? safeStringify(state.events) : null,
-          state.output !== undefined ? safeStringify(state.output) : null,
-          state.cancellation !== undefined ? safeStringify(state.cancellation) : null,
-          state.userId || null,
-          state.conversationId || null,
-          state.metadata !== undefined ? safeStringify(state.metadata) : null,
-          state.createdAt,
-          state.updatedAt,
-        ],
-      );
-
-      await client.query("COMMIT");
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
-    }
+    await this.pool.query(
+      `INSERT INTO ${workflowStatesTable}
+       (id, workflow_id, workflow_name, status, input, context, workflow_state, suspension, events, output, cancellation, user_id, conversation_id, metadata, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+       ON CONFLICT (id) DO UPDATE SET
+       workflow_id = EXCLUDED.workflow_id,
+       workflow_name = EXCLUDED.workflow_name,
+       status = EXCLUDED.status,
+       input = EXCLUDED.input,
+       context = EXCLUDED.context,
+       workflow_state = EXCLUDED.workflow_state,
+       suspension = EXCLUDED.suspension,
+       events = EXCLUDED.events,
+       output = EXCLUDED.output,
+       cancellation = EXCLUDED.cancellation,
+       user_id = EXCLUDED.user_id,
+       conversation_id = EXCLUDED.conversation_id,
+       metadata = EXCLUDED.metadata,
+       updated_at = EXCLUDED.updated_at`,
+      [
+        executionId,
+        state.workflowId,
+        state.workflowName,
+        state.status,
+        state.input !== undefined ? safeStringify(state.input) : null,
+        state.context !== undefined ? safeStringify(state.context) : null,
+        state.workflowState !== undefined ? safeStringify(state.workflowState) : null,
+        state.suspension !== undefined ? safeStringify(state.suspension) : null,
+        state.events !== undefined ? safeStringify(state.events) : null,
+        state.output !== undefined ? safeStringify(state.output) : null,
+        state.cancellation !== undefined ? safeStringify(state.cancellation) : null,
+        state.userId || null,
+        state.conversationId || null,
+        state.metadata !== undefined ? safeStringify(state.metadata) : null,
+        state.createdAt,
+        state.updatedAt,
+      ],
+    );
   }
 
   /**
