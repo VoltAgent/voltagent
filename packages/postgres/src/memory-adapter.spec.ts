@@ -4,6 +4,7 @@
  */
 
 import { ConversationAlreadyExistsError } from "@voltagent/core";
+import { safeStringify } from "@voltagent/internal";
 import type { UIMessage } from "ai";
 import { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -758,16 +759,16 @@ describe.sequential("PostgreSQLMemoryAdapter - Core Functionality", () => {
         state.workflowId,
         state.workflowName,
         state.status,
-        JSON.stringify(state.input),
-        JSON.stringify(state.context),
-        JSON.stringify(state.workflowState),
-        JSON.stringify(state.suspension),
-        JSON.stringify(state.events),
-        JSON.stringify(state.output),
-        JSON.stringify(state.cancellation),
+        safeStringify(state.input),
+        safeStringify(state.context),
+        safeStringify(state.workflowState),
+        safeStringify(state.suspension),
+        safeStringify(state.events),
+        safeStringify(state.output),
+        safeStringify(state.cancellation),
         null,
         null,
-        JSON.stringify(state.metadata),
+        safeStringify(state.metadata),
         state.createdAt,
         state.updatedAt,
       ]);
