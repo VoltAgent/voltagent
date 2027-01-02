@@ -1050,7 +1050,8 @@ export class WorkflowChain<
   }
 
   /**
-   * Restart all active (running) executions for this workflow
+   * Restart running root executions. Skip nested andWorkflow runs because
+   * restarting the parent reruns its unfinished step.
    * This recreates a workflow instance via `createWorkflow(...)` on each call.
    * Use persistent/shared memory (or register the workflow) so active executions can be found.
    * For ephemeral setup patterns, prefer `chain.toWorkflow().restartAllActive()` and reuse that instance.

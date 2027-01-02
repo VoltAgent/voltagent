@@ -10,7 +10,7 @@ import type {
   InternalWorkflowStepConfig,
   WorkflowExecuteContext,
 } from "../internal/types";
-import type { Workflow, WorkflowRunOptions } from "../types";
+import type { Workflow, WorkflowExecutionResult, WorkflowRunOptions } from "../types";
 
 export type WorkflowStepType =
   | "agent"
@@ -321,16 +321,17 @@ export interface InternalWorkflow<_INPUT, DATA, RESULT>
     Workflow<DangerouslyAllowAny, DangerouslyAllowAny>,
     "run" | "restart" | "restartAllActive"
   > {
+  // Infer nullable output from the schema even though unfinished runs also return null.
+  resultSchema?: z.ZodType<RESULT, DangerouslyAllowAny, DangerouslyAllowAny>;
   run: (
     input: DATA,
     options?: InternalWorkflowRunOptions,
-  ) => Promise<{
-    executionId: string;
-    startAt: Date;
-    endAt: Date;
-    status: "completed";
-    result: RESULT;
-  }>;
+  ) => Promise<
+    Pick<
+      WorkflowExecutionResult<z.ZodType<RESULT>>,
+      "executionId" | "startAt" | "endAt" | "status" | "result" | "error"
+    >
+  >;
 }
 
 export interface InternalWorkflowRunOptions extends WorkflowRunOptions {}
