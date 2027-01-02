@@ -745,7 +745,10 @@ const buildOllamaProvider: ProviderAdapter = (config, moduleExports) => {
 
   const host = getEnvValue("OLLAMA_HOST")?.replace(/\/+$/, "");
   if (host) {
-    const normalizedHost = /^[a-z][a-z\d+\-.]*:\/\//i.test(host) ? host : `http://${host}`;
+    // Like Ollama, treat scheme-less values as http and default their port to 11434.
+    const normalizedHost = /^[a-z][a-z\d+\-.]*:\/\//i.test(host)
+      ? host
+      : `http://${/:\d+(\/|$)/.test(host) ? host : host.replace(/^[^/]+/, "$&:11434")}`;
     const baseURL = normalizedHost.endsWith("/api") ? normalizedHost : `${normalizedHost}/api`;
     return (createFn?.({ baseURL }) ?? providerExport) as ModelProviderEntry;
   }
