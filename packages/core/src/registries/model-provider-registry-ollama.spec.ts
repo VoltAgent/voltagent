@@ -28,6 +28,7 @@ it.each([
   ["0.0.0.0", "http://0.0.0.0:11434/api"],
   ["localhost/api", "http://localhost:11434/api"],
   ["[::1]", "http://[::1]:11434/api"],
+  [":11434", "http://127.0.0.1:11434/api"],
   ["ollama.example:80", "http://ollama.example:80/api"],
   ["http://ollama.example", "http://ollama.example/api"],
 ])("uses OLLAMA_HOST=%s as %s", async (host, expectedBaseURL) => {
