@@ -200,20 +200,18 @@ const splitPath = (value: string | undefined): string[] =>
     .map((entry) => entry.trim().replace(/^"|"$/g, ""))
     .filter(isDrivePath);
 
+/** Never looks on PATH, where any program that can write to one of the folders could put its own. */
 export const findWxcExec = async (): Promise<string> => {
-  const folders = splitPath(process.env.PATH);
   const binDir = process.env.MXC_BIN_DIR?.trim();
   if (binDir && isDrivePath(binDir)) {
-    folders.unshift(path.join(binDir, process.arch === "arm64" ? "arm64" : "x64"));
-  }
-  for (const folder of folders) {
-    const candidate = path.join(folder, "wxc-exec.exe");
+    const arch = process.arch === "arm64" ? "arm64" : "x64";
+    const candidate = path.join(binDir, arch, "wxc-exec.exe");
     if (await isFile(candidate)) {
       return candidate;
     }
   }
   throw new Error(
-    `mxc isolation needs wxc-exec.exe. Install MXC on a path with a drive letter, then add it to PATH or set MXC_BIN_DIR. See ${MXC_DOCS_URL}`,
+    `mxc isolation needs wxc-exec.exe. Install MXC on a path with a drive letter, then set MXC_BIN_DIR to the folder that contains x64 and arm64. See ${MXC_DOCS_URL}`,
   );
 };
 

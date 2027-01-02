@@ -111,7 +111,7 @@ Official MXC builds send required telemetry to Microsoft that cannot be turned o
 Requirements:
 
 - Windows 11 build 26100.9278 (24H2), 26200.9278 (25H2), 26300.9550, 28000.2804 (26H1) or later. On older versions, commands are refused with an error.
-- `wxc-exec.exe`, from `mxc-release-binaries.zip` on the [MXC releases page](https://github.com/microsoft/mxc/releases) or from the `bin` folder of the [`@microsoft/mxc-sdk`](https://www.npmjs.com/package/@microsoft/mxc-sdk) npm package. Set `MXC_BIN_DIR` to the folder that contains `x64` and `arm64`, or add the folder with `wxc-exec.exe` to `PATH`. Keep it outside the writable folders and on a path with a drive letter. MXC and commands on network (UNC) paths are not supported.
+- `wxc-exec.exe`, from `mxc-release-binaries.zip` on the [MXC releases page](https://github.com/microsoft/mxc/releases) or from the `bin` folder of the [`@microsoft/mxc-sdk`](https://www.npmjs.com/package/@microsoft/mxc-sdk) npm package. Set `MXC_BIN_DIR` to the folder that contains `x64` and `arm64`. LocalSandbox does not look for it on `PATH`. Keep it outside the writable folders and on a path with a drive letter. MXC and commands on network (UNC) paths are not supported.
 
 Once you choose `mxc`, commands never run unprotected. If MXC is missing, Windows is too old, a setting cannot be enforced, or MXC cannot start the command, `execute()` throws.
 

@@ -212,6 +212,7 @@ describe.runIf(isWindows)("LocalSandbox mxc isolation on Windows", () => {
     });
 
   describe("without a usable MXC", () => {
+    const arch = process.arch === "arm64" ? "arm64" : "x64";
     const writeMarker = "echo ran> marker.txt";
 
     afterEach(async () => {
@@ -224,16 +225,14 @@ describe.runIf(isWindows)("LocalSandbox mxc isolation on Windows", () => {
       await expect(run(writeMarker)).rejects.toThrow("mxc isolation needs wxc-exec.exe");
     });
 
-    it("finds wxc-exec.exe through PATH", async () => {
-      const executable = path.join(baseDir, "wxc-exec.exe");
-      await fs.writeFile(executable, "not a program");
+    it("does not use a wxc-exec.exe on PATH", async () => {
+      await fs.writeFile(path.join(baseDir, "wxc-exec.exe"), "not a program");
       vi.stubEnv("MXC_BIN_DIR", "");
       vi.stubEnv("PATH", baseDir);
-      expect(await findWxcExec()).toBe(executable);
+      await expect(findWxcExec()).rejects.toThrow("set MXC_BIN_DIR");
     });
 
     it("does not run the command when the probe fails", async () => {
-      const arch = process.arch === "arm64" ? "arm64" : "x64";
       await fs.mkdir(path.join(baseDir, "bin", arch), { recursive: true });
       await fs.writeFile(path.join(baseDir, "bin", arch, "wxc-exec.exe"), "not a program");
       vi.stubEnv("MXC_BIN_DIR", path.join(baseDir, "bin"));
@@ -241,21 +240,20 @@ describe.runIf(isWindows)("LocalSandbox mxc isolation on Windows", () => {
     });
 
     it("does not use a wxc-exec.exe that commands could replace", async () => {
-      await fs.writeFile(path.join(rootDir, "wxc-exec.exe"), "not a program");
-      vi.stubEnv("MXC_BIN_DIR", "");
-      vi.stubEnv("PATH", rootDir);
+      await fs.mkdir(path.join(rootDir, arch));
+      await fs.writeFile(path.join(rootDir, arch, "wxc-exec.exe"), "not a program");
+      vi.stubEnv("MXC_BIN_DIR", rootDir);
       await expect(run(writeMarker)).rejects.toThrow("commands could replace it");
     });
 
     it("does not use a wxc-exec.exe behind a link that commands could replace", async () => {
       const folder = path.join(baseDir, "mxc");
-      await fs.mkdir(folder);
-      await fs.writeFile(path.join(folder, "wxc-exec.exe"), "not a program");
+      await fs.mkdir(path.join(folder, arch), { recursive: true });
+      await fs.writeFile(path.join(folder, arch, "wxc-exec.exe"), "not a program");
       await fs.symlink(folder, path.join(rootDir, "bin"), "junction");
       await fs.symlink(path.join(rootDir, "bin"), path.join(baseDir, "indirect"), "junction");
-      vi.stubEnv("MXC_BIN_DIR", "");
       for (const entry of [path.join(rootDir, "bin"), path.join(baseDir, "indirect")]) {
-        vi.stubEnv("PATH", entry);
+        vi.stubEnv("MXC_BIN_DIR", entry);
         await expect(run(writeMarker)).rejects.toThrow("is a link in a writable folder");
       }
     });
