@@ -293,7 +293,7 @@ console.log("Workflow completed:", finalResult);
 
 ### REST API Streaming
 
-VoltAgent also provides REST API endpoints for streaming workflow execution using Server-Sent Events (SSE). However, the behavior differs from the programmatic API due to VoltAgent's **stateless architecture**.
+VoltAgent streams workflow execution over Server-Sent Events (SSE). The Hono server keeps an active stream open during suspension. Send the resume request separately.
 
 `watch` is not exposed as a separate REST endpoint; SSE streaming is the REST equivalent for event observation.
 
@@ -335,21 +335,16 @@ while (true) {
       console.log(`[${event.type}] ${event.from}`, event);
 
       if (event.type === "workflow-suspended") {
-        console.log("Workflow suspended - stream will close");
-        // Stream closes here - stateless architecture
+        console.log("Waiting for approval", event.executionId);
       }
     }
   }
 }
 ```
 
-#### Stateless Architecture: Important Differences
+#### Resuming an execution
 
-Due to VoltAgent's stateless design, REST API streaming behaves differently from the programmatic API:
-
-1. **Initial Execution**: Stream events via SSE until completion or suspension
-2. **On Suspension**: SSE stream closes (server doesn't maintain stream state)
-3. **Resume Execution**: Returns complete result via standard HTTP response (not streamed)
+Use the execution ID from the stream. The server resumes the active session when available. Once the session has closed, it uses the registered workflow's stored checkpoint.
 
 ```typescript
 // After suspension, resume via separate endpoint
@@ -368,14 +363,10 @@ const resumeResponse = await fetch(
   }
 );
 
-// Resume returns complete result (not streamed)
+// The HTTP response includes the resumed execution's status and result.
 const result = await resumeResponse.json();
-console.log("Final result:", result);
-// {
-//   status: "completed",
-//   result: { status: "approved", approvedBy: "MGR001", ... },
-//   usage: { totalTokens: 450, ... }
-// }
+if (!result.success) throw new Error(result.error);
+console.log(result.data.status, result.data.result);
 ```
 
 #### Comparison: Programmatic vs REST API
@@ -383,14 +374,19 @@ console.log("Final result:", result);
 | Feature             | Programmatic API       | REST API                  |
 | ------------------- | ---------------------- | ------------------------- |
 | Initial execution   | Streamed               | Streamed via SSE          |
-| Suspension handling | Stream continues       | Stream closes             |
-| Resume behavior     | Same stream continues  | Returns complete result   |
-| State management    | In-memory (stateful)   | Stateless                 |
+| Suspension handling | Stream stays open      | Active SSE stays open     |
+| Resume behavior     | Call `stream.resume()` | POST to `/resume`         |
 | Use case            | Long-running processes | Request-response patterns |
 
 #### Complete REST API Example
 
-Here's a complete example handling the full lifecycle:
+If the store commits a suspension but its acknowledgement is lost, the stream reports
+`workflow-error` without a live `workflow-suspended` event. Keep the execution ID.
+After the failed stream closes and storage is reachable, check the same execution
+on a server using the same workflow and store. Request approval only for a confirmed
+`suspended` checkpoint. If the state lookup fails, retry the lookup after reconnecting.
+For a `running` checkpoint, follow [restart recovery](./suspend-resume.md#restart-a-single-execution)
+only after confirming the original worker has stopped.
 
 ```typescript
 async function executeWorkflowWithREST() {
@@ -420,13 +416,16 @@ async function executeWorkflowWithREST() {
   const reader = streamResponse.body!.getReader();
   const decoder = new TextDecoder();
   let suspended = false;
+  let failed = false;
+  let pending = "";
 
-  while (true) {
+  while (!suspended) {
     const { done, value } = await reader.read();
     if (done) break;
 
-    const chunk = decoder.decode(value);
-    const lines = chunk.split("\n");
+    pending += decoder.decode(value, { stream: true });
+    const lines = pending.split("\n");
+    pending = lines.pop()!;
 
     for (const line of lines) {
       if (line.startsWith("data: ")) {
@@ -437,12 +436,31 @@ async function executeWorkflowWithREST() {
           executionId = event.executionId;
         }
 
-        if (event.type === "workflow-suspended") {
-          suspended = true;
-          console.log("Workflow suspended, stream closed");
-        }
+        if (event.type === "workflow-suspended") suspended = true;
+        if (event.type === "workflow-error") failed = true;
       }
     }
+  }
+
+  // Stop listening once we can request approval. The workflow stays suspended.
+  if (suspended) await reader.cancel();
+
+  if (failed) {
+    if (!executionId) throw new Error("Missing execution ID");
+    const response = await fetch(
+      `${apiUrl}/workflows/${workflowId}/executions/${executionId}/state`
+    );
+    if (!response.ok) throw new Error(`Cannot verify execution ${executionId}`);
+    const { data } = await response.json();
+    if (
+      data?.workflowId !== workflowId ||
+      data.id !== executionId ||
+      data.status !== "suspended" ||
+      !data.suspension
+    ) {
+      throw new Error(`Execution ${executionId} has no confirmed suspension`);
+    }
+    suspended = true;
   }
 
   // 3. If suspended, resume after approval
@@ -468,37 +486,14 @@ async function executeWorkflowWithREST() {
     );
 
     const result = await resumeResponse.json();
-    console.log("Workflow completed:", result);
+    console.log("Resume response:", result);
     return result;
   }
 }
 ```
 
-#### Current Limitations and Future Development
-
-Currently, the REST API does not support continuous streaming across suspend/resume cycles. This is a known limitation that may be addressed in future releases.
-
-**Current Behavior:**
-
-- SSE stream closes when workflow suspends
-- Resume returns complete result without streaming
-- No WebSocket-based continuous streaming yet
-
-**Planned Enhancement:**
-Continuous streaming across suspend/resume cycles via WebSocket is being considered for implementation. This would provide:
-
-- Persistent connection across workflow lifecycle
-- Real-time events during resume execution
-- Unified stream for complete workflow history
-
-**Contributing:**
-If you need continuous streaming across suspend/resume in the REST API, please:
-
-1. Open a GitHub issue at [github.com/VoltAgent/voltagent/issues](https://github.com/VoltAgent/voltagent/issues)
-2. Describe your use case and requirements
-3. Consider contributing to the implementation
-
-For now, use the programmatic API directly if you need continuous streaming across suspend/resume cycles.
+The example stops reading SSE to handle approval inline. To keep observing the active
+session, send the resume request from a separate handler while the reader stays open.
 
 ### Suspend/Resume Event Flow
 
@@ -680,16 +675,33 @@ console.log("Estimated cost:", execution.result.estimatedCost);
 
 ### Real-time UI Updates
 
-Stream events to a WebSocket for live UI updates:
+This example uses a Node.js WebSocket for one approval step. The client echoes the
+execution ID with its decision. Register the workflow with the same Memory used for
+the run. If the stream ends in error, [check the saved suspension](#complete-rest-api-example)
+and resume through the registry. Calling `resume()` on a failed stream throws.
 
 ```typescript
+import { once } from "node:events";
+import { WorkflowRegistry } from "@voltagent/core";
+import { safeStringify } from "@voltagent/internal";
+
 async function executeWithLiveUpdates(workflow, input, ws) {
-  const stream = workflow.stream(input);
+  let stream = workflow.stream(input);
+  const { executionId } = stream;
+
+  async function requestApproval(suspendData) {
+    ws.send(safeStringify({ type: "approval-required", executionId, suspendData }));
+    while (true) {
+      const [message] = await once(ws, "message");
+      const data = JSON.parse(message.toString());
+      if (data.type === "approve" && data.executionId === executionId) return data.resumeData;
+    }
+  }
 
   // Send events to WebSocket client
   for await (const event of stream) {
     ws.send(
-      JSON.stringify({
+      safeStringify({
         type: "workflow-event",
         event: event,
       })
@@ -698,7 +710,7 @@ async function executeWithLiveUpdates(workflow, input, ws) {
     // Handle specific events
     if (event.type === "step-complete") {
       ws.send(
-        JSON.stringify({
+        safeStringify({
           type: "step-progress",
           completed: event.stepIndex + 1,
           total: workflow.steps.length,
@@ -708,22 +720,26 @@ async function executeWithLiveUpdates(workflow, input, ws) {
 
     // Handle suspension for user approval
     if (event.type === "workflow-suspended") {
-      ws.send(
-        JSON.stringify({
-          type: "approval-required",
-          suspendData: event.metadata?.suspendData,
-        })
-      );
-
-      // Wait for approval from client
-      // In real app, this would be triggered by client message
-      ws.on("message", async (message) => {
-        const data = JSON.parse(message);
-        if (data.type === "approve") {
-          await stream.resume(data.resumeData);
-        }
-      });
+      const approval = await requestApproval(event.metadata?.suspendData);
+      stream = await stream.resume(approval);
     }
+  }
+
+  if ((await stream.status) === "error") {
+    const state = await workflow.memory.getWorkflowState(executionId);
+    if (
+      state?.workflowId !== workflow.id ||
+      state.id !== executionId ||
+      state.status !== "suspended" ||
+      !state.suspension
+    ) {
+      throw await stream.error;
+    }
+    const approval = await requestApproval(state.suspension.suspendData);
+    const registry = WorkflowRegistry.getInstance();
+    const resumed = await registry.resumeSuspendedWorkflow(workflow.id, executionId, approval);
+    if (resumed?.status === "error") throw resumed.error;
+    return resumed?.result;
   }
 
   return await stream.result;
