@@ -382,7 +382,7 @@ console.log(result.data.status, result.data.result);
 
 If the store commits a suspension but its acknowledgement is lost, the stream reports
 `workflow-error` without a live `workflow-suspended` event. Keep the execution ID.
-After the failed stream closes and storage is reachable, check the same execution
+If the stream fails or the connection drops, check the same execution
 on a server using the same workflow and store. Request approval only for a confirmed
 `suspended` checkpoint. This example retries only the state lookup, up to twice
 for network failures, timeouts, rate limits, or server errors. After reconnecting,
@@ -446,30 +446,45 @@ async function executeWorkflowWithREST() {
 
     let pending = "";
     let suspended = false;
-    // Breaking out of the loop cancels the reader and releases its lock.
-    for await (const chunk of stream.body.pipeThrough(new TextDecoderStream())) {
-      const lines = (pending + chunk).split("\n");
-      pending = lines.pop()!;
-      for (const line of lines) {
-        if (!line.startsWith("data: ")) continue;
-        const event = JSON.parse(line.slice(6));
-        if (event.executionId !== executionId) continue;
-        if (event.type === "workflow-suspended") suspended = true;
-        if (event.type === "workflow-result" && event.status !== "error") return event;
+    let readError: unknown;
+    const chunks = stream.body.pipeThrough(new TextDecoderStream());
+    const reader = chunks.getReader();
+    try {
+      while (!suspended) {
+        const chunk = await reader.read().catch((cause) => {
+          readError = cause;
+          return null;
+        });
+        if (!chunk || chunk.done) break;
+        const lines = (pending + chunk.value).split("\n");
+        pending = lines.pop()!;
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const event = JSON.parse(line.slice(6));
+          if (event.executionId !== executionId) continue;
+          console.log(executionId, event.type);
+          if (event.type === "workflow-suspended") suspended = true;
+          if (event.type === "workflow-result" && event.status !== "error") return event;
+        }
       }
-      if (suspended) break;
+    } finally {
+      reader.releaseLock();
+      if (!readError) await chunks.cancel();
     }
 
     // A failed or interrupted stream can leave a committed checkpoint.
     if (!suspended) {
-      const state = await readState(`${executionUrl}/state`);
+      const state = await readState(`${executionUrl}/state`).catch((cause) => {
+        if (!readError) throw cause;
+        throw new AggregateError([readError, cause], "Stream and state lookup failed");
+      });
       if (
         state?.workflowId !== workflowId ||
         state.id !== executionId ||
         state.status !== "suspended" ||
         !state.suspension
       ) {
-        throw new Error("Execution has no confirmed suspension");
+        throw readError ?? new Error("Execution has no confirmed suspension");
       }
     }
 
@@ -480,6 +495,12 @@ async function executeWorkflowWithREST() {
     });
     const result = await response.json();
     if (!result.success) throw new Error(result.error);
+    if (result.data?.executionId !== executionId || !result.data.status) {
+      throw new Error("Invalid resume response", { cause: result });
+    }
+    if (result.data.status === "error") {
+      throw new Error("Resumed workflow failed", { cause: result.data });
+    }
     return result;
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "Workflow request failed";
@@ -734,7 +755,9 @@ async function executeWithLiveUpdates(workflow, input, ws) {
   }
 
   if ((await stream.status) === "error") {
-    const state = await workflow.memory.getWorkflowState(executionId);
+    const state = await workflow.memory.getWorkflowState(executionId).catch((cause: unknown) => {
+      throw Object.assign(new Error(`Cannot read execution ${executionId}`, { cause }), { executionId });
+    });
     if (
       state?.workflowId !== workflow.id ||
       state.id !== executionId ||
