@@ -186,6 +186,7 @@ class WorkflowStateManagerInternal<DATA, RESULT> implements WorkflowStateManager
     const err = error instanceof Error ? error : new Error(String(error));
     this.#internalUpdate({
       error: err,
+      suspension: undefined,
       endAt: new Date(),
       status: "failed",
     });

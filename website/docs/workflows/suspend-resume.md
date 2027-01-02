@@ -275,6 +275,12 @@ await exec2.resume(
 3. You get an execution object back
 4. Call `resume()` when ready to continue
 
+If storage rejects the suspension write, `run()` and `stream()` report an `error` instead of a
+successful suspension. A write can commit even when the caller loses the response. After
+reconnecting, check the stored status for the same execution ID. Resume a `suspended`
+execution. For a `running` execution, call `workflow.restart(executionId)` only after confirming
+the original worker has stopped. The interrupted step can run again.
+
 ### What Happens During Resume?
 
 1. The suspended step runs again from the start
