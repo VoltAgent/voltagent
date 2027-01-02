@@ -16,7 +16,11 @@ import {
   isWorkflowGuardrailInput,
   resolveWorkflowGuardrailSets,
 } from "./internal/guardrails";
-import { PARENT_EXECUTION_ID, createWorkflowStateManager } from "./internal/state";
+import {
+  PARENT_EXECUTION_ID,
+  createWorkflowStateManager,
+  isNestedWorkflowSuspension,
+} from "./internal/state";
 import type { InternalBaseWorkflowInputSchema } from "./internal/types";
 import {
   convertWorkflowStateToParam,
@@ -2461,7 +2465,7 @@ export function createWorkflow<
                   stepError instanceof Error ? stepError : new Error(String(stepError));
               }
 
-              if (retryCount < stepRetryLimit) {
+              if (retryCount < stepRetryLimit && !isNestedWorkflowSuspension(stepError)) {
                 traceContext.endStepSpan(attemptSpan, "error", {
                   error: stepError as Error,
                 });

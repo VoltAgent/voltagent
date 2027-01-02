@@ -1,5 +1,6 @@
 import type { Span } from "@opentelemetry/api";
 import { isFunction } from "@voltagent/internal/utils";
+import { isNestedWorkflowSuspension } from "../internal/state";
 import type {
   InternalAnyWorkflowStep,
   InternalInferWorkflowStepsResult,
@@ -79,8 +80,14 @@ export function andAll<
 
       // @ts-expect-error - TODO: fix this
       const steps = await getStepsFunc(inputSteps)(context);
-      // No workflow context, execute without events
-      if (!state.workflowContext) {
+      // Nested groups lack a trace context. Still wait for their child workflows
+      // before deciding whether the group can be retried.
+      if (
+        !state.workflowContext &&
+        !steps.some(
+          (step) => "type" in step && (step.type === "workflow" || step.type === "parallel-all"),
+        )
+      ) {
         const promises = steps.map((step) =>
           // @ts-expect-error - TODO: fix this
           matchStep(step).execute(context),
@@ -198,6 +205,14 @@ export function andAll<
               results.push(stepResult.result);
             } else {
               hasError = true;
+              // A retryable sibling must not cause a second approval request.
+              if (
+                isNestedWorkflowSuspension(stepResult.error) ||
+                (stepResult.error instanceof Error &&
+                  stepResult.error.message === "WORKFLOW_CANCELLED")
+              ) {
+                throw stepResult.error;
+              }
               if (!firstError) {
                 firstError = stepResult.error;
               }

@@ -15,6 +15,22 @@ import type { InternalExtractWorkflowInputData } from "./types";
 // The step and its child may load separate ESM and CommonJS copies of the package.
 export const PARENT_EXECUTION_ID = Symbol.for("voltagent.workflow.parentExecutionId");
 
+// Keep this signal recognizable when a step and its parent use different bundles.
+const NESTED_SUSPENSION = Symbol.for("voltagent.workflow.nestedSuspension");
+
+export class NestedWorkflowSuspendedError extends Error {
+  readonly [NESTED_SUSPENSION] = true;
+
+  constructor(workflowId: string, executionId: string) {
+    super(`Nested workflow '${workflowId}' suspended (execution '${executionId}').`);
+    this.name = "NestedWorkflowSuspendedError";
+  }
+}
+
+export function isNestedWorkflowSuspension(error: unknown): boolean {
+  return error instanceof Error && NESTED_SUSPENSION in error;
+}
+
 export type WorkflowStateStatus =
   | "pending"
   | "running"

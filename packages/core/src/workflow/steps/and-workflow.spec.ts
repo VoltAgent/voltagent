@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
 import { Memory } from "../../memory";
 import { InMemoryStorageAdapter } from "../../memory/adapters/storage/in-memory";
@@ -86,6 +86,115 @@ describe.sequential("andWorkflow", () => {
       workflow: "is-nested",
       count: 2,
     });
+  });
+
+  it.each(["alone", "parallel", "failing sibling", "nested group"])(
+    "stops at a suspended child without retrying the approval (%s)",
+    async (mode) => {
+      const { memory } = createTestStores();
+      const approvals: string[] = [];
+      const publish = vi.fn(async () => "published");
+      const child = createWorkflow(
+        { id: "child", name: "child", memory, result: z.string() },
+        andThen({
+          id: "approve",
+          execute: async ({ state, suspend }) => {
+            approvals.push(state.executionId);
+            return suspend("Needs approval");
+          },
+        }),
+      );
+      const approval = andWorkflow(child);
+      const checks = andAll({
+        id: "checks",
+        steps: [
+          andThen({
+            id: "other",
+            execute: async () => {
+              if (mode !== "parallel") throw new Error("Unavailable");
+              return "ok";
+            },
+          }),
+          approval,
+        ],
+      });
+      const config = { id: "parent", name: "parent", memory, result: z.string() };
+      const parent =
+        mode === "alone"
+          ? createWorkflow(config, approval, andThen({ id: "publish", execute: publish }))
+          : mode === "nested group"
+            ? createWorkflow(
+                config,
+                andAll({ id: "group", steps: [checks] }),
+                andThen({ id: "publish", execute: publish }),
+              )
+            : createWorkflow(config, checks, andThen({ id: "publish", execute: publish }));
+
+      const run = await parent.run({}, { retryConfig: { attempts: 2 } });
+      expect(publish).not.toHaveBeenCalled();
+      expect(approvals).toHaveLength(1);
+      expect(run.status).toBe("error");
+      expect(run.error).toMatchObject({ message: expect.stringContaining(approvals[0]) });
+      expect((await memory.getWorkflowState(run.executionId))?.status).toBe("error");
+      expect((await memory.getWorkflowState(approvals[0]))?.status).toBe("suspended");
+    },
+  );
+
+  it("accepts a completed child with a null result", async () => {
+    const { memory } = createTestStores();
+    const child = createWorkflow(
+      { id: "nullable", name: "nullable", memory, result: z.string().nullable() },
+      andThen({ id: "empty", execute: async () => null }),
+    );
+    const step = andWorkflow(child);
+    expectTypeOf(step.execute).returns.resolves.toEqualTypeOf<string | null>();
+    const parent = createWorkflow(
+      { id: "parent", name: "parent", memory, result: z.string().nullable() },
+      step,
+    );
+    expect(await parent.run({})).toMatchObject({ status: "completed", result: null });
+  });
+
+  it("still retries a failed child step on a transient error", async () => {
+    const { memory } = createTestStores();
+    const work = vi.fn().mockRejectedValueOnce(new Error("Unavailable")).mockResolvedValue("ok");
+    const child = createWorkflow(
+      { id: "child", name: "child", memory, result: z.string() },
+      andThen({ id: "work", execute: work }),
+    );
+    const parent = createWorkflow(
+      { id: "parent", name: "parent", memory, result: z.string() },
+      andWorkflow(child),
+    );
+    const run = await parent.run({}, { retryConfig: { attempts: 1 } });
+    expect(work).toHaveBeenCalledTimes(2);
+    expect(run).toMatchObject({ status: "completed", result: "ok" });
+  });
+
+  it("does not advance or retry when the child cancels", async () => {
+    const { memory } = createTestStores();
+    const child = createWorkflow(
+      { id: "child", name: "child", memory, result: z.string() },
+      andThen({ id: "stop", execute: async ({ abort }) => abort() }),
+    );
+    const parent = createWorkflow(
+      { id: "parent", name: "parent", memory, result: z.array(z.string()) },
+      andAll({
+        id: "checks",
+        steps: [
+          andThen({
+            id: "other",
+            execute: async () => {
+              throw new Error("Unavailable");
+            },
+          }),
+          andWorkflow(child),
+        ],
+      }),
+    );
+    const run = await parent.run({}, { retryConfig: { attempts: 1 } });
+    expect(run.status).toBe("cancelled");
+    expect(await memory.queryWorkflowRuns({ workflowId: child.id })).toHaveLength(1);
   });
 
   it("does not treat caller metadata as a parent assignment", async () => {
