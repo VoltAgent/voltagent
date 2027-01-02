@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { promises as fs, constants as fsConstants } from "node:fs";
 import * as path from "node:path";
 import { normalizeCommandAndArgs } from "./command-normalization";
+import { buildMxcCommand, getMxcHint } from "./mxc";
 import type {
   WorkspaceSandbox,
   WorkspaceSandboxExecuteOptions,
@@ -24,7 +25,10 @@ export type LocalSandboxOptions = {
 const DEFAULT_TIMEOUT_MS = 30000;
 const DEFAULT_MAX_OUTPUT_BYTES = 5 * 1024 * 1024;
 
-export type LocalSandboxIsolationProvider = "none" | "sandbox-exec" | "bwrap";
+/**
+ * `"mxc"` (Windows) is a separate opt-in: official MXC builds send telemetry that cannot be turned off.
+ */
+export type LocalSandboxIsolationProvider = "none" | "sandbox-exec" | "bwrap" | "mxc";
 
 export type LocalSandboxIsolationOptions = {
   provider?: LocalSandboxIsolationProvider;
@@ -213,6 +217,10 @@ const resolveExecutable = async (command: string): Promise<string | null> => {
   return null;
 };
 
+/**
+ * Finds a provider for the current OS. It never returns `"mxc"`, because MXC sends telemetry and
+ * has to be chosen explicitly.
+ */
 export const detectLocalSandboxIsolation = async (): Promise<LocalSandboxIsolationProvider> => {
   if (process.platform === "darwin") {
     return (await resolveExecutable("sandbox-exec")) ? "sandbox-exec" : "none";
@@ -307,15 +315,36 @@ const buildSandboxedCommand = async (params: {
   cwd?: string;
   isolation?: LocalSandboxIsolationOptions;
   rootDir?: string;
-}): Promise<{ command: string; args: string[] }> => {
+  envLayers: Record<string, string>[];
+}): Promise<{
+  command: string;
+  args: string[];
+  cwd?: string;
+  env?: Record<string, string>;
+  finish?: (run: Promise<WorkspaceSandboxResult>) => Promise<WorkspaceSandboxResult>;
+}> => {
   const provider = normalizeIsolationProvider(params.isolation?.provider);
   if (provider === "none") {
     return { command: params.command, args: params.args };
   }
 
+  if (provider === "mxc") {
+    const rootDir = path.resolve(params.rootDir ?? params.cwd ?? process.cwd());
+    return await buildMxcCommand({
+      command: params.command,
+      args: params.args,
+      cwd: params.cwd ?? rootDir,
+      envLayers: params.envLayers,
+      rootDir,
+      readWritePaths: resolveIsolationPaths(params.isolation?.readWritePaths, rootDir),
+      readOnlyPaths: resolveIsolationPaths(params.isolation?.readOnlyPaths, rootDir),
+      isolation: params.isolation ?? {},
+    });
+  }
+
   if (provider === "sandbox-exec") {
     if (process.platform !== "darwin") {
-      throw new Error("sandbox-exec isolation is only supported on macOS.");
+      throw new Error(`sandbox-exec isolation is only supported on macOS.${getMxcHint()}`);
     }
     const profile = await loadSeatbeltProfile({
       rootDir: params.rootDir,
@@ -330,7 +359,7 @@ const buildSandboxedCommand = async (params: {
 
   if (provider === "bwrap") {
     if (process.platform !== "linux") {
-      throw new Error("bwrap isolation is only supported on Linux.");
+      throw new Error(`bwrap isolation is only supported on Linux.${getMxcHint()}`);
     }
 
     const resolvedRoot = params.rootDir ? path.resolve(params.rootDir) : undefined;
@@ -525,29 +554,27 @@ export class LocalSandbox implements WorkspaceSandbox {
         : Math.max(0, options.maxOutputBytes);
 
     const envBase = this.inheritProcessEnv ? normalizeEnv(process.env) : resolvePathEnv();
-    const envMerged = {
-      ...envBase,
-      ...this.env,
-      ...normalizeEnv(options.env),
-    };
+    const envLayers = [envBase, this.env, normalizeEnv(options.env)];
+    const envMerged: Record<string, string> = Object.assign({}, ...envLayers);
 
     const stdoutBuffer = initOutputBuffer();
     const stderrBuffer = initOutputBuffer();
     let timedOut = false;
     let aborted = false;
 
-    const { command: execCommand, args: execArgs } = await buildSandboxedCommand({
+    const launch = await buildSandboxedCommand({
       command,
       args: normalized.args ?? [],
       cwd,
       isolation: this.isolation,
       rootDir: this.rootDir,
+      envLayers,
     });
 
-    return await new Promise<WorkspaceSandboxResult>((resolve, reject) => {
-      const proc = spawn(execCommand, execArgs, {
-        cwd,
-        env: envMerged,
+    const run = new Promise<WorkspaceSandboxResult>((resolve, reject) => {
+      const proc = spawn(launch.command, launch.args, {
+        cwd: launch.cwd ?? cwd,
+        env: launch.env ?? envMerged,
         stdio: "pipe",
       });
 
@@ -640,5 +667,6 @@ export class LocalSandbox implements WorkspaceSandbox {
       }
       proc.stdin?.end();
     });
+    return await (launch.finish ? launch.finish(run) : run);
   }
 }
